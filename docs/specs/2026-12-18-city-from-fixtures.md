@@ -47,3 +47,11 @@ Jeffrey's feedback on the first version: seven separate islands "won't wow anybo
 - District names are small signs floating above each district's tallest building, facing the camera at a constant screen size.
 - Tilt-shift and a soft vignette give a miniature-city look; the camera frames the city from a lower, closer angle.
 - Layout cost, measured with `node --experimental-strip-types` on the fixtures: 20 ms for 162 processes, 85 ms for 1,000 (once, at the first snapshot).
+
+## Revision 2026-12-18: architecture with detail (and the board-look test)
+Jeffrey's feedback: the city "looks like a bunch of random towers"; it needs detail, depth and creativity. The cause: each building was one box stretched to its memory height, so any detail stretched with it.
+- Buildings are now built from parts: a **podium** (tall buildings in tower districts grow a wider, low base and a slimmer shaft, eased in between 1.5 and 2.3 units so nothing pops), a **shaft** (the only part that stretches with memory) and a **crown** in real world units that never stretches.
+- Each district has three crowns, picked per building from its pid, so neighbours differ: system has ziggurats, water tanks and clock towers; browser has spires, stepped setbacks and slanted glass tops; dev has vent stacks, gantries and HVAC units; creative has skylights, sculpture and terrace pavilions; communication has lattice masts, dish arrays and twin antennas; media has domes, glowing billboards and lantern rings; other has rooftop clutter. Accent pieces (beacons, screens, tips) glow with the building's CPU.
+- Window pattern per district (grid, curtain-wall glass, big studio panes, tall slots, light bands); whole floors tend to light together; cornice lines every few floors; lit shopfronts at street level; walls darken where they meet the ground.
+- Board look only: empty lots inside each district hold electronic street detail (capacitors, resistors, small chips, coils) whose accents follow the district's CPU. Decorative, no process behind them.
+- Board look (test, dev toggle): circuit-board ground, processor landmark with stand-in per-core loads (see BUILD.md log).
