@@ -50,3 +50,29 @@ export interface CityEvent {
   type: string;
   [key: string]: unknown;
 }
+
+export type CoreKind = "performance" | "efficiency";
+
+export interface CoreLoad {
+  kind: CoreKind;
+  /** 0..100: this core's busy share since the last `vitals`. */
+  percent: number;
+}
+
+/** `vitals`, about once a second. Anything not read yet, or that macOS won't give, is null. */
+export interface Vitals {
+  at_unix_ms: number;
+  cpu_cores: CoreLoad[] | null;
+  cpu_temp_c: number | null;
+  gpu_temp_c: number | null;
+  fan_rpm: number[] | null;
+  cpu_power_w: number | null;
+  gpu_power_w: number | null;
+  memory_used_bytes: number | null;
+  memory_total_bytes: number | null;
+  memory_pressure: MemoryPressure | null;
+  battery_percent: number | null;
+  on_charger: boolean | null;
+  disk_free_bytes: number | null;
+  disk_total_bytes: number | null;
+}

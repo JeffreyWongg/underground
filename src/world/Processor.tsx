@@ -2,11 +2,11 @@
 // core. Performance cores are larger, efficiency cores smaller; each core's top glows with its
 // load, Signal toward Heat, like the buildings.
 //
-// Per-core load isn't in the `vitals` contract yet (proposed to Jeffrey). Until it is, the cores
-// share the city's total CPU with a slow drift per core so the test reads as alive. That stand-in
-// is labelled here and in the spec; it is never shown as a real number.
+// Live, each tower shows its own core's real load from `vitals.cpu_cores`, and the number of
+// towers of each kind comes from there too. Fixtures carry no vitals, so there the cores share the
+// city's total CPU with a slow drift per core (a stand-in, never shown as a number).
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
@@ -17,7 +17,7 @@ export interface CoreLayout {
   efficiency: number;
 }
 
-/** Jeffrey's Mac (Apple M2, sysctl hw.perflevel0/1.physicalcpu). Comes from the collector later. */
+/** Until the first `vitals` arrives (and for fixtures): Jeffrey's Mac, an Apple M2. */
 export const DEFAULT_CORES: CoreLayout = { performance: 4, efficiency: 4 };
 
 /** Stand-in per-core loads (0..1) from the total CPU percent, until vitals carries real ones. */
@@ -34,7 +34,17 @@ const SIGNAL = new THREE.Color(theme.signal);
 const HEAT = new THREE.Color(theme.heat);
 const CONCRETE = new THREE.Color(theme.concrete);
 
-export function Processor({ store, size, cores = DEFAULT_CORES }: { store: CityStore; size: number; cores?: CoreLayout }) {
+/** Real per-core loads (0..1) in tower order (performance cores, then efficiency), or null. */
+export function realCoreLoads(vitals: CityStore["vitals"]): { layout: CoreLayout; loads: number[] } | null {
+  const cores = vitals?.cpu_cores;
+  if (!cores || cores.length === 0) return null;
+  const perf = cores.filter((c) => c.kind === "performance").map((c) => c.percent / 100);
+  const eff = cores.filter((c) => c.kind === "efficiency").map((c) => c.percent / 100);
+  return { layout: { performance: perf.length, efficiency: eff.length }, loads: [...perf, ...eff] };
+}
+
+export function Processor({ store, size }: { store: CityStore; size: number }) {
+  const [cores, setCores] = useState<CoreLayout>(DEFAULT_CORES);
   const loads = useRef<number[]>([]);
   const caps = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
   const bodyMats = useMemo(() => Array.from({ length: cores.performance + cores.efficiency }, coreMaterial), [cores.performance, cores.efficiency]);
@@ -72,7 +82,9 @@ export function Processor({ store, size, cores = DEFAULT_CORES }: { store: CityS
   useFrame((state, dt) => {
     let total = 0;
     for (const p of store.processes.values()) total += p.cpu_percent ?? 0;
-    const target = standInCoreLoads(total, cores, state.clock.elapsedTime);
+    const real = realCoreLoads(store.vitals);
+    if (real && (real.layout.performance !== cores.performance || real.layout.efficiency !== cores.efficiency)) setCores(real.layout);
+    const target = real ? real.loads : standInCoreLoads(total, cores, state.clock.elapsedTime);
     const a = 1 - Math.exp(-dt / 0.25);
     towers.forEach((_, k) => {
       const l = (loads.current[k] = (loads.current[k] ?? 0) + ((target[k] ?? 0) - (loads.current[k] ?? 0)) * a);

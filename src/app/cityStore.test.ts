@@ -31,4 +31,16 @@ describe("CityStore", () => {
     s.applyCityEvent({ event_id: "e2", at_unix_ms: 0, type: "something_new" });
     expect(s.memoryPressure).toBe("warn");
   });
+
+  it("keeps the latest vitals and takes memory pressure from them when present", () => {
+    const s = new CityStore();
+    const v = { at_unix_ms: 1, cpu_cores: [{ kind: "efficiency" as const, percent: 10 }], cpu_temp_c: null, gpu_temp_c: null, fan_rpm: null,
+      cpu_power_w: null, gpu_power_w: null, memory_used_bytes: null, memory_total_bytes: 16, memory_pressure: null,
+      battery_percent: null, on_charger: null, disk_free_bytes: null, disk_total_bytes: null };
+    s.applyVitals(v);
+    expect(s.vitals?.cpu_cores?.[0].percent).toBe(10);
+    expect(s.memoryPressure).toBe("normal");
+    s.applyVitals({ ...v, memory_pressure: "critical" });
+    expect(s.memoryPressure).toBe("critical");
+  });
 });

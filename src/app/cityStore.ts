@@ -2,7 +2,7 @@
 // Plain mutable data, not React state: the 3D scene reads it every frame,
 // and only the HUD re-renders (a few times a second) through `subscribe`.
 
-import type { CityEvent, Delta, MemoryPressure, ProcessRecord, Snapshot } from "./contracts";
+import type { CityEvent, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals } from "./contracts";
 
 export class CityStore {
   readonly processes = new Map<number, ProcessRecord>();
@@ -10,6 +10,8 @@ export class CityStore {
   version = 0;
   lastTick = -1;
   memoryPressure: MemoryPressure = "normal";
+  /** Latest `vitals`, or null (fixtures, or before the first one arrives). */
+  vitals: Vitals | null = null;
   private listeners = new Set<() => void>();
 
   applySnapshot(s: Snapshot) {
@@ -41,6 +43,11 @@ export class CityStore {
       this.changed();
     }
     // Other types are handled by later steps; unknown types are ignored.
+  }
+
+  applyVitals(v: Vitals) {
+    this.vitals = v;
+    if (v.memory_pressure) this.memoryPressure = v.memory_pressure;
   }
 
   subscribe(fn: () => void): () => void {
