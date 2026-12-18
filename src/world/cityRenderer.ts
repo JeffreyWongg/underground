@@ -25,49 +25,90 @@ interface Slot {
   appear: number; // 0..1 eased: births rise, deaths sink
   targetAppear: number;
   delay: number; // seconds before rising (staggered first load)
+  crown: number; // which crown variant
+  podiumH: number; // podium height when the building is tall enough
 }
 
+/** Tall buildings grow a podium between these heights (eased, so it never pops). */
+const PODIUM_FROM = 1.5;
+const PODIUM_FULL = 2.3;
+/** Crowns fade in on buildings between these heights; stubs stay plain. */
+const CROWN_FROM = 0.55;
+const CROWN_FULL = 1.1;
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** One district: a shaft mesh, an optional podium mesh and one mesh per crown variant, all
+ * sharing slot indices and the per-instance glow/seed/dim arrays. */
 class DistrictMesh {
-  readonly mesh: THREE.InstancedMesh;
-  readonly glow: Float32Array;
-  readonly seed: Float32Array;
-  readonly dim: Float32Array;
+  readonly shaft: THREE.InstancedMesh;
+  readonly podium: THREE.InstancedMesh | null;
+  readonly crowns: THREE.InstancedMesh[];
+  readonly all: THREE.InstancedMesh[];
+  readonly materials: THREE.ShaderMaterial[];
+  readonly glow = new Float32Array(CAPACITY);
+  readonly seed = new Float32Array(CAPACITY);
+  readonly dim = new Float32Array(CAPACITY);
   readonly slots: Array<Slot | null> = [];
   private free: number[] = [];
-
-  readonly material = createBuildingMaterial();
+  count = 0;
 
   constructor(readonly district: District) {
-    const geom = STYLES[district].geometry();
-    this.glow = new Float32Array(CAPACITY);
-    this.seed = new Float32Array(CAPACITY);
-    this.dim = new Float32Array(CAPACITY);
-    geom.setAttribute("aGlow", new THREE.InstancedBufferAttribute(this.glow, 1).setUsage(THREE.DynamicDrawUsage));
-    geom.setAttribute("aSeed", new THREE.InstancedBufferAttribute(this.seed, 1));
-    geom.setAttribute("aDim", new THREE.InstancedBufferAttribute(this.dim, 1));
-    this.mesh = new THREE.InstancedMesh(geom, this.material, CAPACITY);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.userData.district = district;
-    // All slots start invisible (zero scale).
-    this.mesh.instanceMatrix.array.fill(0);
+    const style = STYLES[district];
+    const wallMat = createBuildingMaterial(style.pattern);
+    const crownMat = createBuildingMaterial(style.pattern, true);
+    this.materials = [wallMat, crownMat];
+    const make = (geom: THREE.BufferGeometry, mat: THREE.ShaderMaterial) => {
+      geom.setAttribute("aGlow", new THREE.InstancedBufferAttribute(this.glow, 1).setUsage(THREE.DynamicDrawUsage));
+      geom.setAttribute("aSeed", new THREE.InstancedBufferAttribute(this.seed, 1));
+      geom.setAttribute("aDim", new THREE.InstancedBufferAttribute(this.dim, 1));
+      const m = new THREE.InstancedMesh(geom, mat, CAPACITY);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.count = 0;
+      m.frustumCulled = false;
+      m.userData.district = district;
+      m.instanceMatrix.array.fill(0); // all slots start invisible (zero scale)
+      return m;
+    };
+    this.shaft = make(style.body(), wallMat);
+    this.podium = style.podium ? make(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat) : null;
+    this.crowns = style.crowns.map((c) => make(c(), crownMat));
+    this.all = [this.shaft, ...(this.podium ? [this.podium] : []), ...this.crowns];
   }
 
   alloc(): number {
     if (this.free.length) return this.free.pop()!;
-    const i = this.mesh.count;
+    const i = this.count;
     if (i >= CAPACITY) throw new Error(`more than ${CAPACITY} buildings in ${this.district}`);
-    this.mesh.count = i + 1;
+    this.count = i + 1;
+    for (const m of this.all) m.count = this.count;
     return i;
   }
 
   release(i: number) {
     this.slots[i] = null;
-    const m = this.mesh.instanceMatrix.array as Float32Array;
-    m.fill(0, i * 16, i * 16 + 16);
+    for (const m of this.all) (m.instanceMatrix.array as Float32Array).fill(0, i * 16, i * 16 + 16);
     this.free.push(i);
   }
+
+  markAttr(name: string) {
+    for (const m of this.all) (m.geometry.getAttribute(name) as THREE.InstancedBufferAttribute).needsUpdate = true;
+  }
+}
+
+/** Writes a scale + translation matrix (column-major, no rotation) at instance i. */
+function put(m: Float32Array, i: number, sx: number, sy: number, sz: number, x: number, y: number, z: number) {
+  const o = i * 16;
+  m[o] = sx;
+  m[o + 5] = sy;
+  m[o + 10] = sz;
+  m[o + 12] = x;
+  m[o + 13] = y;
+  m[o + 14] = z;
+  m[o + 15] = 1;
 }
 
 export interface HoverInfo {
@@ -90,7 +131,7 @@ export class CityRenderer {
     for (const d of DISTRICTS) {
       const dm = new DistrictMesh(d);
       this.meshes.set(d, dm);
-      this.group.add(dm.mesh);
+      for (const m of dm.all) this.group.add(m);
     }
   }
 
@@ -102,7 +143,7 @@ export class CityRenderer {
   /** Current height of a district's tallest building (for its sign). */
   maxHeight(d: District): number {
     let h = 0;
-    for (const s of this.meshes.get(d)!.slots) if (s) h = Math.max(h, s.height * s.appear);
+    for (const s of this.meshes.get(d)!.slots) if (s) h = Math.max(h, s.height * s.appear + 1);
     return h;
   }
 
@@ -121,7 +162,8 @@ export class CityRenderer {
 
   setHover(pid: number | null) {
     const s = pid == null ? null : this.byPid.get(pid);
-    for (const dm of this.meshes.values()) dm.material.uniforms.uHover.value = s && s.district === dm.district ? s.index : -1;
+    for (const dm of this.meshes.values())
+      for (const mat of dm.materials) mat.uniforms.uHover.value = s && s.district === dm.district ? s.index : -1;
   }
 
   /** Re-reads the store if it changed. Cheap when nothing changed. */
@@ -180,27 +222,31 @@ export class CityRenderer {
       targetAppear: 1,
       // First load: districts rise one after another, from downtown outwards.
       delay: this.firstLoad && !this.reduceMotion ? DISTRICTS.indexOf(p.district) * 0.22 + seed * 0.6 : 0,
+      crown: Math.floor(hash01(p.pid * 7 + 3) * style.crowns.length),
+      podiumH: 0.4 + 0.25 * hash01(p.pid * 13 + 1),
     };
     dm.slots[index] = slot;
     dm.seed[index] = seed;
     dm.dim[index] = p.restricted ? 1 : 0;
-    (dm.mesh.geometry.getAttribute("aSeed") as THREE.InstancedBufferAttribute).needsUpdate = true;
-    (dm.mesh.geometry.getAttribute("aDim") as THREE.InstancedBufferAttribute).needsUpdate = true;
+    dm.markAttr("aSeed");
+    dm.markAttr("aDim");
     this.byPid.set(p.pid, slot);
   }
 
   frame(dt: number, time: number) {
     this.sync();
-    for (const dm of this.meshes.values()) dm.material.uniforms.uTime.value = time;
+    for (const dm of this.meshes.values()) for (const mat of dm.materials) mat.uniforms.uTime.value = time;
     // ~0.5 s to settle (DESIGN-RULES "Motion"); shorter with Reduce Motion.
     const tau = this.reduceMotion ? 0.06 : 0.14;
     const a = 1 - Math.exp(-dt / tau);
     const appearA = 1 - Math.exp(-dt / (this.reduceMotion ? 0.05 : 0.22));
 
     for (const dm of this.meshes.values()) {
-      const m = dm.mesh.instanceMatrix.array as Float32Array;
+      const shaft = dm.shaft.instanceMatrix.array as Float32Array;
+      const podium = dm.podium ? (dm.podium.instanceMatrix.array as Float32Array) : null;
+      const crowns = dm.crowns.map((c) => c.instanceMatrix.array as Float32Array);
       let touched = false;
-      for (let i = 0; i < dm.mesh.count; i++) {
+      for (let i = 0; i < dm.count; i++) {
         const s = dm.slots[i];
         if (!s) continue;
         if (s.delay > 0) {
@@ -218,31 +264,39 @@ export class CityRenderer {
           continue;
         }
         const h = Math.max(0.001, s.height * s.appear);
-        const o = i * 16;
-        // Column-major scale + translation (no rotation).
-        m[o] = s.fw;
-        m[o + 5] = h;
-        m[o + 10] = s.fd;
-        m[o + 12] = s.x;
-        m[o + 13] = 0;
-        m[o + 14] = s.z;
-        m[o + 15] = 1;
+        // Podium: a wider, low base that grows in as the building gets tall; the shaft slims.
+        const tall = podium ? smooth(PODIUM_FROM, PODIUM_FULL, s.height) : 0;
+        const pH = s.podiumH * tall * s.appear;
+        const slim = 1 - 0.24 * tall;
+        if (podium) {
+          const wide = Math.min(1 + 0.18 * tall, LOT * 0.95 / Math.max(s.fw, s.fd));
+          put(podium, i, s.fw * wide, Math.max(0.001, pH), s.fd * wide, s.x, 0, s.z);
+        }
+        put(shaft, i, s.fw * slim, Math.max(0.001, h - pH), s.fd * slim, s.x, pH, s.z);
+        // Crown: real size, sitting on the roof; only its own variant is visible.
+        const c = smooth(CROWN_FROM, CROWN_FULL, s.height) * s.appear;
+        for (let k = 0; k < crowns.length; k++) {
+          const on = k === s.crown && c > 0.001;
+          put(crowns[k], i, on ? s.fw * slim : 0, on ? c : 0, on ? s.fd * slim : 0, s.x, h, s.z);
+        }
         // Dying buildings lose their light as they sink.
         dm.glow[i] = s.glow * (s.targetAppear === 0 ? s.appear : 1);
         touched = true;
       }
       if (touched) {
-        dm.mesh.instanceMatrix.needsUpdate = true;
-        (dm.mesh.geometry.getAttribute("aGlow") as THREE.InstancedBufferAttribute).needsUpdate = true;
-        dm.mesh.boundingSphere = null; // recomputed lazily for raycasts
+        for (const m of dm.all) {
+          m.instanceMatrix.needsUpdate = true;
+          m.boundingSphere = null; // recomputed lazily for raycasts
+        }
+        dm.markAttr("aGlow");
       }
     }
   }
 
   dispose() {
     for (const dm of this.meshes.values()) {
-      dm.mesh.geometry.dispose();
-      dm.material.dispose();
+      for (const m of dm.all) m.geometry.dispose();
+      for (const mat of dm.materials) mat.dispose();
     }
   }
 }
