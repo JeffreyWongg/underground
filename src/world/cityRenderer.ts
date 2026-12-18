@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
 import { DISTRICTS, type District, type ProcessRecord } from "../app/contracts";
-import { CityLayout, LOT, placementOrder, ringRadiusFor } from "./layout";
+import { CityLayout, LOT, countsOf, placementOrder } from "./layout";
 import { STYLES, glowFor, heightFor } from "./styles";
 import { createBuildingMaterial } from "./buildingMaterial";
 
@@ -99,6 +99,13 @@ export class CityRenderer {
     return !this.firstLoad;
   }
 
+  /** Current height of a district's tallest building (for its sign). */
+  maxHeight(d: District): number {
+    let h = 0;
+    for (const s of this.meshes.get(d)!.slots) if (s) h = Math.max(h, s.height * s.appear);
+    return h;
+  }
+
   /** Which process a raycast hit belongs to. */
   pidAt(mesh: THREE.Object3D, instanceId: number): HoverInfo | null {
     const dm = this.meshes.get(mesh.userData.district as District);
@@ -126,11 +133,7 @@ export class CityRenderer {
     // Exits: sink and fade, freed in `frame` once gone.
     for (const [pid, slot] of this.byPid) if (!procs.has(pid)) slot.targetAppear = 0;
 
-    if (this.firstLoad && procs.size > 0) {
-      const counts: Partial<Record<District, number>> = {};
-      for (const p of procs.values()) counts[p.district] = (counts[p.district] ?? 0) + 1;
-      this.layout = new CityLayout(ringRadiusFor(counts));
-    }
+    if (this.firstLoad && procs.size > 0) this.layout = new CityLayout(countsOf(procs.values()));
 
     // Births, in a stable order.
     const fresh: ProcessRecord[] = [];

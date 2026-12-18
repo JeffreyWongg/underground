@@ -37,3 +37,13 @@ Click-to-inspect panel, event visuals (cranes, collapse, flood), roads, weather,
 - Vitest: layout is deterministic, never puts two processes on one cell, children land next to their root, a lot is reused only after its process exits; store applies deltas correctly; fixtures match the contract shapes.
 - Screenshots of the calm city, the large city and the tab storm.
 - No console errors. fps measured properly in M1 step 6.
+
+## Revision 2026-12-18: one continuous city
+Jeffrey's feedback on the first version: seven separate islands "won't wow anybody". Changed to one city plan:
+- Downtown (`system`) is a disc around a central plaza, circled by a ring road.
+- The six other districts are wedges around the ring, each wedge's angle sized once (first snapshot) by the square root of its process count; districts grow outward along their wedge.
+- Avenues with streetlights separate the wedges and run past the city into the dark (where M3's highways and destination cities will go).
+- One shared street grid; the ground shader draws plaza, ring, avenues, blocks and each district's edge from the same territory function the layout uses (`districtAt`).
+- District names are small signs floating above each district's tallest building, facing the camera at a constant screen size.
+- Tilt-shift and a soft vignette give a miniature-city look; the camera frames the city from a lower, closer angle.
+- Layout cost, measured with `node --experimental-strip-types` on the fixtures: 20 ms for 162 processes, 85 ms for 1,000 (once, at the first snapshot).

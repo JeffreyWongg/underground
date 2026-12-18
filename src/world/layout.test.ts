@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CityLayout, LOT, placementOrder, ringRadiusFor } from "./layout";
-import { DISTRICTS } from "../app/contracts";
+import { CityLayout, LOT, countsOf, districtAt, placementOrder } from "./layout";
 import type { ProcessRecord } from "../app/contracts";
 import small from "./fixtures/snapshot-small.json";
 import large from "./fixtures/snapshot-large.json";
@@ -8,9 +7,7 @@ import large from "./fixtures/snapshot-large.json";
 const procsOf = (s: unknown) => (s as { processes: ProcessRecord[] }).processes;
 
 function layoutAll(procs: ProcessRecord[]) {
-  const counts: Record<string, number> = {};
-  for (const p of procs) counts[p.district] = (counts[p.district] ?? 0) + 1;
-  const l = new CityLayout(ringRadiusFor(counts));
+  const l = new CityLayout(countsOf(procs));
   for (const p of placementOrder(procs)) l.place(p);
   return l;
 }
@@ -37,20 +34,16 @@ describe("CityLayout", () => {
   it.each([
     ["150", small],
     ["1,000", large],
-  ])("keeps districts apart in the %s-process city", (_, snap) => {
+  ])("keeps every building inside its own district and off the roads (%s processes)", (_, snap) => {
     const l = layoutAll(procsOf(snap));
-    const DISTRICT_CENTER = l.centers;
-    for (const a of DISTRICTS)
-      for (const b of DISTRICTS) {
-        if (a >= b) continue;
-        // Plates are axis-aligned squares: apart if separated on either axis, with room for a road.
-        const gap = Math.max(Math.abs(DISTRICT_CENTER[a].x - DISTRICT_CENTER[b].x), Math.abs(DISTRICT_CENTER[a].z - DISTRICT_CENTER[b].z));
-        expect(l.extent(a) + l.extent(b) + 2 * LOT + 4).toBeLessThan(gap);
-      }
+    for (const p of procsOf(snap)) {
+      const lot = l.get(p.pid)!;
+      expect(districtAt(l.territory, lot.x, lot.z, LOT * 0.45)).toBe(p.district);
+    }
   });
 
-  it("sizes the ring to the city", () => {
-    expect(layoutAll(procsOf(small)).ringRadius).toBeLessThan(layoutAll(procsOf(large)).ringRadius);
+  it("sizes the city to the machine", () => {
+    expect(layoutAll(procsOf(small)).cityRadius).toBeLessThan(layoutAll(procsOf(large)).cityRadius);
   });
 
   it("puts children near their block's root", () => {
@@ -67,13 +60,23 @@ describe("CityLayout", () => {
   });
 
   it("keeps existing lots when others come and go, and reuses a freed lot", () => {
-    const l = new CityLayout();
+    const l = new CityLayout({ dev: 10 });
     const a = l.place({ pid: 1, group_id: 1, district: "dev" });
     const b = l.place({ pid: 2, group_id: 2, district: "dev" });
     l.remove(1);
     expect(l.get(2)).toEqual(b);
     const c = l.place({ pid: 3, group_id: 3, district: "dev" });
     expect([c.x, c.z]).toEqual([a.x, a.z]);
+  });
+
+  it("never fails when a district that started empty explodes", () => {
+    const l = new CityLayout({ system: 50 });
+    const seen = new Set<string>();
+    for (let pid = 1; pid <= 3000; pid++) {
+      const lot = l.place({ pid, group_id: pid, district: "creative" });
+      seen.add(`${lot.x},${lot.z}`);
+    }
+    expect(seen.size).toBe(3000);
   });
 
   it("places a root before its children even if a child started first", () => {

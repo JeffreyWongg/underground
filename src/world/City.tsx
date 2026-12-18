@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, TiltShift2, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { CityStore } from "../app/cityStore";
@@ -58,9 +58,10 @@ function CameraRig({ renderer }: { renderer: CityRenderer }) {
     if (!renderer.ready || userTookOver.current) return;
     if (!started.current) {
       // Frame the whole city: distance grows with the ring the layout picked.
-      const r = renderer.layout.ringRadius;
-      to.current.set(0.55, 0.9, 1).normalize().multiplyScalar(r * 2.9 + 16);
-      from.current.set(0, r * 4.2, r * 3.2);
+      const r = renderer.layout.cityRadius;
+      // Low, cinematic three-quarter view of the whole city.
+      to.current.set(0.62, 0.62, 1).normalize().multiplyScalar(r * 1.8 + 8);
+      from.current.set(0, r * 3.6, r * 2.2);
       camera.position.copy(reduceMotion ? to.current : from.current);
       if (controls.current) controls.current.maxDistance = r * 6;
       started.current = true;
@@ -96,13 +97,16 @@ export function City({ store, onHover }: CityProps) {
   return (
     <Canvas camera={{ fov: 38, near: 0.5, far: 1500 }} dpr={[1, 2]} gl={{ antialias: true }}>
       <color attach="background" args={[HAZE]} />
-      <fog attach="fog" args={[HAZE, 90, 300]} />
+      <fog attach="fog" args={[HAZE, 80, 260]} />
       <Sky />
       <Ground store={store} renderer={renderer} />
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} />
       <EffectComposer>
-        <Bloom intensity={0.9} luminanceThreshold={0.75} luminanceSmoothing={0.25} mipmapBlur />
+        <Bloom intensity={1.15} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
+        {/* Miniature-city lens: sharp band through the middle, soft top and bottom. */}
+        <TiltShift2 blur={0.12} taper={0.55} start={[0, 0.48]} end={[1, 0.48]} />
+        <Vignette offset={0.3} darkness={0.55} />
       </EffectComposer>
     </Canvas>
   );
