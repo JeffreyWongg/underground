@@ -20,7 +20,7 @@ import type { District } from "../app/contracts";
 
 export const LOT = 1.25; // world units between lot centres
 const STREET_EVERY = 4;
-export const PLAZA_R = 3.6 * LOT; // room for the processor landmark in the board look
+export const PLAZA_R = 3.6 * LOT; // room for the processor landmark
 export const RING_W = 2.4 * LOT; // ring road width
 export const AVENUE_W = 2.0 * LOT; // avenue width
 const NEAR_RADIUS = 24; // cells searched around a block's anchor for its next building

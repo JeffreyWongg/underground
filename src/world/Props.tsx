@@ -1,4 +1,4 @@
-// Street detail for the board look: empty lots inside each district hold electronic components
+// Street detail: empty lots inside each district hold electronic components
 // (capacitors, resistors, small chips, coils) at street scale, so the city reads as built on the
 // board and the gaps between buildings aren't bare. Purely decorative: no process behind them.
 // Their accents glow with the district's total CPU, like the ground pulses.

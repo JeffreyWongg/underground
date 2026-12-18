@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { CityStore } from "../app/cityStore";
 import { CityRenderer } from "./cityRenderer";
-import { Ground, Sky, type Look } from "./Ground";
+import { Ground, Sky } from "./Ground";
 import { PLAZA_R } from "./layout";
 import { Processor } from "./Processor";
 import { Props } from "./Props";
@@ -16,7 +16,6 @@ import { HAZE } from "./theme";
 
 export interface CityProps {
   store: CityStore;
-  look?: Look;
   onHover?: (pid: number | null, x: number, y: number) => void;
 }
 
@@ -96,16 +95,16 @@ function CameraRig({ renderer }: { renderer: CityRenderer }) {
   );
 }
 
-export function City({ store, look = "city", onHover }: CityProps) {
+export function City({ store, onHover }: CityProps) {
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion }), [store]);
   return (
     <Canvas camera={{ fov: 38, near: 0.5, far: 1500 }} dpr={[1, 2]} gl={{ antialias: true }}>
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 80, 260]} />
       <Sky />
-      <Ground store={store} renderer={renderer} look={look} />
-      {look === "board" && <Processor store={store} size={PLAZA_R * 1.3} />}
-      {look === "board" && <Props store={store} renderer={renderer} />}
+      <Ground store={store} renderer={renderer} />
+      <Processor store={store} size={PLAZA_R * 1.3} />
+      <Props store={store} renderer={renderer} />
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} />
       <EffectComposer>

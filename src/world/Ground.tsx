@@ -39,109 +39,10 @@ const vertex = /* glsl */ `
   }
 `;
 
-const fragment = /* glsl */ `
-  #define TAU 6.28318530718
-  uniform float uLot;
-  uniform float uPlazaR;
-  uniform float uRSys;
-  uniform float uRingOuter;
-  uniform float uAveW;
-  uniform float uCityR;
-  uniform float uSecStart[${S}];
-  uniform float uSecWidth[${S}];
-  uniform float uSecOuter[${S}];
-  uniform float uSecAct[${S}];
-  uniform float uSysAct;
-  uniform vec3 uNight;
-  uniform vec3 uConcrete;
-  uniform vec3 uFogTone;
-  uniform vec3 uSignal;
-  varying vec3 vWorld;
-  #include <fog_pars_fragment>
-
-  // A row of streetlights along a road edge: dist = distance from the edge line, along = position along it.
-  float lights(float dist, float along, float spacing) {
-    float a = (fract(along / spacing) - 0.5) * spacing;
-    return smoothstep(0.17, 0.0, length(vec2(dist, a)));
-  }
-
-  vec3 blocks(vec2 p, vec3 lotCol) {
-    vec2 cell = p / uLot;
-    vec2 ci = floor(cell + 0.5);
-    vec2 m = mod(ci, 4.0);
-    float sx = step(m.x, 0.5);
-    float sz = step(m.y, 0.5);
-    float street = max(sx, sz);
-    vec3 col = mix(lotCol, uNight * 0.95, street);
-    vec2 f = cell + 0.5 - ci;
-    float dashX = sx * (1.0 - sz) * step(abs(f.x - 0.5), 0.03) * step(0.5, fract(cell.y * 1.5));
-    float dashZ = sz * (1.0 - sx) * step(abs(f.y - 0.5), 0.03) * step(0.5, fract(cell.x * 1.5));
-    return col + uFogTone * (dashX + dashZ) * 0.09;
-  }
-
-  void main() {
-    vec2 p = vWorld.xz;
-    float r = length(p);
-    float th = atan(p.y, p.x);
-    vec3 lotCol = uConcrete * 0.7;
-    vec3 asphalt = uNight * 0.72;
-    vec3 lamp = uFogTone * 2.6;
-
-    // The dark beyond the city: a faint survey grid that fades out.
-    vec2 g = abs(fract(p / (uLot * 8.0)) - 0.5);
-    float grid = smoothstep(0.49, 0.5, max(g.x, g.y)) * (1.0 - smoothstep(uCityR, uCityR + 90.0, r));
-    vec3 col = uNight * 1.05 + uFogTone * grid * 0.035;
-
-    if (r < uPlazaR) {
-      // Central plaza: paving with two rings.
-      col = uConcrete * 0.9;
-      col += uFogTone * 0.08 * smoothstep(0.08, 0.0, abs(r - uPlazaR * 0.55));
-      col += uFogTone * 0.12 * smoothstep(0.1, 0.0, abs(r - uPlazaR + 0.15));
-      col += uSignal * uSysAct * 0.01;
-    } else if (r < uRSys) {
-      col = blocks(p, lotCol) + uSignal * uSysAct * 0.01;
-    } else if (r < uRingOuter) {
-      // Ring road: two lanes, kerbs and lamps on both sides.
-      col = asphalt;
-      float mid = (uRSys + uRingOuter) * 0.5;
-      col += uFogTone * 0.10 * step(abs(r - mid), 0.04) * step(0.5, fract(th * r / 1.2));
-      float along = th * r;
-      col += lamp * (lights(r - uRSys - 0.35, along, 2.6) + lights(r - uRingOuter + 0.35, along + 1.3, 2.6));
-    } else {
-      for (int k = 0; k < ${S}; k++) {
-        float off = mod(th - uSecStart[k], TAU);
-        if (off >= uSecWidth[k]) continue;
-        float toEdge = min(off, uSecWidth[k] - off) * r;
-        float outer = max(uSecOuter[k], uRingOuter);
-        float fill = 1.0 - smoothstep(outer + uLot * 1.0, outer + uLot * 3.0, r);
-        if (uSecOuter[k] <= 0.0) fill = 0.0;
-        if (toEdge < uAveW * 0.5) {
-          // Avenue between two districts, running out past the city into the dark.
-          float fade = 1.0 - smoothstep(uCityR + 10.0, uCityR + 110.0, r);
-          vec3 road = asphalt + uFogTone * 0.10 * step(toEdge, 0.04) * step(0.5, fract(r / 1.2));
-          road += lamp * lights(toEdge - uAveW * 0.5 + 0.35, r, 3.2) * fade;
-          col = mix(col, road, max(fade, fill));
-        } else {
-          vec3 district = blocks(p, lotCol) + uSignal * uSecAct[k] * 0.01;
-          col = mix(col, district, fill);
-          // Soft kerb where the district ends.
-          col += uFogTone * 0.05 * fill * (1.0 - fill) * 4.0;
-        }
-        break;
-      }
-    }
-
-    gl_FragColor = vec4(col, 1.0);
-    #include <colorspace_fragment>
-    #include <fog_fragment>
-  }
-`;
-
-
-// The board look: the same city plan drawn as a circuit board. Solder mask instead of asphalt,
+// The city plan drawn as a circuit board. Solder mask instead of asphalt,
 // copper traces instead of streets (vias where they cross), the ring road as a circular bus and
 // the avenues as trace bundles, with pulses of light running along them as the city works.
-const boardFragment = /* glsl */ `
+const fragment = /* glsl */ `
   #define TAU 6.28318530718
   uniform float uLot;
   uniform float uPlazaR;
@@ -271,9 +172,8 @@ const boardFragment = /* glsl */ `
   }
 `;
 
-export type Look = "city" | "board";
 
-export function Ground({ store, renderer, look = "city" }: { store: CityStore; renderer: CityRenderer; look?: Look }) {
+export function Ground({ store, renderer }: { store: CityStore; renderer: CityRenderer }) {
   const outer = useRef(new Float32Array(DISTRICTS.length));
   const activity = useRef(new Float32Array(DISTRICTS.length));
   const cityR = useRef(0);
@@ -283,7 +183,7 @@ export function Ground({ store, renderer, look = "city" }: { store: CityStore; r
     () =>
       new THREE.ShaderMaterial({
         vertexShader: vertex,
-        fragmentShader: look === "board" ? boardFragment : fragment,
+        fragmentShader: fragment,
         fog: true,
         toneMapped: false,
         uniforms: THREE.UniformsUtils.merge([
@@ -310,7 +210,7 @@ export function Ground({ store, renderer, look = "city" }: { store: CityStore; r
           },
         ]),
       }),
-    [look],
+    [],
   );
 
   useFrame(({ camera, clock }, dt) => {
@@ -349,9 +249,9 @@ export function Ground({ store, renderer, look = "city" }: { store: CityStore; r
       let x: number;
       let z: number;
       if (d === "system") {
-        // Board look: the processor sits at the centre, so the sign moves to downtown's south side.
+        // The processor sits at the centre, so the sign stands on downtown's south side.
         x = 0;
-        z = look === "board" ? (PLAZA_R + t.rSys) / 2 : 0;
+        z = (PLAZA_R + t.rSys) / 2;
       } else {
         const s = t.sectors.find((q) => q.district === d)!;
         const mid = s.start + s.width / 2;

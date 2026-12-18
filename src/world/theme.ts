@@ -12,5 +12,5 @@ export const theme = {
 /** Night blended toward Concrete: the colour of the far distance, where ground meets sky. */
 export const HAZE = "#11141B";
 
-/** Board look (test): solder mask, Night with a trace of green. Not in DESIGN-RULES.md yet. */
+/** Solder mask: Night with a trace of green (DESIGN-RULES.md "Colors"). */
 export const BOARD_MASK = "#0C1613";

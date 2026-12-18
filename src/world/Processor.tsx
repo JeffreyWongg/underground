@@ -1,4 +1,4 @@
-// The processor landmark at the centre of the board look: the chip package with one tower per
+// The processor landmark at the centre of the city: the chip package with one tower per
 // core. Performance cores are larger, efficiency cores smaller; each core's top glows with its
 // load, Signal toward Heat, like the buildings.
 //
