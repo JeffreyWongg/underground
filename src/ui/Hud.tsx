@@ -32,7 +32,7 @@ export function Hud({ store }: { store: CityStore }) {
           {pressure === "warn" ? "Memory is getting tight." : "Memory is nearly full."}
         </div>
       )}
-      <div className="hud-legend">Taller means more memory. Brighter windows mean more CPU.</div>
+      <div className="hud-legend">Taller means more memory, wider means more threads. Brighter windows mean more CPU.</div>
     </div>
   );
 }
