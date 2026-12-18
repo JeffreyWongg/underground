@@ -1,7 +1,7 @@
-// The ground: one shader draws the whole city plan from the layout's territory.
-// Central plaza, downtown, the ring road, avenues between the districts (with streetlights,
-// running out past the city into the dark), each district's blocks and streets up to its edge,
-// and a soft pool of light that brightens with each district's total CPU.
+// The ground: one shader draws the whole city plan, as a circuit board, from the layout's
+// territory. The processor's footprint at the centre, downtown, the ring road as a copper bus,
+// avenues between the districts as trace bundles running out past the city, each district's
+// blocks with copper traces down the streets; pulses of light along them follow each district's CPU.
 
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";

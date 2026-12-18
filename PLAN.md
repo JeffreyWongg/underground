@@ -126,10 +126,14 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 
 | System fact | Visual |
 |---|---|
-| Process | Building |
+| The city's ground | A circuit board: copper traces are the streets, the ring road is a copper bus, avenues are trace bundles; pulses of light run along them with activity |
+| The processor | Landmark at the centre: the chip package with one tower per core (performance cores tall, efficiency cores shorter), each lit by its own load |
+| Process | Building, put together from a base, a shaft and a rooftop that keeps its real size |
 | Resident memory | Height, log scale |
+| Thread count | Footprint: 1x1 up to 3x3 lots in a block (wider = more threads); tiny and restricted processes are small kiosks |
 | CPU % | Glow intensity, Signal → Heat colour, bloom |
-| District | Area of the city with its own architecture (dev = workshops and cranes, browser = towers, system = old downtown, creative = studios...) |
+| District | Area of the city with its own architecture, window style and three rooftop designs (browser = glass towers with spires and setbacks, system = old downtown with art-deco tops and water tanks, dev = workshops with vents and gantries, creative = studios with skylights, communication = towers with masts and dishes, media = halls with domes and glowing billboards) |
+| Empty lots | Electronic components at street scale (capacitors, resistors, small chips, coils), decorative |
 | Parent and children | Clustered buildings on one block |
 | Terminal window | Small house; its shell processes are lit rooms |
 | Docker container | Walled compound with its processes inside |
@@ -144,7 +148,7 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 | Battery | Daylight: the sun sets as charge drops; on charger, dawn comes back |
 | Process start / exit | Building rises from the ground / sinks and fades |
 
-**Layout:** stable and deterministic. Districts have fixed places; blocks inside them are assigned deterministically (by start time), and new processes take the next free lot. Nothing jumps between frames. Everything eases.
+**Layout:** one continuous city, stable and deterministic. Downtown (system) circles the processor, then a ring road, then the other districts as wedges sized by how many lots they need. Blocks inside them are assigned deterministically (by start time), and new processes take the first place their footprint fits. Nothing jumps between frames. Everything eases.
 
 **Performance:** instanced meshes per building style, cars and particles; deltas write straight into typed arrays; no React re-render per tick. Target 60 fps with 500+ processes and busy roads on Jeffrey's Mac (measure it).
 
