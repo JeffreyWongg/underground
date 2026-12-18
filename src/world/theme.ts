@@ -1,0 +1,10 @@
+// Values from DESIGN-RULES.md ("Colors"). Change them there first.
+export const theme = {
+  night: "#0B0D12",
+  concrete: "#1A1E27",
+  fog: "#8B93A3",
+  signal: "#4FD1FF",
+  heat: "#FFB547",
+  alarm: "#FF5A4F",
+  beam: "#9B7BFF",
+} as const;

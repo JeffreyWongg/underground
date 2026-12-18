@@ -9,3 +9,4 @@ src-tauri/target/
 src/world/fixtures/recorded-*.json
 !src/world/fixtures/recorded-sample.json
 .board/
+src-tauri/gen/schemas/

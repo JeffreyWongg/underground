@@ -22,7 +22,7 @@ Your Mac as a living 3D city that reacts to what you do: districts of apps, cons
 ## Steps
 
 M1: Living city. Done when: Jeffrey's real processes render as a live, smooth city with districts on his Mac. Postable on its own.
-- [ ] Tauri v2 + React + react-three-fiber scaffold runs on macOS; GitHub repo and board set up (lane: shell)
+- [x] Tauri v2 + React + react-three-fiber scaffold runs on macOS; GitHub repo and board set up (lane: shell)
 - [ ] Fixtures in the CONTRACTS.md shapes: snapshot-small, snapshot-large, tab-storm (lane: world)
 - [ ] Instanced city from fixtures: districts with their own architecture, height, glow, stable layout, easing, bloom (lane: world)
 - [ ] Collector v1 with `sysinfo`: snapshot + deltas at 5–10 Hz, districts, diff thresholds, tests (lane: collector)
@@ -78,3 +78,4 @@ Wave 2 (second launch)
 
 ## Log
 (newest at the top: `- YYYY-MM-DD HH:MM <agent or Jeffrey>: what happened, with measured numbers`)
+- 2026-12-18 02:35 shell: scaffold runs. Tauri 2 (CLI 2.13), React 19.3, Vite 8, three 0.187, @react-three/fiber 9.8, postprocessing 3.2. `npm run tauri dev` opens a 1280x800 window with a 49-building instanced placeholder scene and bloom (docs/screenshots/m1-scaffold.png). Starts without an API key and logs `feature_off agent`. Tests: Vitest 3/3, cargo test 2/2. No fps measured yet.
