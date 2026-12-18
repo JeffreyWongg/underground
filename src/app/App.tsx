@@ -6,11 +6,16 @@ import { CityStore } from "./cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./fixturePlayer";
 import type { Look } from "../world/Ground";
 
-// Dev: which look the city starts in (VITE_LOOK=board npm run tauri dev). Toggle with B.
+// Dev: which look the city starts in (VITE_LOOK=board npm run tauri dev). Toggle with B or the Look buttons.
 const START_LOOK: Look = import.meta.env.VITE_LOOK === "board" ? "board" : "city";
+// Dev: which fixture to start on (VITE_FIXTURE=tab-storm). Keys 1, 2, 3 switch.
+const START_FIXTURE: FixtureName =
+  (import.meta.env.VITE_FIXTURE as FixtureName | undefined) && import.meta.env.VITE_FIXTURE in FIXTURES
+    ? (import.meta.env.VITE_FIXTURE as FixtureName)
+    : "calm";
 
 export function App() {
-  const [fixture, setFixture] = useState<FixtureName>("calm");
+  const [fixture, setFixture] = useState<FixtureName>(START_FIXTURE);
   const [look, setLook] = useState<Look>(START_LOOK);
   // A fresh store per fixture: switching is a full resync, like a new snapshot.
   const store = useMemo(() => new CityStore(), [fixture]);
