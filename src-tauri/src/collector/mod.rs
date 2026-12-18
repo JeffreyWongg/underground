@@ -15,7 +15,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use procs::{ProcReader, Raw};
-use record::{Delta, District, Kind, ProcessRecord, Snapshot};
+use cores::CoreReader;
+use record::{Delta, District, Kind, ProcessRecord, Snapshot, Vitals};
 
 /// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
 pub const TICK: Duration = Duration::from_millis(200);
@@ -79,6 +80,20 @@ impl Collector {
 pub enum Output {
     Snapshot(Snapshot),
     Delta(Delta),
+    Vitals(Vitals),
+}
+
+/// Vitals go out every this many ticks (5 ticks of 200 ms: about once a second).
+const VITALS_EVERY: u64 = 5;
+
+/// Total physical memory (sysctl hw.memsize), read once.
+fn memory_total_bytes() -> Option<u64> {
+    let name = std::ffi::CString::new("hw.memsize").ok()?;
+    let mut v: u64 = 0;
+    let mut len = std::mem::size_of::<u64>();
+    // SAFETY: a 64-bit integer sysctl into a buffer of `len` bytes.
+    let r = unsafe { libc::sysctlbyname(name.as_ptr(), &mut v as *mut u64 as *mut std::ffi::c_void, &mut len, std::ptr::null_mut(), 0) };
+    (r == 0 && len == std::mem::size_of::<u64>()).then_some(v)
 }
 
 /// Asks the running loop for a fresh snapshot (the `resync` command).
@@ -102,6 +117,9 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
         .name("collector".into())
         .spawn(move || {
             let mut c = Collector::new();
+            let mut cores = CoreReader::new();
+            let memory_total = memory_total_bytes();
+            let mut n: u64 = 0;
             std::thread::sleep(TICK);
             if !emit(Output::Snapshot(c.snapshot())) {
                 return;
@@ -123,6 +141,13 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                     && !emit(out)
                 {
                     return;
+                }
+                n += 1;
+                if n.is_multiple_of(VITALS_EVERY) {
+                    let v = Vitals { at_unix_ms: now_ms(), cpu_cores: cores.read(), memory_total_bytes: memory_total, ..Default::default() };
+                    if !emit(Output::Vitals(v)) {
+                        return;
+                    }
                 }
             }
         })
@@ -265,7 +290,7 @@ mod tests {
                     last_tick = d.tick;
                 }
                 Ok(Output::Snapshot(_)) => resynced = true,
-                Err(_) => {}
+                Ok(Output::Vitals(_)) | Err(_) => {}
             }
         }
         assert!(resynced, "resync produced a snapshot");

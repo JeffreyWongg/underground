@@ -1,3 +1,5 @@
+use tauri::{Emitter, Manager};
+
 mod agent;
 pub mod collector;
 mod commands;
@@ -13,6 +15,20 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .setup(|app| {
+            // The collector runs on its own thread and pushes CONTRACTS.md events to the webview.
+            let handle = app.handle().clone();
+            let collector = collector::spawn(move |out| {
+                let sent = match out {
+                    collector::Output::Snapshot(s) => handle.emit("snapshot", s),
+                    collector::Output::Delta(d) => handle.emit("delta", d),
+                    collector::Output::Vitals(v) => handle.emit("vitals", v),
+                };
+                sent.is_ok()
+            });
+            app.manage(collector);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![commands::resync])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -93,6 +93,26 @@ impl Delta {
     }
 }
 
+/// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, power,
+/// battery, disk, memory use: M3) are `null`; the world already falls back when they are.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Vitals {
+    pub at_unix_ms: u64,
+    pub cpu_cores: Option<Vec<super::cores::CoreLoad>>,
+    pub cpu_temp_c: Option<f32>,
+    pub gpu_temp_c: Option<f32>,
+    pub fan_rpm: Option<Vec<u32>>,
+    pub cpu_power_w: Option<f32>,
+    pub gpu_power_w: Option<f32>,
+    pub memory_used_bytes: Option<u64>,
+    pub memory_total_bytes: Option<u64>,
+    pub memory_pressure: Option<String>,
+    pub battery_percent: Option<f32>,
+    pub on_charger: Option<bool>,
+    pub disk_free_bytes: Option<u64>,
+    pub disk_total_bytes: Option<u64>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
