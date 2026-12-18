@@ -1,1 +1,281 @@
-//! Reads the system (PLAN.md Part 1). Lane: collector. Empty until Collector v1.
+//! Reads the system (PLAN.md Part 1). Lane: collector.
+//!
+//! v1 reads processes from libproc (`procs.rs`) 5 times a second and turns them into the
+//! CONTRACTS.md `snapshot` and `delta`. It never reads command-line arguments or environment
+//! variables (docs/specs/2026-12-18-collector-v1.md says why we don't use sysinfo for this).
+
+pub mod diff;
+pub mod districts;
+pub mod procs;
+pub mod record;
+
+use std::collections::HashMap;
+use std::sync::mpsc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use procs::{ProcReader, Raw};
+use record::{Delta, District, Kind, ProcessRecord, Snapshot};
+
+/// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
+pub const TICK: Duration = Duration::from_millis(200);
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub struct Collector {
+    reader: ProcReader,
+    tick: u64,
+    /// What the frontend has been told, field by field.
+    sent: HashMap<u32, ProcessRecord>,
+}
+
+impl Default for Collector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Collector {
+    pub fn new() -> Self {
+        let mut reader = ProcReader::new();
+        // CPU and disk rates need two readings; take the first now.
+        reader.read();
+        Self { reader, tick: 0, sent: HashMap::new() }
+    }
+
+    fn read(&mut self) -> HashMap<u32, ProcessRecord> {
+        build_records(&self.reader.read())
+    }
+
+    /// A full picture. Also resets what the frontend is assumed to know.
+    pub fn snapshot(&mut self) -> Snapshot {
+        let current = self.read();
+        self.sent = current.clone();
+        let mut processes: Vec<ProcessRecord> = current.into_values().collect();
+        processes.sort_by_key(|p| p.pid);
+        Snapshot { tick: self.tick, at_unix_ms: now_ms(), processes }
+    }
+
+    /// What changed since the last snapshot or delta, or `None` if nothing did. The tick
+    /// number advances only when a delta is sent, so the frontend can treat any jump as a gap.
+    pub fn tick(&mut self) -> Option<Delta> {
+        let current = self.read();
+        let delta = diff::diff(&mut self.sent, &current, self.tick + 1, now_ms());
+        if delta.is_empty() {
+            return None;
+        }
+        self.tick += 1;
+        Some(delta)
+    }
+
+    pub fn tick_number(&self) -> u64 {
+        self.tick
+    }
+}
+
+/// What the background loop hands to whoever forwards it to the frontend (the shell).
+pub enum Output {
+    Snapshot(Snapshot),
+    Delta(Delta),
+}
+
+/// Asks the running loop for a fresh snapshot (the `resync` command).
+#[derive(Clone)]
+pub struct Handle {
+    resync: mpsc::Sender<()>,
+}
+
+impl Handle {
+    pub fn resync(&self) {
+        let _ = self.resync.send(());
+    }
+}
+
+/// Starts the tick loop on its own thread: a snapshot first, then a delta every `TICK` that
+/// something changed, and a new snapshot whenever `Handle::resync` is called. Stops when
+/// `emit` returns false.
+pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
+    let (tx, rx) = mpsc::channel::<()>();
+    std::thread::Builder::new()
+        .name("collector".into())
+        .spawn(move || {
+            let mut c = Collector::new();
+            std::thread::sleep(TICK);
+            if !emit(Output::Snapshot(c.snapshot())) {
+                return;
+            }
+            let mut next = Instant::now() + TICK;
+            loop {
+                std::thread::sleep(next.saturating_duration_since(Instant::now()));
+                next += TICK;
+                // Fell far behind (machine asleep, debugger)? Don't burst to catch up.
+                if next < Instant::now() {
+                    next = Instant::now() + TICK;
+                }
+                let out = if rx.try_iter().count() > 0 {
+                    Some(Output::Snapshot(c.snapshot()))
+                } else {
+                    c.tick().map(Output::Delta)
+                };
+                if let Some(out) = out
+                    && !emit(out)
+                {
+                    return;
+                }
+            }
+        })
+        .expect("spawn collector thread");
+    Handle { resync: tx }
+}
+
+/// Builds contract records: classifies each process, then gives children their top-level app's
+/// group and district. Pure, so it can be tested without a live system.
+fn build_records(raws: &[Raw]) -> HashMap<u32, ProcessRecord> {
+    let by_pid: HashMap<u32, &Raw> = raws.iter().map(|r| (r.pid, r)).collect();
+
+    // Top-level ancestor below launchd (pid 1) / kernel (pid 0). Bounded walk in case of cycles.
+    let top = |pid: u32| -> u32 {
+        let mut cur = pid;
+        for _ in 0..64 {
+            match by_pid.get(&cur) {
+                Some(r) if r.ppid > 1 && by_pid.contains_key(&r.ppid) => cur = r.ppid,
+                _ => break,
+            }
+        }
+        cur
+    };
+
+    let own: HashMap<u32, (Kind, District)> = raws
+        .iter()
+        .map(|r| (r.pid, districts::classify(&r.exe, &r.name, r.uid == Some(0))))
+        .collect();
+
+    raws.iter()
+        .map(|r| {
+            let (own_kind, own_district) = own[&r.pid];
+            let group = top(r.pid);
+            let district = if group == r.pid { own_district } else { own[&group].1 };
+            // macOS refuses task info for processes we may not inspect (root-owned, sandboxed).
+            let restricted = r.memory_bytes.is_none();
+            let kind = if restricted { Kind::Restricted } else { own_kind };
+            let rec = ProcessRecord {
+                pid: r.pid,
+                ppid: r.ppid,
+                name: r.name.clone(),
+                exe_path: r.exe.clone(),
+                kind,
+                district,
+                group_id: group,
+                terminal_id: None,  // M2 (libproc details step)
+                container_id: None, // M2 (Docker step)
+                cpu_percent: r.cpu_percent.map(|c| (c * 10.0).round() / 10.0),
+                memory_bytes: r.memory_bytes,
+                threads: r.threads,
+                disk_read_bytes_per_s: r.disk_read_bytes_per_s,
+                disk_write_bytes_per_s: r.disk_write_bytes_per_s,
+                started_at_unix_s: r.started_at_unix_s,
+                restricted,
+            };
+            (r.pid, rec)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn raw(pid: u32, ppid: u32, exe: &str) -> Raw {
+        Raw {
+            pid, ppid, name: exe.rsplit('/').next().unwrap().into(), exe: exe.into(), uid: Some(501),
+            cpu_percent: Some(1.26), memory_bytes: Some(1000), threads: Some(4),
+            disk_read_bytes_per_s: Some(20000), disk_write_bytes_per_s: Some(0), started_at_unix_s: Some(1),
+        }
+    }
+
+    #[test]
+    fn children_inherit_their_apps_group_and_district() {
+        let raws = vec![
+            raw(1, 0, "/sbin/launchd"),
+            raw(100, 1, "/Applications/Visual Studio Code.app/Contents/MacOS/Electron"),
+            raw(101, 100, "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper"),
+            raw(102, 101, "/usr/bin/python3"),
+            raw(200, 1, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"),
+            raw(201, 200, "/usr/bin/login"),
+            raw(202, 201, "/bin/zsh"),
+            raw(300, 1, "/usr/libexec/logd"),
+        ];
+        let recs = build_records(&raws);
+        assert_eq!(recs[&102].group_id, 100);
+        assert_eq!(recs[&102].district, District::Dev);
+        assert_eq!(recs[&202].group_id, 200);
+        assert_eq!(recs[&202].district, District::Dev, "a shell inside Terminal is in the dev district");
+        assert_eq!(recs[&201].district, District::Dev, "/usr/bin/login under Terminal inherits too");
+        assert_eq!(recs[&300].group_id, 300);
+        assert_eq!(recs[&300].district, District::System);
+        assert_eq!(recs[&1].group_id, 1);
+    }
+
+    #[test]
+    fn unreadable_processes_are_restricted_with_nulls() {
+        let mut root = raw(50, 1, "/usr/libexec/securityd");
+        root.uid = Some(0);
+        root.cpu_percent = None;
+        root.memory_bytes = None;
+        root.threads = None;
+        let mut hidden = raw(51, 1, "");
+        hidden.name = "kernel_task".into();
+        hidden.memory_bytes = None;
+        hidden.cpu_percent = None;
+        let recs = build_records(&[root, hidden]);
+        for pid in [50, 51] {
+            let r = &recs[&pid];
+            assert!(r.restricted);
+            assert_eq!(r.kind, Kind::Restricted);
+            assert_eq!(r.cpu_percent, None);
+            assert_eq!(r.memory_bytes, None);
+        }
+    }
+
+    #[test]
+    fn cpu_is_rounded_to_a_tenth() {
+        let recs = build_records(&[raw(7, 1, "/usr/bin/x")]);
+        assert_eq!(recs[&7].cpu_percent, Some(1.3));
+        assert_eq!(recs[&7].threads, Some(4));
+    }
+
+    #[test]
+    fn loop_sends_a_snapshot_then_consecutive_deltas_and_resyncs() {
+        let (tx, rx) = mpsc::channel();
+        let handle = spawn(move |out| tx.send(out).is_ok());
+        let first = rx.recv_timeout(Duration::from_secs(5)).expect("snapshot");
+        let Output::Snapshot(s) = first else { panic!("first output must be a snapshot") };
+        assert!(s.processes.len() > 10, "a real Mac has more than 10 processes");
+        assert!(s.processes.iter().any(|p| p.pid == std::process::id()), "sees itself");
+        handle.resync();
+        let mut last_tick = s.tick;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut resynced = false;
+        while Instant::now() < deadline && !resynced {
+            match rx.recv_timeout(Duration::from_secs(2)) {
+                Ok(Output::Delta(d)) => {
+                    assert_eq!(d.tick, last_tick + 1, "ticks are consecutive");
+                    last_tick = d.tick;
+                }
+                Ok(Output::Snapshot(_)) => resynced = true,
+                Err(_) => {}
+            }
+        }
+        assert!(resynced, "resync produced a snapshot");
+    }
+
+    #[test]
+    fn records_never_carry_arguments_or_environment() {
+        let recs = build_records(&[raw(7, 1, "/usr/bin/x")]);
+        let json = serde_json::to_string(&recs[&7]).unwrap();
+        for banned in ["cmd", "args", "argv", "environ", "env"] {
+            assert!(!json.contains(&format!("\"{banned}")), "record has a {banned} field: {json}");
+        }
+    }
+}

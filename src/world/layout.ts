@@ -266,8 +266,9 @@ export class CityLayout {
 }
 
 /** Order in which a snapshot's processes are placed: by start time, then pid; roots before their children. */
-export function placementOrder<T extends Placeable & { started_at_unix_s: number }>(procs: T[]): T[] {
-  const sorted = [...procs].sort((a, b) => a.started_at_unix_s - b.started_at_unix_s || a.pid - b.pid);
+export function placementOrder<T extends Placeable & { started_at_unix_s: number | null }>(procs: T[]): T[] {
+  // Unknown start (root daemons macOS won't describe) sorts first: they've been up since boot.
+  const sorted = [...procs].sort((a, b) => (a.started_at_unix_s ?? 0) - (b.started_at_unix_s ?? 0) || a.pid - b.pid);
   const byPid = new Map(sorted.map((p) => [p.pid, p]));
   const done = new Set<number>();
   const out: T[] = [];

@@ -20,7 +20,8 @@ export interface ProcessRecord {
   threads: number | null;
   disk_read_bytes_per_s: number | null;
   disk_write_bytes_per_s: number | null;
-  started_at_unix_s: number;
+  /** `null` when macOS won't say (root-owned and sandboxed processes, without admin rights). */
+  started_at_unix_s: number | null;
   restricted: boolean;
 }
 

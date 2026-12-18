@@ -1,5 +1,5 @@
 mod agent;
-mod collector;
+pub mod collector;
 mod commands;
 mod config;
 

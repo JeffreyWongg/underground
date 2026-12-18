@@ -3211,6 +3211,7 @@ name = "underground"
 version = "0.1.0"
 dependencies = [
  "dotenvy",
+ "libc",
  "serde",
  "serde_json",
  "tauri",
