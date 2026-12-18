@@ -8,3 +8,6 @@ export const theme = {
   alarm: "#FF5A4F",
   beam: "#9B7BFF",
 } as const;
+
+/** Night blended toward Concrete: the colour of the far distance, where ground meets sky. */
+export const HAZE = "#11141B";

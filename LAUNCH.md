@@ -12,6 +12,10 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 
 ## Screenshots
 (path, what it shows, which milestone)
+- docs/screenshots/m1-city-calm.png: the calm city, seven labelled districts, from fixtures (M1, not real data yet)
+- docs/screenshots/m1-city-tab-storm.png: tab storm mid-way, new browser tabs glowing amber (M1, fixtures)
+- docs/screenshots/m1-city-large.png: 1,000 processes (M1, fixtures)
+- docs/screenshots/m1-city-hover.png: hover card on a building (M1, fixtures)
 
 ## Real numbers
 | Claim | Value | Source (BUILD.md log date) |

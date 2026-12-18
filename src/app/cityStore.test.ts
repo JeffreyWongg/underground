@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { CityStore } from "./cityStore";
+import type { ProcessRecord } from "./contracts";
+
+const proc = (pid: number, extra: Partial<ProcessRecord> = {}): ProcessRecord => ({
+  pid, ppid: 1, name: `p${pid}`, exe_path: "/usr/bin/x", kind: "system", district: "system", group_id: pid,
+  terminal_id: null, container_id: null, cpu_percent: 1, memory_bytes: 1000, threads: 1,
+  disk_read_bytes_per_s: 0, disk_write_bytes_per_s: 0, started_at_unix_s: 0, restricted: false, ...extra,
+});
+
+describe("CityStore", () => {
+  it("applies a snapshot then a delta", () => {
+    const s = new CityStore();
+    s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [proc(1), proc(2)] });
+    const ok = s.applyDelta({ tick: 1, at_unix_ms: 1, spawned: [proc(3)], exited: [1], updated: [{ pid: 2, cpu_percent: 50 }] });
+    expect(ok).toBe(true);
+    expect([...s.processes.keys()].sort()).toEqual([2, 3]);
+    expect(s.processes.get(2)!.cpu_percent).toBe(50);
+    expect(s.processes.get(2)!.memory_bytes).toBe(1000);
+  });
+
+  it("reports a tick gap", () => {
+    const s = new CityStore();
+    s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });
+    expect(s.applyDelta({ tick: 2, at_unix_ms: 1, spawned: [], exited: [], updated: [] })).toBe(false);
+  });
+
+  it("tracks memory pressure and ignores unknown events", () => {
+    const s = new CityStore();
+    s.applyCityEvent({ event_id: "e1", at_unix_ms: 0, type: "memory_pressure_changed", level: "warn" });
+    s.applyCityEvent({ event_id: "e2", at_unix_ms: 0, type: "something_new" });
+    expect(s.memoryPressure).toBe("warn");
+  });
+});

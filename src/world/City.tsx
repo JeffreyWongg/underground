@@ -1,0 +1,109 @@
+// The 3D city scene: sky, ground, buildings, camera, bloom.
+
+import { useEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import * as THREE from "three";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import type { CityStore } from "../app/cityStore";
+import { CityRenderer } from "./cityRenderer";
+import { Ground, Sky } from "./Ground";
+import { HAZE } from "./theme";
+
+export interface CityProps {
+  store: CityStore;
+  onHover?: (pid: number | null, x: number, y: number) => void;
+}
+
+const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+function Buildings({ renderer, onHover }: { renderer: CityRenderer; onHover?: CityProps["onHover"] }) {
+  const hovered = useRef<number | null>(null);
+  useFrame((state, dt) => renderer.frame(Math.min(dt, 0.1), state.clock.elapsedTime));
+  useEffect(() => () => renderer.dispose(), [renderer]);
+
+  const move = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    const hit = e.instanceId == null ? null : renderer.pidAt(e.object, e.instanceId);
+    const pid = hit?.pid ?? null;
+    if (pid !== hovered.current) {
+      hovered.current = pid;
+      renderer.setHover(pid);
+      document.body.style.cursor = pid == null ? "" : "pointer";
+    }
+    onHover?.(pid, e.nativeEvent.clientX, e.nativeEvent.clientY);
+  };
+  const out = () => {
+    hovered.current = null;
+    renderer.setHover(null);
+    document.body.style.cursor = "";
+    onHover?.(null, 0, 0);
+  };
+
+  return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} />;
+}
+
+/** Opening shot: drift down over the city, then a slow orbit until the user takes over. */
+function CameraRig({ renderer }: { renderer: CityRenderer }) {
+  const controls = useRef<OrbitControlsImpl>(null);
+  const { camera } = useThree();
+  const t = useRef(0);
+  const from = useRef(new THREE.Vector3());
+  const to = useRef(new THREE.Vector3());
+  const started = useRef(false);
+  const userTookOver = useRef(false);
+
+  useFrame((_, dt) => {
+    if (!renderer.ready || userTookOver.current) return;
+    if (!started.current) {
+      // Frame the whole city: distance grows with the ring the layout picked.
+      const r = renderer.layout.ringRadius;
+      to.current.set(0.55, 0.9, 1).normalize().multiplyScalar(r * 2.9 + 16);
+      from.current.set(0, r * 4.2, r * 3.2);
+      camera.position.copy(reduceMotion ? to.current : from.current);
+      if (controls.current) controls.current.maxDistance = r * 6;
+      started.current = true;
+    }
+    if (reduceMotion || t.current >= 1) return;
+    t.current = Math.min(1, t.current + dt / 4);
+    const k = t.current * t.current * (3 - 2 * t.current); // smoothstep
+    camera.position.lerpVectors(from.current, to.current, k);
+    controls.current?.update();
+  });
+
+  return (
+    <OrbitControls
+      ref={controls}
+      makeDefault
+      target={[0, 0, 0]}
+      enableDamping
+      dampingFactor={0.06}
+      autoRotate={!reduceMotion}
+      autoRotateSpeed={0.18}
+      minDistance={12}
+      maxPolarAngle={Math.PI * 0.46}
+      onStart={() => {
+        userTookOver.current = true;
+        if (controls.current) controls.current.autoRotate = false;
+      }}
+    />
+  );
+}
+
+export function City({ store, onHover }: CityProps) {
+  const renderer = useMemo(() => new CityRenderer(store, { reduceMotion }), [store]);
+  return (
+    <Canvas camera={{ fov: 38, near: 0.5, far: 1500 }} dpr={[1, 2]} gl={{ antialias: true }}>
+      <color attach="background" args={[HAZE]} />
+      <fog attach="fog" args={[HAZE, 90, 300]} />
+      <Sky />
+      <Ground store={store} renderer={renderer} />
+      <Buildings renderer={renderer} onHover={onHover} />
+      <CameraRig renderer={renderer} />
+      <EffectComposer>
+        <Bloom intensity={0.9} luminanceThreshold={0.75} luminanceSmoothing={0.25} mipmapBlur />
+      </EffectComposer>
+    </Canvas>
+  );
+}

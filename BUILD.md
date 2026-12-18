@@ -23,8 +23,8 @@ Your Mac as a living 3D city that reacts to what you do: districts of apps, cons
 
 M1: Living city. Done when: Jeffrey's real processes render as a live, smooth city with districts on his Mac. Postable on its own.
 - [x] Tauri v2 + React + react-three-fiber scaffold runs on macOS; GitHub repo and board set up (lane: shell)
-- [ ] Fixtures in the CONTRACTS.md shapes: snapshot-small, snapshot-large, tab-storm (lane: world)
-- [ ] Instanced city from fixtures: districts with their own architecture, height, glow, stable layout, easing, bloom (lane: world)
+- [x] Fixtures in the CONTRACTS.md shapes: snapshot-small, snapshot-large, tab-storm (lane: world)
+- [x] Instanced city from fixtures: districts with their own architecture, height, glow, stable layout, easing, bloom (lane: world)
 - [ ] Collector v1 with `sysinfo`: snapshot + deltas at 5–10 Hz, districts, diff thresholds, tests (lane: collector)
 - [ ] Wire real events into the city; resync on tick gaps (lanes: shell + world)
 - [ ] Measure fps at 500 and 1,000 processes, and collector overhead; log them (lanes: world + collector)
@@ -78,4 +78,5 @@ Wave 2 (second launch)
 
 ## Log
 (newest at the top: `- YYYY-MM-DD HH:MM <agent or Jeffrey>: what happened, with measured numbers`)
+- 2026-12-18 03:30 world: city from fixtures. Generated fixtures (src/world/fixtures/generate.mjs, deterministic): snapshot-small 162 processes, snapshot-large 1,000, calm (small + 60 s of deltas), tab-storm (browser 5 to 60, memory pressure warn at 30, critical at 55). City: 7 districts (downtown system in the middle, six around it, ring sized once from the first snapshot), one instanced mesh and architecture per district, procedural-window shader (lit windows and Signal-to-Heat colour follow CPU), log-scale height from memory, blocks keep children next to their app, stable lots, ~0.5 s easing, staggered rise on first load, bloom, hover card, HUD. Spec: docs/specs/2026-12-18-city-from-fixtures.md. Screenshots: docs/screenshots/m1-city-*.png. Tests: Vitest 13/13 (layout: deterministic, no shared lots across 1,000 processes, districts never overlap, children near their root; store; format), cargo test 2/2, no console errors. fps not measured yet (M1 step 6).
 - 2026-12-18 02:35 shell: scaffold runs. Tauri 2 (CLI 2.13), React 19.3, Vite 8, three 0.187, @react-three/fiber 9.8, postprocessing 3.2. `npm run tauri dev` opens a 1280x800 window with a 49-building instanced placeholder scene and bloom (docs/screenshots/m1-scaffold.png). Starts without an API key and logs `feature_off agent`. Tests: Vitest 3/3, cargo test 2/2. No fps measured yet.
