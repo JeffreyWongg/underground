@@ -19,16 +19,28 @@ describe("CityLayout", () => {
     for (const p of procsOf(small)) expect(a.get(p.pid)).toEqual(b.get(p.pid));
   });
 
-  it("never puts two processes on one lot (1,000 processes)", () => {
+  it("never lets two buildings share a lot (1,000 processes)", () => {
     const l = layoutAll(procsOf(large));
     const seen = new Set<string>();
     for (const p of procsOf(large)) {
       const lot = l.get(p.pid)!;
-      const key = `${lot.x},${lot.z}`;
-      expect(seen.has(key)).toBe(false);
-      seen.add(key);
+      for (let a = 0; a < lot.w; a++)
+        for (let b = 0; b < lot.d; b++) {
+          const key = `${lot.i + a},${lot.j + b}`;
+          expect(seen.has(key)).toBe(false);
+          seen.add(key);
+        }
     }
-    expect(seen.size).toBe(1000);
+    expect(seen.size).toBeGreaterThan(1000);
+  });
+
+  it("gives buildings different sizes: wider means more threads", () => {
+    const l = layoutAll(procsOf(small));
+    const sizes = new Set(procsOf(small).map((p) => `${l.get(p.pid)!.w * l.get(p.pid)!.d}:${l.get(p.pid)!.fill}`));
+    expect(sizes.size).toBeGreaterThanOrEqual(4);
+    const many = procsOf(small).filter((p) => (p.threads ?? 0) >= 35);
+    expect(many.length).toBeGreaterThan(0);
+    expect(many.filter((p) => l.get(p.pid)!.w * l.get(p.pid)!.d >= 4).length).toBeGreaterThan(many.length * 0.7);
   });
 
   it.each([
@@ -38,7 +50,10 @@ describe("CityLayout", () => {
     const l = layoutAll(procsOf(snap));
     for (const p of procsOf(snap)) {
       const lot = l.get(p.pid)!;
-      expect(districtAt(l.territory, lot.x, lot.z, LOT * 0.45)).toBe(p.district);
+      // Every lot the footprint covers is in its district and off the roads.
+      for (let a = 0; a < lot.w; a++)
+        for (let b = 0; b < lot.d; b++)
+          expect(districtAt(l.territory, (lot.i + a) * LOT, (lot.j + b) * LOT, LOT * 0.45)).toBe(p.district);
     }
   });
 

@@ -6,9 +6,15 @@
 // first snapshot, to how many processes the district has; districts grow outward along their
 // wedge. Every 4th grid row and column is a street, so lots come in 3x3 blocks.
 //
-// A new block root takes the next free lot in its district's fill order (downtown: centre out;
-// wedges: from the ring outward, favouring the middle of the wedge). A child takes the free lot
-// nearest its block's anchor. A process keeps its lot until it exits. Nothing is ever moved.
+// Buildings come in different sizes, like a real city or a real board: a process's footprint
+// spans 1x1 up to 3x3 lots inside one city block (never across a street), from its thread count
+// (wider = more threads; height stays memory). Tiny and restricted processes are small kiosks on
+// a single lot.
+//
+// A new block root takes the first place its footprint fits in its district's fill order
+// (downtown: centre out; wedges: from the ring outward, favouring the middle of the wedge). A
+// child takes the nearest place it fits around its block's anchor. A process keeps its lot until
+// it exits. Nothing is ever moved.
 
 import type { District } from "../app/contracts";
 
@@ -107,10 +113,35 @@ const NEAR_OFFSETS: Array<[number, number]> = (() => {
   return out.map(([i, j]) => [i, j]);
 })();
 
+/** A footprint in lots (w along x, d along z), and how much of a single lot a kiosk fills. */
+export interface Span {
+  w: number;
+  d: number;
+  /** 0.62..1: share of the span the building fills (small processes are smaller kiosks). */
+  fill: number;
+}
+
+/** Footprint from thread count: wider means more threads. Unknown (restricted) gets a small kiosk. */
+export function spanFor(threads: number | null | undefined): Span {
+  if (threads == null) return { w: 1, d: 1, fill: 0.62 };
+  if (threads < 5) return { w: 1, d: 1, fill: 0.7 };
+  if (threads < 12) return { w: 1, d: 1, fill: 0.85 };
+  if (threads < 20) return { w: 1, d: 1, fill: 1 };
+  if (threads < 35) return { w: 2, d: 1, fill: 1 };
+  if (threads < 70) return { w: 2, d: 2, fill: 1 };
+  if (threads < 140) return { w: 3, d: 2, fill: 1 };
+  return { w: 3, d: 3, fill: 1 };
+}
+
 export interface Lot {
   district: District;
+  /** Anchor cell (min corner) and the footprint actually given (may be rotated or shrunk). */
   i: number;
   j: number;
+  w: number;
+  d: number;
+  fill: number;
+  /** Centre of the footprint. */
   x: number;
   z: number;
 }
@@ -119,6 +150,7 @@ export interface Placeable {
   pid: number;
   group_id: number;
   district: District;
+  threads?: number | null;
 }
 
 export class CityLayout {
@@ -131,6 +163,7 @@ export class CityLayout {
   private firstFree = new Map<District, number>();
   private taken = new Set<number>();
   private lots = new Map<number, Lot>();
+  private cellsOf = new Map<number, number[]>(); // pid -> cell keys it covers
   private anchors = new Map<number, { district: District; x: number; z: number; members: number }>();
   private groupOf = new Map<number, number>();
   private outer = new Map<District, number>();
@@ -187,28 +220,56 @@ export class CityLayout {
   place(p: Placeable): Lot {
     const existing = this.lots.get(p.pid);
     if (existing) return existing;
+    const span = spanFor(p.threads);
     const anchor = this.anchors.get(p.group_id);
-    const cell =
-      (anchor && anchor.district === p.district ? this.nearestFree(p.district, anchor.x, anchor.z) : this.nextFree(p.district)) ??
-      this.overflowCell(p.district);
+    const near = anchor && anchor.district === p.district ? anchor : null;
+    // Try the footprint both ways round (pid picks which first, so long buildings face both
+    // directions), then fall back to a single lot, then to overflow.
+    const flip = hashPid(p.pid) < 0.5;
+    const tries: Array<[number, number]> = flip ? [[span.d, span.w], [span.w, span.d], [1, 1]] : [[span.w, span.d], [span.d, span.w], [1, 1]];
+    let found: { cell: Cell; w: number; d: number } | null = null;
+    for (const [w, d] of tries) {
+      const cell = near ? this.nearestFit(p.district, near.x, near.z, w, d) : this.nextFit(p.district, w, d);
+      if (cell) {
+        found = { cell, w, d };
+        break;
+      }
+    }
+    const cell = found?.cell ?? this.overflowCell(p.district);
+    const w = found?.w ?? 1;
+    const d = found?.d ?? 1;
+    const keys: number[] = [];
+    for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) keys.push(key(cell.i + a, cell.j + b));
+    for (const k of keys) this.taken.add(k);
+    this.cellsOf.set(p.pid, keys);
+    const lot: Lot = {
+      district: p.district,
+      i: cell.i,
+      j: cell.j,
+      w,
+      d,
+      fill: w * d > 1 ? 1 : span.fill,
+      x: cell.x + ((w - 1) * LOT) / 2,
+      z: cell.z + ((d - 1) * LOT) / 2,
+    };
     if (anchor) anchor.members++;
-    else this.anchors.set(p.group_id, { district: p.district, x: cell.x, z: cell.z, members: 1 });
-    this.taken.add(key(cell.i, cell.j));
-    const lot: Lot = { district: p.district, i: cell.i, j: cell.j, x: cell.x, z: cell.z };
+    else this.anchors.set(p.group_id, { district: p.district, x: lot.x, z: lot.z, members: 1 });
     this.lots.set(p.pid, lot);
     this.groupOf.set(p.pid, p.group_id);
-    this.outer.set(p.district, Math.max(this.outer.get(p.district) ?? 0, Math.hypot(cell.x, cell.z)));
+    this.outer.set(p.district, Math.max(this.outer.get(p.district) ?? 0, Math.hypot(lot.x, lot.z)));
     return lot;
   }
 
-  /** Frees a process's lot. */
+  /** Frees a process's lots. */
   remove(pid: number) {
     const lot = this.lots.get(pid);
     if (!lot) return;
-    const k = key(lot.i, lot.j);
-    this.taken.delete(k);
-    const idx = this.indexOf.get(k);
-    if (idx !== undefined && idx < this.firstFree.get(lot.district)!) this.firstFree.set(lot.district, idx);
+    for (const k of this.cellsOf.get(pid) ?? []) {
+      this.taken.delete(k);
+      const idx = this.indexOf.get(k);
+      if (idx !== undefined && idx < this.firstFree.get(lot.district)!) this.firstFree.set(lot.district, idx);
+    }
+    this.cellsOf.delete(pid);
     this.lots.delete(pid);
     const g = this.groupOf.get(pid);
     this.groupOf.delete(pid);
@@ -253,27 +314,51 @@ export class CityLayout {
     return { i: 3000 + n, j: 3000, x: Math.cos(ang) * r, z: Math.sin(ang) * r, sort: 0 };
   }
 
-  private nextFree(d: District): Cell | null {
-    const list = this.cells.get(d) ?? [];
-    for (let n = this.firstFree.get(d) ?? 0; n < list.length; n++) {
-      if (!this.taken.has(key(list[n].i, list[n].j))) {
-        this.firstFree.set(d, n);
-        return list[n];
+  /** Can a w x d footprint with its min corner at (i, j) go here? (Streets aren't owned, so a
+   * footprint never crosses one.) */
+  private fits(dist: District, i: number, j: number, w: number, d: number): boolean {
+    for (let a = 0; a < w; a++)
+      for (let b = 0; b < d; b++) {
+        const k = key(i + a, j + b);
+        if (this.owner.get(k) !== dist || this.taken.has(k)) return false;
       }
+    return true;
+  }
+
+  /** First place in fill order where the footprint fits. */
+  private nextFit(dist: District, w: number, d: number): Cell | null {
+    const list = this.cells.get(dist) ?? [];
+    let first = true;
+    for (let n = this.firstFree.get(dist) ?? 0; n < list.length; n++) {
+      const c = list[n];
+      if (this.taken.has(key(c.i, c.j))) continue;
+      if (first) {
+        this.firstFree.set(dist, n);
+        first = false;
+      }
+      if (this.fits(dist, c.i, c.j, w, d)) return c;
     }
     return null;
   }
 
-  private nearestFree(d: District, x: number, z: number): Cell | null {
+  /** Nearest place around (x, z) where the footprint fits; else the next place in fill order. */
+  private nearestFit(dist: District, x: number, z: number, w: number, d: number): Cell | null {
     const i0 = Math.round(x / LOT);
     const j0 = Math.round(z / LOT);
-    const list = this.cells.get(d)!;
+    const list = this.cells.get(dist)!;
     for (const [di, dj] of NEAR_OFFSETS) {
-      const k = key(i0 + di, j0 + dj);
-      if (this.owner.get(k) === d && !this.taken.has(k)) return list[this.indexOf.get(k)!];
+      const i = i0 + di;
+      const j = j0 + dj;
+      const k = key(i, j);
+      if (this.owner.get(k) === dist && this.fits(dist, i, j, w, d)) return list[this.indexOf.get(k)!];
     }
-    return this.nextFree(d); // the block's neighbourhood is full: start a new spot
+    return this.nextFit(dist, w, d); // the block's neighbourhood is full: start a new spot
   }
+}
+
+function hashPid(n: number): number {
+  const x = Math.sin(n * 91.7 + 17.3) * 43758.5453;
+  return x - Math.floor(x);
 }
 
 /** Order in which a snapshot's processes are placed: by start time, then pid; roots before their children. */
@@ -297,8 +382,13 @@ export function placementOrder<T extends Placeable & { started_at_unix_s: number
   return out;
 }
 
-export function countsOf(procs: Iterable<{ district: District }>): Counts {
+/** How many lots each district needs (bigger buildings need more), for sizing the territory. */
+export function countsOf(procs: Iterable<{ district: District; threads?: number | null }>): Counts {
   const c: Counts = {};
-  for (const p of procs) c[p.district] = (c[p.district] ?? 0) + 1;
+  for (const p of procs) {
+    const s = spanFor(p.threads);
+    // Big footprints pack less tightly into 3x3 blocks: count them a little larger.
+    c[p.district] = (c[p.district] ?? 0) + s.w * s.d * (s.w * s.d > 1 ? 1.25 : 1);
+  }
   return c;
 }

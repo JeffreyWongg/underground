@@ -18,6 +18,9 @@ interface Slot {
   z: number;
   fw: number;
   fd: number;
+  /** World size of the lots it covers, so a podium never spills into the street. */
+  spanW: number;
+  spanD: number;
   height: number; // eased
   targetHeight: number;
   glow: number; // eased
@@ -203,8 +206,6 @@ export class CityRenderer {
     const dm = this.meshes.get(p.district)!;
     const index = dm.alloc();
     const style = STYLES[p.district];
-    const isRoot = p.group_id === p.pid;
-    const k = isRoot ? 1 : 0.82;
     const seed = hash01(p.pid);
     const slot: Slot = {
       pid: p.pid,
@@ -212,8 +213,11 @@ export class CityRenderer {
       index,
       x: lot.x,
       z: lot.z,
-      fw: style.footprint[0] * LOT * k,
-      fd: style.footprint[1] * LOT * k,
+      // Covers its lots minus the district's usual gap between buildings; kiosks fill less.
+      fw: (lot.w - (1 - style.footprint[0])) * LOT * lot.fill,
+      fd: (lot.d - (1 - style.footprint[1])) * LOT * lot.fill,
+      spanW: lot.w * LOT,
+      spanD: lot.d * LOT,
       height: 0,
       targetHeight: 0,
       glow: 0,
@@ -269,15 +273,17 @@ export class CityRenderer {
         const pH = s.podiumH * tall * s.appear;
         const slim = 1 - 0.24 * tall;
         if (podium) {
-          const wide = Math.min(1 + 0.18 * tall, LOT * 0.95 / Math.max(s.fw, s.fd));
+          const wide = Math.min(1 + 0.18 * tall, (s.spanW * 0.95) / s.fw, (s.spanD * 0.95) / s.fd);
           put(podium, i, s.fw * wide, Math.max(0.001, pH), s.fd * wide, s.x, 0, s.z);
         }
         put(shaft, i, s.fw * slim, Math.max(0.001, h - pH), s.fd * slim, s.x, pH, s.z);
         // Crown: real size, sitting on the roof; only its own variant is visible.
+        // Square on the shorter side, so a spire on a long hall keeps its proportions.
         const c = smooth(CROWN_FROM, CROWN_FULL, s.height) * s.appear;
+        const cw = Math.min(s.fw, s.fd) * slim;
         for (let k = 0; k < crowns.length; k++) {
           const on = k === s.crown && c > 0.001;
-          put(crowns[k], i, on ? s.fw * slim : 0, on ? c : 0, on ? s.fd * slim : 0, s.x, h, s.z);
+          put(crowns[k], i, on ? cw : 0, on ? c * Math.min(1, cw / 0.7) : 0, on ? cw : 0, s.x, h, s.z);
         }
         // Dying buildings lose their light as they sink.
         dm.glow[i] = s.glow * (s.targetAppear === 0 ? s.appear : 1);
