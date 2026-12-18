@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Prints today's date, the current milestone (the first one in BUILD.md with unchecked steps),
+# its unchecked steps, and the latest log lines. Never fails.
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || ROOT=""
+[ -n "$ROOT" ] || ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD="$ROOT/BUILD.md"
+echo "Today: $(date '+%a %Y-%m-%d %H:%M')"
+[ -f "$BUILD" ] || { echo "BUILD.md not found"; exit 0; }
+awk '
+  /^## Log/ { inlog=1; next }
+  /^## / && !/^## Steps/ { insteps=0 }
+  /^## Steps/ { insteps=1; next }
+  insteps && /^(M[0-9]+[^-]*:|v1 launch|Wave 2)/ {
+    if (found) { exit }
+    current=$0
+    next
+  }
+  insteps && /^- \[ \]/ && current != "" {
+    if (!found) { found=1; print "Current milestone: " current; print "Unchecked:" }
+    print "  " $0
+  }
+' "$BUILD"
+echo "Latest log:"
+awk '/^## Log/{f=1;next} f && /^- /{print "  " $0; n++} n>=3{exit}' "$BUILD" | grep . || echo "  (empty)"
+exit 0

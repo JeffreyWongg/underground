@@ -1,0 +1,11 @@
+.env
+node_modules/
+dist/
+target/
+src-tauri/target/
+.DS_Store
+*.log
+# recorded sessions can contain personal info; commit only reviewed ones
+src/world/fixtures/recorded-*.json
+!src/world/fixtures/recorded-sample.json
+.board/

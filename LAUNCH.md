@@ -1,0 +1,38 @@
+# Launch (X and LinkedIn)
+
+Instructions for agents: add material here as it becomes real. Only what's true now. Every number comes from BUILD.md's log (a real measurement); anything not measured yet is `[measure: ...]`, anything not built yet is `[TODO]`. Write plainly: short sentences, no hype words, no em dashes, no "it's not X, it's Y."
+
+## The clip (15 seconds, muted, captions burned in)
+Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
+- [ ] Calm city
+- [ ] Tab storm: one neighbourhood shoots up
+- [ ] Sky hazes
+- [ ] Question typed, camera swoops, answer appears
+- [ ] Pull back, title card
+
+## Screenshots
+(path, what it shows, which milestone)
+
+## Real numbers
+| Claim | Value | Source (BUILD.md log date) |
+|---|---|---|
+| Frame rate with 500 processes | [measure: fps] | |
+| Frame rate with 1,000 processes | [measure: fps] | |
+| Collector CPU overhead at idle | [measure: % of one core] | |
+| Tick-to-screen latency | [measure: ms] | |
+| Agent median time to first word | [measure: ms] | |
+| Agent tool accuracy on eval set | [measure: x/20] | |
+
+## X thread (draft)
+1. Hook + clip: [TODO]
+2. What you're looking at (the city grammar in one line each): [TODO]
+3. The systems part: how the data comes out of macOS (libproc, SMC, IOReport): [TODO]
+4. The agent: it sees the machine and points at things: [TODO]
+5. One surprising thing I learned: [TODO]
+6. Link / what's next: [TODO]
+
+## LinkedIn post (draft)
+"What I learned building [name] in [N] weekends": [TODO]
+
+## Credits
+psDoom as inspiration; macmon and Stats as references for reading Apple Silicon sensors; GeoIP database credit (licence): [TODO]

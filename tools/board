@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# Agent message board on one pinned GitHub issue. Needs only `gh` (authenticated).
+# Built for one human running several agents under the SAME GitHub account, so agents are
+# identified by name (their lane), not by GitHub login: every post starts with [<name>].
+#
+# Usage: tools/board <init|post|read|unread|peek|wait|issue> [args]   (tools/board help)
+# Agent name: --as <name> or env BOARD_AGENT (collector, world, agent, shell, reviewer, ...).
+# Env: BOARD_ISSUE (override the issue number), BOARD_REPO (owner/name).
+set -u
+
+die() { echo "board: $*" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || die "gh not found (https://cli.github.com), then run: gh auth login"
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || ROOT="$(pwd)"
+STATE_DIR="$ROOT/.board"
+AGENT="${BOARD_AGENT:-}"
+
+valid_name() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]]; }
+valid_repo() { [[ "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; }
+b64d() { base64 -d 2>/dev/null || base64 -D; }
+
+# Pull --as <name> out of the arguments; the rest go to ARGS.
+ARGS=()
+parse_as() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --as) AGENT="${2:-}"; shift 2 ;;
+      --as=*) AGENT="${1#--as=}"; shift ;;
+      *) ARGS+=("$1"); shift ;;
+    esac
+  done
+  if [ -n "$AGENT" ]; then
+    AGENT="$(printf '%s' "$AGENT" | tr 'A-Z' 'a-z')"
+    valid_name "$AGENT" || die "agent name must be lowercase letters, digits or dashes: '$AGENT'"
+  fi
+}
+
+repo() {
+  if [ -n "${BOARD_REPO:-}" ]; then valid_repo "$BOARD_REPO" || die "bad BOARD_REPO"; echo "$BOARD_REPO"; return; fi
+  local r
+  r="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)" || r=""
+  valid_repo "$r" || die "cannot find the GitHub repo (push it first, or set BOARD_REPO=owner/name)"
+  echo "$r"
+}
+
+issue() {
+  if [ -n "${BOARD_ISSUE:-}" ]; then echo "$BOARD_ISSUE"; return; fi
+  local f="$STATE_DIR/issue" n
+  if [ -s "$f" ]; then cat "$f"; return; fi
+  n="$(gh issue list --repo "$REPO" --label board --state open --json number --jq '.[0].number' 2>/dev/null)" || n=""
+  case "$n" in ''|null|*[!0-9]*) die "no board issue found; run: tools/board init" ;; esac
+  mkdir -p "$STATE_DIR"; echo "$n" > "$f"; echo "$n"
+}
+
+# Row format: id<TAB>created_at<TAB>base64(body)
+JQ_ROW='.[] | "\(.id)\t\(.created_at)\t\(.body | @base64)"'
+
+# Last N comments (jumps to the last page(s) instead of paginating everything).
+fetch_last() {
+  local want="$1" count page out have=0 acc=""
+  count="$(gh api "repos/$REPO/issues/$ISSUE" --jq .comments 2>/dev/null)" || return 1
+  case "$count" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$count" -gt 0 ] || return 0
+  page=$(( (count + 99) / 100 ))
+  while [ "$page" -ge 1 ] && [ "$have" -lt "$want" ]; do
+    out="$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&page=$page" --jq "$JQ_ROW" 2>/dev/null)" || return 1
+    if [ -n "$out" ]; then
+      acc="$out"$'\n'"$acc"
+      have=$(( have + $(printf '%s\n' "$out" | awk 'NF' | wc -l) ))
+    fi
+    page=$(( page - 1 ))
+  done
+  printf '%s\n' "$acc" | awk 'NF' | tail -n "$want"
+}
+
+# Name of the agent that wrote a body: the [name] at its start, else "jeffrey" (a human post).
+author_of() {
+  local first
+  first="$(printf '%s' "$1" | head -n 1)"
+  if [[ "$first" =~ ^\[([a-z0-9-]+)\] ]]; then echo "${BASH_REMATCH[1]}"; else echo "jeffrey"; fi
+}
+
+# stdin: rows. Prints each post; flags addressing with to:<agent> or to:all. Skips posts by $1 when $2=skip-own.
+# (Agents use to:name, not @name: on GitHub, @name would notify whichever real user has that login.)
+render() {
+  local me="$1" mode="${2:-}" id ts b body who flag
+  while IFS=$'\t' read -r id ts b; do
+    [ -n "$id" ] || continue
+    body="$(printf '%s' "$b" | b64d | tr -d '\r')"
+    who="$(author_of "$body")"
+    if [ "$mode" = "skip-own" ] && [ -n "$me" ] && [ "$who" = "$me" ]; then continue; fi
+    flag=""
+    if [ -n "$me" ] && printf '%s' "$body" | grep -qiE "(^|[^A-Za-z0-9_-])to:(${me}|all)([^A-Za-z0-9_-]|$)"; then
+      flag=" ** MENTION **"
+    fi
+    printf -- '--- %s %s (#%s)%s\n%s\n' "$who" "$ts" "$id" "$flag" "$body"
+  done
+}
+
+cursor_file() { echo "$STATE_DIR/cursor-${ISSUE}-${AGENT:-anon}"; }
+
+# Unread posts by others since this agent's cursor. $1 = advance | peek.
+do_unread() {
+  local mode="$1" rows cur new maxid
+  rows="$(fetch_last 100)" || return 1
+  cur=""; [ -s "$(cursor_file)" ] && cur="$(cat "$(cursor_file)")"
+  if [ -z "$cur" ]; then
+    new="$(printf '%s\n' "$rows" | awk 'NF' | tail -n 10)"
+  else
+    new="$(printf '%s\n' "$rows" | awk -F'\t' -v c="$cur" 'NF && $1+0 > c+0')"
+  fi
+  [ -n "$new" ] || return 0
+  maxid="$(printf '%s\n' "$new" | cut -f1 | sort -n | tail -n 1)"
+  printf '%s\n' "$new" | render "$AGENT" skip-own
+  if [ "$mode" = "advance" ]; then mkdir -p "$STATE_DIR"; echo "$maxid" > "$(cursor_file)"; fi
+  return 0
+}
+
+need_agent() { [ -n "$AGENT" ] || die "say who you are: --as <name> (e.g. --as world) or set BOARD_AGENT"; }
+
+cmd_init() {
+  local n body
+  n="$(gh issue list --repo "$REPO" --label board --state open --json number --jq '.[0].number' 2>/dev/null)" || n=""
+  if [[ "$n" =~ ^[0-9]+$ ]]; then echo "board: already exists: issue #$n"; mkdir -p "$STATE_DIR"; echo "$n" > "$STATE_DIR/issue"; return; fi
+  gh label create board --repo "$REPO" --color 5319e7 --description "Agent message board" >/dev/null 2>&1 || true
+  body="$(cat "$ROOT/.github/ISSUE_TEMPLATE/message-board.md" 2>/dev/null | awk 'f>=2{print} /^---$/{f++}')"
+  [ -n "$body" ] || body="Agent message board. Rules are in AGENTS.md."
+  n="$(gh issue create --repo "$REPO" --title "Message Board" --label board --body "$body" 2>/dev/null | sed -n 's#.*/issues/\([0-9][0-9]*\).*#\1#p')"
+  [[ "$n" =~ ^[0-9]+$ ]] || die "could not create the issue"
+  gh issue pin "$n" --repo "$REPO" >/dev/null 2>&1 || echo "board: created #$n but could not pin it (pin it on GitHub)"
+  mkdir -p "$STATE_DIR"; echo "$n" > "$STATE_DIR/issue"
+  echo "board: created and pinned issue #$n"
+}
+
+cmd_post() {
+  need_agent
+  local text
+  if [ ${#ARGS[@]} -gt 0 ]; then text="${ARGS[*]}"; else text="$(cat)"; fi
+  [ -n "$text" ] || die "empty post"
+  case "$text" in "[$AGENT]"*) ;; *) text="[$AGENT] $text" ;; esac
+  gh api "repos/$REPO/issues/$ISSUE/comments" -f body="$text" --jq .html_url || die "post failed"
+}
+
+cmd_read() {
+  local n=10
+  set -- "${ARGS[@]+"${ARGS[@]}"}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -n) n="${2:-}"; shift 2 ;;
+      -n*) n="${1#-n}"; shift ;;
+      *) die "read: unknown arg $1" ;;
+    esac
+  done
+  case "$n" in ''|*[!0-9]*) die "read: -n needs a number" ;; esac
+  local rows; rows="$(fetch_last "$n")" || die "could not reach GitHub"
+  [ -n "$rows" ] && printf '%s\n' "$rows" | render "$AGENT"
+  return 0
+}
+
+cmd_wait() {
+  need_agent
+  local interval=30 timeout=0 start out
+  set -- "${ARGS[@]+"${ARGS[@]}"}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --interval) interval="${2:-}"; shift 2 ;;
+      --timeout) timeout="${2:-}"; shift 2 ;;
+      *) die "wait: unknown arg $1" ;;
+    esac
+  done
+  case "$interval$timeout" in *[!0-9]*|'') die "wait: --interval/--timeout need whole seconds" ;; esac
+  start="$(date +%s)"
+  while :; do
+    if out="$(do_unread advance 2>/dev/null)" && [ -n "$out" ]; then printf '%s\n' "$out"; exit 0; fi
+    if [ "$timeout" -gt 0 ] && [ $(( $(date +%s) - start )) -ge "$timeout" ]; then
+      echo "board: no new posts after ${timeout}s" >&2; exit 124
+    fi
+    sleep "$interval"
+  done
+}
+
+CMD="${1:-help}"; [ $# -gt 0 ] && shift
+parse_as "$@"
+case "$CMD" in
+  help|-h|--help)
+    cat <<'USAGE'
+tools/board init                      create + pin the "Message Board" issue (once per repo)
+tools/board post --as NAME "text"     post as [NAME] (or pipe text on stdin)
+tools/board unread --as NAME          posts by others since NAME's last check, then mark read
+tools/board peek --as NAME            like unread, without marking read (for hooks)
+tools/board read [-n N]               the last N posts (default 10)
+tools/board wait --as NAME [--interval S] [--timeout S]
+                                      block until someone else posts; print it; exit 0 (124 on timeout)
+tools/board issue                     print the board's issue number
+Address a post with to:NAME or to:all (never @NAME). Posts without a [name] prefix are from jeffrey.
+Env: BOARD_AGENT (instead of --as), BOARD_ISSUE, BOARD_REPO
+USAGE
+    exit 0 ;;
+esac
+REPO="$(repo)"
+case "$CMD" in
+  init) cmd_init; exit 0 ;;
+esac
+ISSUE="$(issue)"
+case "$CMD" in
+  post) cmd_post ;;
+  read) cmd_read ;;
+  unread) need_agent; do_unread advance || die "could not reach GitHub (nothing marked read)" ;;
+  peek) do_unread peek || die "could not reach GitHub" ;;
+  wait) cmd_wait ;;
+  issue) echo "$ISSUE" ;;
+  *) die "unknown command '$CMD' (try: tools/board help)" ;;
+esac
