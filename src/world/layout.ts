@@ -224,6 +224,17 @@ export class CityLayout {
     }
   }
 
+  /** Empty lots inside a district's built-up area (out to its farthest building), for street detail. */
+  freeLots(d: District): Array<{ i: number; j: number; x: number; z: number }> {
+    const r = (this.outer.get(d) ?? 0) + LOT * 0.5;
+    const out = [];
+    for (const c of this.cells.get(d) ?? []) {
+      if (c.sort > r * 1.5) break; // sorted roughly by distance: nothing further can be inside
+      if (Math.hypot(c.x, c.z) <= r && !this.taken.has(key(c.i, c.j))) out.push({ i: c.i, j: c.j, x: c.x, z: c.z });
+    }
+    return out;
+  }
+
   /** Distance from the city centre to a district's farthest lot (0 when empty). */
   outerRadius(d: District): number {
     return this.outer.get(d) ?? 0;

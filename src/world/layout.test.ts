@@ -86,4 +86,18 @@ describe("CityLayout", () => {
     ]);
     expect(order.map((p) => p.pid)).toEqual([4, 5]);
   });
+
+  it("free lots are inside the district, never under a building", () => {
+    const procs = Array.from({ length: 40 }, (_, k) => ({ pid: k + 1, group_id: k + 1, district: "dev" as const }));
+    const layout = new CityLayout({ dev: 40 });
+    procs.forEach((p) => layout.place(p));
+    layout.remove(5);
+    const taken = new Set(procs.filter((p) => p.pid !== 5).map((p) => `${layout.get(p.pid)!.i},${layout.get(p.pid)!.j}`));
+    const free = layout.freeLots("dev");
+    expect(free.length).toBeGreaterThan(0);
+    for (const c of free) {
+      expect(taken.has(`${c.i},${c.j}`)).toBe(false);
+      expect(districtAt(layout.territory, c.x, c.z)).toBe("dev");
+    }
+  });
 });

@@ -34,13 +34,13 @@ function clean(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return out;
 }
 
-function box(w: number, h: number, d: number, y0 = 0, x = 0, z = 0): THREE.BufferGeometry {
+export function box(w: number, h: number, d: number, y0 = 0, x = 0, z = 0): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   g.translate(x, y0 + h / 2, z);
   return clean(g);
 }
 
-function prism(sides: number, rTop: number, rBottom: number, h: number, y0 = 0, x = 0, z = 0): THREE.BufferGeometry {
+export function prism(sides: number, rTop: number, rBottom: number, h: number, y0 = 0, x = 0, z = 0): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(rTop, rBottom, h, sides, 1);
   g.rotateY(Math.PI / sides);
   g.translate(x, y0 + h / 2, z);
@@ -73,7 +73,7 @@ function tag(g: THREE.BufferGeometry, accent: number): THREE.BufferGeometry {
 
 const merge = (...parts: THREE.BufferGeometry[]) => mergeGeometries(parts)!;
 /** A crown: plain pieces plus accent pieces. */
-const crown = (plain: THREE.BufferGeometry[], accent: THREE.BufferGeometry[] = []) =>
+export const crown = (plain: THREE.BufferGeometry[], accent: THREE.BufferGeometry[] = []) =>
   merge(...plain.map((g) => tag(g, 0)), ...accent.map((g) => tag(g, 1)));
 
 const waterTank = (x: number, z: number, y0 = 0) => [

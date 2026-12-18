@@ -11,6 +11,7 @@ import { CityRenderer } from "./cityRenderer";
 import { Ground, Sky, type Look } from "./Ground";
 import { PLAZA_R } from "./layout";
 import { Processor } from "./Processor";
+import { Props } from "./Props";
 import { HAZE } from "./theme";
 
 export interface CityProps {
@@ -104,6 +105,7 @@ export function City({ store, look = "city", onHover }: CityProps) {
       <Sky />
       <Ground store={store} renderer={renderer} look={look} />
       {look === "board" && <Processor store={store} size={PLAZA_R * 1.3} />}
+      {look === "board" && <Props store={store} renderer={renderer} />}
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} />
       <EffectComposer>
