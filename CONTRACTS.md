@@ -67,6 +67,7 @@ Sent with Tauri's event system.
 **`vitals`**: about once a second.
 ```json
 { "at_unix_ms": 1766035205000,
+  "cpu_cores": [ { "kind": "efficiency", "percent": 12.5 }, { "kind": "performance", "percent": 88.0 } ],
   "cpu_temp_c": 61.0, "gpu_temp_c": 54.0, "fan_rpm": [ 2400 ],
   "cpu_power_w": 8.2, "gpu_power_w": 1.1,
   "memory_used_bytes": 12884901888, "memory_total_bytes": 17179869184,
@@ -74,6 +75,8 @@ Sent with Tauri's event system.
   "battery_percent": 74, "on_charger": false,
   "disk_free_bytes": 48318382080, "disk_total_bytes": 494384795648 }
 ```
+- `cpu_cores`: every core in macOS's order (on Apple Silicon, efficiency cores first), with `kind` (`"performance" | "efficiency"`) and `percent` (0–100, that core's busy share since the last `vitals`). `null` if macOS won't say. Intel Macs report every core as `performance`.
+
 The world falls back to CPU load for weather when temperatures are `null`, and to full daylight when battery is `null` (desktop Macs).
 
 **`city_event`**: whenever something happens. Common envelope, then type-specific fields.
