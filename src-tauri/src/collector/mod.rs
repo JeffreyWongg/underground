@@ -4,6 +4,7 @@
 //! CONTRACTS.md `snapshot` and `delta`. It never reads command-line arguments or environment
 //! variables (docs/specs/2026-12-18-collector-v1.md says why we don't use sysinfo for this).
 
+pub mod cores;
 pub mod diff;
 pub mod districts;
 pub mod procs;
