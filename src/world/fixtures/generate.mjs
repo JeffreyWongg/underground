@@ -119,6 +119,19 @@ const CONTAINERS = [
 
 // ---------------------------------------------------------------------------
 
+
+// Thread counts shaped like a real Mac's (measured 2026-12-18 with the collector on Jeffrey's M2,
+// 337 readable processes): most daemons have under 5 threads, a few dozen have 12-35, a handful more.
+function daemonThreads(r) {
+  const x = r();
+  if (x < 0.59) return 2 + Math.floor(r() * 3);
+  if (x < 0.71) return 5 + Math.floor(r() * 7);
+  if (x < 0.88) return 12 + Math.floor(r() * 8);
+  if (x < 0.96) return 20 + Math.floor(r() * 15);
+  if (x < 0.99) return 35 + Math.floor(r() * 35);
+  return 70 + Math.floor(r() * 60);
+}
+
 function buildCity({ seed, size, browserOnlyMain = false }) {
   const r = rng(seed);
   const jitter = (v, amt = 0.35) => v * (1 + (r() * 2 - 1) * amt);
@@ -139,7 +152,7 @@ function buildCity({ seed, size, browserOnlyMain = false }) {
       container_id: rec.container_id ?? null,
       cpu_percent: rec.restricted ? null : round1(Math.max(0, jitter(rec.cpu, 0.8))),
       memory_bytes: rec.restricted && rec.name !== "kernel_task" ? null : Math.round(jitter(rec.mem) * MB),
-      threads: rec.restricted ? null : Math.max(1, Math.round(jitter(rec.threads ?? 8, 0.5))),
+      threads: rec.restricted ? null : Math.max(1, Math.round(jitter(rec.threads ?? daemonThreads(r), 0.3))),
       disk_read_bytes_per_s: rec.restricted ? null : r() < 0.2 ? Math.round(r() * 200000) : 0,
       disk_write_bytes_per_s: rec.restricted ? null : r() < 0.2 ? Math.round(r() * 120000) : 0,
       started_at_unix_s: rec.started ?? startBase + Math.round(r() * 3600),
@@ -170,7 +183,7 @@ function buildCity({ seed, size, browserOnlyMain = false }) {
 
   for (const app of APPS) {
     const exe = `/Applications/${app.bundle}.app/Contents/MacOS/${app.name}`;
-    const root = add({ name: app.name, exe_path: exe, kind: "app", district: app.district, mem: app.mem, cpu: app.cpu, threads: 40 });
+    const root = add({ name: app.name, exe_path: exe, kind: "app", district: app.district, mem: app.mem, cpu: app.cpu, threads: 30 + Math.round(r() * r() * 90) });
     root.group_id = root.pid;
     for (const kid of app.kids) {
       let count = Math.max(1, Math.round(kid.count * (kid.count > 2 ? size : 1)));
@@ -179,7 +192,7 @@ function buildCity({ seed, size, browserOnlyMain = false }) {
         add({
           name: kid.name,
           exe_path: kid.exe ?? `/Applications/${app.bundle}.app/Contents/Frameworks/${kid.name}.app/Contents/MacOS/${kid.name}`,
-          kind: "app", district: app.district, mem: kid.mem, cpu: kid.cpu, ppid: root.pid, group_id: root.pid, threads: 16,
+          kind: "app", district: app.district, mem: kid.mem, cpu: kid.cpu, ppid: root.pid, group_id: root.pid, threads: 8 + Math.round(r() * 24),
         });
       }
     }
