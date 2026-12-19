@@ -16,6 +16,9 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 - docs/screenshots/m1-city-tab-storm.png: tab storm mid-way, new browser tabs glowing amber (M1, fixtures)
 - docs/screenshots/m1-city-large.png: 1,000 processes (M1, fixtures)
 - docs/screenshots/m1-city-hover.png: hover card on a building (M1, fixtures)
+- docs/screenshots/m1-live.png: the real Mac live, 577 processes (M1, real data)
+- docs/screenshots/m2-build-site.png: a cargo build as a construction site: scaffolding, a tower crane, rustc workers glowing (M2, build fixture)
+- docs/screenshots/m2-build-failed-flag.png: a failed build's flag on the lot after the crane comes down (M2, build fixture)
 
 ## Real numbers
 | Claim | Value | Source (BUILD.md log date) |
