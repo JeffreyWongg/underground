@@ -43,4 +43,15 @@ describe("CityStore", () => {
     s.applyVitals({ ...v, memory_pressure: "critical" });
     expect(s.memoryPressure).toBe("critical");
   });
+
+  it("tracks builds from build_started and build_finished, and forgets them on a snapshot", () => {
+    const s = new CityStore();
+    s.applyCityEvent({ event_id: "b1", at_unix_ms: 0, type: "build_started", pid: 20, tool: "cargo", group_id: 5, terminal_id: null });
+    expect(s.builds.get(20)?.finishedAt).toBeNull();
+    s.applyCityEvent({ event_id: "b2", at_unix_ms: 0, type: "build_finished", pid: 20, tool: "cargo", duration_s: 12.5, exit_status: null });
+    expect(s.builds.get(20)?.durationS).toBe(12.5);
+    expect(s.builds.get(20)?.exitStatus).toBeNull();
+    s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });
+    expect(s.builds.size).toBe(0);
+  });
 });

@@ -163,6 +163,12 @@ export class CityRenderer {
     return s ? new THREE.Vector3(s.x, s.height * s.appear, s.z) : null;
   }
 
+  /** Where a building stands and how big it is right now (for construction sites), or null. */
+  siteOf(pid: number): { x: number; z: number; w: number; d: number; height: number } | null {
+    const s = this.byPid.get(pid);
+    return s ? { x: s.x, z: s.z, w: s.fw, d: s.fd, height: s.height * s.appear } : null;
+  }
+
   setHover(pid: number | null) {
     const s = pid == null ? null : this.byPid.get(pid);
     for (const dm of this.meshes.values())

@@ -5,7 +5,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CityStore } from "./cityStore";
-import type { Delta, Snapshot, Vitals } from "./contracts";
+import type { CityEvent, Delta, Snapshot, Vitals } from "./contracts";
 
 export const canGoLive = () => isTauri();
 
@@ -32,6 +32,7 @@ export function connectLive(store: CityStore): () => void {
         if (!store.applyDelta(e.payload)) resync();
       }),
       listen<Vitals>("vitals", (e) => store.applyVitals(e.payload)),
+      listen<CityEvent>("city_event", (e) => store.applyCityEvent(e.payload)),
     ]);
     if (stopped) subs.forEach((u) => u());
     else {

@@ -4,6 +4,22 @@
 
 import type { CityEvent, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals } from "./contracts";
 
+/** A build the city is showing as a construction site (from `build_started` / `build_finished`). */
+export interface Build {
+  pid: number;
+  tool: string;
+  /** performance.now() / 1000 when it started and (if it has) finished, on this page's clock. */
+  startedAt: number;
+  finishedAt: number | null;
+  durationS: number | null;
+  /** null when macOS won't say (it usually won't: we're not the build's parent). */
+  exitStatus: number | null;
+}
+
+/** Finished builds are forgotten after this long (their site is long gone by then). */
+const BUILD_KEEP_S = 30;
+const nowS = () => performance.now() / 1000;
+
 export class CityStore {
   readonly processes = new Map<number, ProcessRecord>();
   /** Bumps on every change; the scene compares it to know when to re-read. */
@@ -14,6 +30,8 @@ export class CityStore {
   memoryPressure: MemoryPressure = "normal";
   /** Latest `vitals`, or null (fixtures, or before the first one arrives). */
   vitals: Vitals | null = null;
+  /** Builds by pid: running ones, and finished ones for a little while. */
+  readonly builds = new Map<number, Build>();
   private listeners = new Set<() => void>();
 
   applySnapshot(s: Snapshot) {
@@ -21,6 +39,7 @@ export class CityStore {
     for (const p of s.processes) this.processes.set(p.pid, { ...p });
     this.lastTick = s.tick;
     this.lastAtMs = s.at_unix_ms;
+    this.builds.clear();
     this.memoryPressure = "normal";
     this.changed();
   }
@@ -44,6 +63,21 @@ export class CityStore {
     if (e.type === "memory_pressure_changed") {
       const level = e.level as MemoryPressure;
       if (level === "normal" || level === "warn" || level === "critical") this.memoryPressure = level;
+      this.changed();
+    }
+    if (e.type === "build_started" && typeof e.pid === "number") {
+      this.builds.set(e.pid, { pid: e.pid, tool: String(e.tool ?? "build"), startedAt: nowS(), finishedAt: null, durationS: null, exitStatus: null });
+      this.changed();
+    }
+    if (e.type === "build_finished" && typeof e.pid === "number") {
+      const b = this.builds.get(e.pid);
+      if (b) {
+        b.finishedAt = nowS();
+        b.durationS = typeof e.duration_s === "number" ? e.duration_s : null;
+        b.exitStatus = typeof e.exit_status === "number" ? e.exit_status : null;
+      }
+      const cutoff = nowS() - BUILD_KEEP_S;
+      for (const [pid, old] of this.builds) if (old.finishedAt != null && old.finishedAt < cutoff) this.builds.delete(pid);
       this.changed();
     }
     // Other types are handled by later steps; unknown types are ignored.

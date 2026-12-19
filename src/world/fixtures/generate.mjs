@@ -421,6 +421,54 @@ write("calm.json", {
   timeline: calmSequence(calm, 60),
 });
 
+/** A cargo build in Terminal (rustc workers come and go, CPU busy) that succeeds after ~12 s, then
+ * a `cargo test` that fails (exit status 101) so the failure flag can be seen. */
+function buildSequence(city) {
+  const r = city.r;
+  const term = city.procs.find((p) => p.name === "Terminal");
+  const shell = city.procs.find((p) => p.ppid === term.pid) ?? term;
+  const timeline = [];
+  let tick = 0;
+  let pid = city.nextPid() + 500;
+  let eid = 0;
+  const at = (ms) => T0_MS + ms;
+  const proc = (name, exe, ppid, mem, cpu, threads) => ({
+    pid: pid++, ppid, name, exe_path: exe, kind: "dev", district: term.district, group_id: term.pid,
+    terminal_id: null, container_id: null, cpu_percent: cpu, memory_bytes: Math.round(mem * MB), threads,
+    disk_read_bytes_per_s: 0, disk_write_bytes_per_s: Math.round(r() * 2e6), started_at_unix_s: null, restricted: false,
+  });
+  const delta = (ms, change) => timeline.push({ at_offset_ms: ms, event: "delta", payload: { tick: ++tick, at_unix_ms: at(ms), spawned: [], exited: [], updated: [], ...change } });
+  const event = (ms, type, fields) => timeline.push({ at_offset_ms: ms, event: "city_event", payload: { event_id: `e${++eid}`, at_unix_ms: at(ms), type, ...fields } });
+
+  const runBuild = (startMs, lengthMs, tool, exitStatus) => {
+    const cargo = proc("cargo", "/Users/demo/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo", shell.pid, 60, 4, 12);
+    cargo.started_at_unix_s = Math.floor(at(startMs) / 1000);
+    delta(startMs, { spawned: [cargo] });
+    event(startMs + 10, "build_started", { pid: cargo.pid, tool, group_id: term.pid, terminal_id: null });
+    let live = [];
+    for (let ms = startMs + 400; ms < startMs + lengthMs; ms += 400) {
+      const spawned = [];
+      const exited = [];
+      // rustc workers: up to 6 at once, each a few seconds of heavy CPU
+      if (live.length < 6 && r() < 0.6) {
+        const w = proc("rustc", "/Users/demo/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc", cargo.pid, 120 + r() * 600, 95 + r() * 5, 2);
+        spawned.push(w);
+        live.push({ pid: w.pid, until: ms + 1500 + r() * 4000 });
+      }
+      for (const w of live) if (w.until <= ms) exited.push(w.pid);
+      live = live.filter((w) => w.until > ms);
+      const updated = live.filter((w) => !spawned.some((s) => s.pid === w.pid)).map((w) => ({ pid: w.pid, cpu_percent: round1(80 + r() * 20) }));
+      delta(ms, { spawned, exited, updated });
+    }
+    const end = startMs + lengthMs;
+    delta(end, { exited: [...live.map((w) => w.pid), cargo.pid] });
+    event(end + 10, "build_finished", { pid: cargo.pid, tool, duration_s: lengthMs / 1000, exit_status: exitStatus });
+  };
+  runBuild(1500, 12000, "cargo", 0);
+  runBuild(19000, 6000, "cargo", 101);
+  return timeline;
+}
+
 // Performance runs (M1 step 6): busy cities at the two sizes PLAN.md asks about.
 const busy500 = buildCity({ seed: 13, size: 2 });
 padTo(busy500, 500);
@@ -436,6 +484,14 @@ write("busy-1000.json", {
   description: "snapshot-large plus 60 s of everyday activity (for fps measurements).",
   snapshot: snapshotOf(busy1000.procs),
   timeline: calmSequence(busy1000, 60),
+});
+
+const buildCityFx = buildCity({ seed: 7, size: 1 });
+padTo(buildCityFx, 150);
+write("build.json", {
+  description: "snapshot-small, then a 12 s cargo build in Terminal (rustc workers, busy CPU) that succeeds, then a 6 s one that fails (exit status 101).",
+  snapshot: snapshotOf(buildCityFx.procs),
+  timeline: buildSequence(buildCityFx),
 });
 
 const storm = buildCity({ seed: 21, size: 1, browserOnlyMain: true });

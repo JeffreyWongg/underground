@@ -12,6 +12,7 @@ import { Ground, Sky } from "./Ground";
 import { PLAZA_R } from "./layout";
 import { Processor } from "./Processor";
 import { PerfProbe } from "./PerfProbe";
+import { ConstructionSites } from "./ConstructionSites";
 import { Props } from "./Props";
 import { HAZE } from "./theme";
 
@@ -49,7 +50,7 @@ function Buildings({ renderer, onHover }: { renderer: CityRenderer; onHover?: Ci
 }
 
 /** Opening shot: drift down over the city, then a slow orbit until the user takes over. */
-function CameraRig({ renderer }: { renderer: CityRenderer }) {
+function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CityStore }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
   const t = useRef(0);
@@ -57,8 +58,31 @@ function CameraRig({ renderer }: { renderer: CityRenderer }) {
   const to = useRef(new THREE.Vector3());
   const started = useRef(false);
   const userTookOver = useRef(false);
+  // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site.
+  const follow = useRef(import.meta.env.DEV && import.meta.env.VITE_FOCUS_BUILD === "1");
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "f" || e.key === "F") follow.current = !follow.current;
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useFrame((_, dt) => {
+    if (follow.current && controls.current) {
+      const newest = [...store.builds.values()].sort((a, b) => b.startedAt - a.startedAt)[0];
+      const site = newest && renderer.siteOf(newest.pid);
+      if (site) {
+        const k = 1 - Math.exp(-dt / 0.5);
+        controls.current.target.lerp(new THREE.Vector3(site.x, Math.max(0.8, site.height * 0.5), site.z), k);
+        camera.position.lerp(new THREE.Vector3(site.x + 6.5, Math.max(6, site.height + 5), site.z + 8), k);
+        controls.current.autoRotate = false;
+        controls.current.minDistance = 4;
+        controls.current.update();
+        return;
+      }
+    }
     if (!renderer.ready || userTookOver.current) return;
     if (!started.current) {
       // Frame the whole city: distance grows with the ring the layout picked.
@@ -107,8 +131,9 @@ export function City({ store, onHover }: CityProps) {
       <Processor store={store} size={PLAZA_R * 1.3} />
       <Props store={store} renderer={renderer} />
       <PerfProbe store={store} />
+      <ConstructionSites store={store} renderer={renderer} />
       <Buildings renderer={renderer} onHover={onHover} />
-      <CameraRig renderer={renderer} />
+      <CameraRig renderer={renderer} store={store} />
       <EffectComposer>
         <Bloom intensity={1.15} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
         {/* Miniature-city lens: sharp band through the middle, soft top and bottom. */}

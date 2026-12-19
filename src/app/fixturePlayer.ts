@@ -7,6 +7,7 @@ export const FIXTURES = {
   calm: { label: "Calm", load: () => import("../world/fixtures/calm.json") },
   large: { label: "1,000 processes", load: () => import("../world/fixtures/snapshot-large.json") },
   "tab-storm": { label: "Tab storm", load: () => import("../world/fixtures/tab-storm.json") },
+  build: { label: "Build", load: () => import("../world/fixtures/build.json") },
   "busy-500": { label: "500 busy", load: () => import("../world/fixtures/busy-500.json") },
   "busy-1000": { label: "1,000 busy", load: () => import("../world/fixtures/busy-1000.json") },
 } as const;
