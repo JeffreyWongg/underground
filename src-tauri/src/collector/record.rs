@@ -109,6 +109,15 @@ pub enum EventKind {
     BuildFinished { pid: u32, tool: String, duration_s: f64, exit_status: Option<i32> },
 }
 
+impl CityEvent {
+    /// The building this event happened to, if any.
+    pub fn pid(&self) -> Option<u32> {
+        match &self.kind {
+            EventKind::BuildStarted { pid, .. } | EventKind::BuildFinished { pid, .. } => Some(*pid),
+        }
+    }
+}
+
 /// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, power,
 /// battery, disk, memory use: M3) are `null`; the world already falls back when they are.
 #[derive(Debug, Clone, Default, Serialize)]

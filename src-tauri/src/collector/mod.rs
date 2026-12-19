@@ -7,13 +7,15 @@
 
 pub mod builds;
 pub mod cores;
+pub mod details;
 pub mod diff;
 pub mod districts;
 pub mod procs;
 pub mod record;
+pub mod terminals;
 
-use std::collections::HashMap;
-use std::sync::mpsc;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use procs::{ProcReader, Raw};
@@ -35,7 +37,18 @@ pub struct Collector {
     sent: HashMap<u32, ProcessRecord>,
     builds: BuildDetector<ArgsReader>,
     events: Vec<CityEvent>,
+    latest: Arc<Mutex<Latest>>,
 }
+
+/// The newest tick and recent city events, shared with the `process_details` command.
+#[derive(Default)]
+pub struct Latest {
+    pub records: HashMap<u32, ProcessRecord>,
+    pub events: VecDeque<CityEvent>,
+}
+
+/// How many city events `process_details` can look back through.
+const RECENT_EVENTS: usize = 500;
 
 type ArgsReader = fn(u32) -> Option<Vec<String>>;
 
@@ -54,12 +67,28 @@ impl Collector {
         let mut reader = ProcReader::new();
         // CPU and disk rates need two readings; take the first now.
         reader.read();
-        Self { reader, tick: 0, sent: HashMap::new(), builds: BuildDetector::new(js_args), events: Vec::new() }
+        Self {
+            reader,
+            tick: 0,
+            sent: HashMap::new(),
+            builds: BuildDetector::new(js_args),
+            events: Vec::new(),
+            latest: Arc::default(),
+        }
     }
 
     fn read(&mut self) -> HashMap<u32, ProcessRecord> {
         let current = build_records(&self.reader.read());
         let events = self.builds.update(&current, now_ms());
+        if let Ok(mut l) = self.latest.lock() {
+            l.records = current.clone();
+            for e in &events {
+                if l.events.len() == RECENT_EVENTS {
+                    l.events.pop_front();
+                }
+                l.events.push_back(e.clone());
+            }
+        }
         self.events.extend(events);
         current
     }
@@ -121,11 +150,18 @@ fn memory_total_bytes() -> Option<u64> {
 #[derive(Clone)]
 pub struct Handle {
     resync: mpsc::Sender<()>,
+    latest: Arc<Mutex<Latest>>,
 }
 
 impl Handle {
     pub fn resync(&self) {
         let _ = self.resync.send(());
+    }
+
+    /// The `process_details` command: the newest record for `pid`, or `None` if it isn't running.
+    pub fn process_details(&self, pid: u32) -> Option<details::ProcessDetails> {
+        let l = self.latest.lock().ok()?;
+        details::details(&l, pid)
     }
 }
 
@@ -134,10 +170,12 @@ impl Handle {
 /// `emit` returns false.
 pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
     let (tx, rx) = mpsc::channel::<()>();
+    let c = Collector::new();
+    let latest = c.latest.clone();
     std::thread::Builder::new()
         .name("collector".into())
         .spawn(move || {
-            let mut c = Collector::new();
+            let mut c = c;
             let mut cores = CoreReader::new();
             let memory_total = memory_total_bytes();
             let mut n: u64 = 0;
@@ -178,7 +216,7 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
             }
         })
         .expect("spawn collector thread");
-    Handle { resync: tx }
+    Handle { resync: tx, latest }
 }
 
 /// Builds contract records: classifies each process, then gives children their top-level app's
@@ -197,6 +235,10 @@ fn build_records(raws: &[Raw]) -> HashMap<u32, ProcessRecord> {
         }
         cur
     };
+
+    let nodes: Vec<terminals::Node> =
+        raws.iter().map(|r| terminals::Node { pid: r.pid, ppid: r.ppid, exe: &r.exe, name: &r.name }).collect();
+    let terminal = terminals::terminal_ids(&nodes);
 
     let own: HashMap<u32, (Kind, District)> = raws
         .iter()
@@ -219,7 +261,7 @@ fn build_records(raws: &[Raw]) -> HashMap<u32, ProcessRecord> {
                 kind,
                 district,
                 group_id: group,
-                terminal_id: None,  // M2 (libproc details step)
+                terminal_id: terminal.get(&r.pid).copied(),
                 container_id: None, // M2 (Docker step)
                 cpu_percent: r.cpu_percent.map(|c| (c * 10.0).round() / 10.0),
                 memory_bytes: r.memory_bytes,
