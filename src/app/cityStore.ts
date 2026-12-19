@@ -16,6 +16,20 @@ export interface Build {
   exitStatus: number | null;
 }
 
+/** A crash the city is showing as a collapse and then rubble (from `crash`). */
+export interface Crash {
+  eventId: string;
+  /** null when the collector couldn't match it to a building (nothing to collapse). */
+  pid: number | null;
+  processName: string;
+  reportPath: string;
+  /** performance.now() / 1000 when it arrived. */
+  at: number;
+}
+
+/** Rubble stays this long, then clears (and the store forgets the crash). */
+export const CRASH_KEEP_S = 180;
+
 /** Finished builds are forgotten after this long (their site is long gone by then). */
 const BUILD_KEEP_S = 30;
 const nowS = () => performance.now() / 1000;
@@ -32,6 +46,8 @@ export class CityStore {
   vitals: Vitals | null = null;
   /** Builds by pid: running ones, and finished ones for a little while. */
   readonly builds = new Map<number, Build>();
+  /** Recent crashes by event id, oldest first. */
+  readonly crashes = new Map<string, Crash>();
   private listeners = new Set<() => void>();
 
   applySnapshot(s: Snapshot) {
@@ -40,6 +56,7 @@ export class CityStore {
     this.lastTick = s.tick;
     this.lastAtMs = s.at_unix_ms;
     this.builds.clear();
+    this.crashes.clear();
     this.memoryPressure = "normal";
     this.changed();
   }
@@ -78,6 +95,18 @@ export class CityStore {
       }
       const cutoff = nowS() - BUILD_KEEP_S;
       for (const [pid, old] of this.builds) if (old.finishedAt != null && old.finishedAt < cutoff) this.builds.delete(pid);
+      this.changed();
+    }
+    if (e.type === "crash") {
+      const cutoff = nowS() - CRASH_KEEP_S;
+      for (const [id, old] of this.crashes) if (old.at < cutoff) this.crashes.delete(id);
+      this.crashes.set(e.event_id, {
+        eventId: e.event_id,
+        pid: typeof e.pid === "number" ? e.pid : null,
+        processName: String(e.process_name ?? "unknown"),
+        reportPath: String(e.report_path ?? ""),
+        at: nowS(),
+      });
       this.changed();
     }
     // Other types are handled by later steps; unknown types are ignored.

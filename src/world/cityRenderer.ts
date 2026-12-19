@@ -10,6 +10,20 @@ import { createBuildingMaterial } from "./buildingMaterial";
 
 export const CAPACITY = 2048; // per district
 
+/** Where a crashed building stood (for the collapse and its rubble). */
+export interface CrashSite {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  /** Full height before it fell. */
+  height: number;
+  district: District;
+}
+
+/** Released buildings are remembered this long, for crash reports that arrive late. */
+const GONE_KEEP_MS = 30_000;
+
 interface Slot {
   pid: number;
   district: District;
@@ -125,6 +139,9 @@ export class CityRenderer {
   layout = new CityLayout();
   private meshes = new Map<District, DistrictMesh>();
   private byPid = new Map<number, Slot>();
+  /** Crashed buildings whose lots stay taken while their rubble is up. */
+  private heldLots = new Set<number>();
+  private recentlyGone = new Map<number, { at: number; site: CrashSite }>();
   private seenVersion = -1;
   private firstLoad = true;
   private reduceMotion: boolean;
@@ -161,6 +178,29 @@ export class CityRenderer {
   roofOf(pid: number): THREE.Vector3 | null {
     const s = this.byPid.get(pid);
     return s ? new THREE.Vector3(s.x, s.height * s.appear, s.z) : null;
+  }
+
+  /** A building that just crashed: where it stood and how tall it was at full size, so the
+   * collapse can take its place. Hides the building at once (the collapse draws it falling) and
+   * keeps its lots taken until `releaseLot`, so nothing is built on the rubble. Works for a
+   * building that's already sinking or gone in the last few seconds; null if it was never seen. */
+  collapse(pid: number): CrashSite | null {
+    const s = this.byPid.get(pid);
+    if (s) {
+      const site = { x: s.x, z: s.z, w: s.fw, d: s.fd, height: s.height, district: s.district };
+      s.targetAppear = 0;
+      s.appear = 0;
+      this.heldLots.add(pid);
+      return site;
+    }
+    // Already gone (a late report): its lots are free again, so just mark the spot.
+    return this.recentlyGone.get(pid)?.site ?? null;
+  }
+
+  /** The rubble cleared: its lots can be built on again. */
+  releaseLot(pid: number) {
+    if (!this.heldLots.delete(pid)) return;
+    if (!this.byPid.has(pid)) this.layout.remove(pid);
   }
 
   /** Where a building stands and how big it is right now (for construction sites), or null. */
@@ -208,6 +248,8 @@ export class CityRenderer {
   }
 
   private spawn(p: ProcessRecord) {
+    // A pid reused while its old rubble holds lots: give those back first.
+    if (this.heldLots.delete(p.pid)) this.layout.remove(p.pid);
     const lot = this.layout.place(p);
     const dm = this.meshes.get(p.district)!;
     const index = dm.alloc();
@@ -268,7 +310,8 @@ export class CityRenderer {
         s.appear += (s.targetAppear - s.appear) * appearA;
         if (s.targetAppear === 0 && s.appear < 0.01) {
           this.byPid.delete(s.pid);
-          this.layout.remove(s.pid);
+          if (!this.heldLots.has(s.pid)) this.layout.remove(s.pid);
+          this.remember(s);
           dm.release(i);
           touched = true;
           continue;
@@ -303,6 +346,12 @@ export class CityRenderer {
         dm.markAttr("aGlow");
       }
     }
+  }
+
+  private remember(s: Slot) {
+    const now = performance.now();
+    for (const [pid, g] of this.recentlyGone) if (now - g.at > GONE_KEEP_MS) this.recentlyGone.delete(pid);
+    this.recentlyGone.set(s.pid, { at: now, site: { x: s.x, z: s.z, w: s.fw, d: s.fd, height: s.height, district: s.district } });
   }
 
   dispose() {

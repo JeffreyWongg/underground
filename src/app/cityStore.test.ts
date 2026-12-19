@@ -54,4 +54,15 @@ describe("CityStore", () => {
     s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });
     expect(s.builds.size).toBe(0);
   });
+
+  it("keeps crashes, matched or not, and forgets them on a snapshot", () => {
+    const s = new CityStore();
+    s.applyCityEvent({ event_id: "c1", at_unix_ms: 0, type: "crash", process_name: "Mail", pid: 30, report_path: "/r/Mail.ips" });
+    s.applyCityEvent({ event_id: "c2", at_unix_ms: 0, type: "crash", process_name: "ghost", pid: null, report_path: "/r/ghost.ips" });
+    expect(s.crashes.get("c1")?.pid).toBe(30);
+    expect(s.crashes.get("c1")?.processName).toBe("Mail");
+    expect(s.crashes.get("c2")?.pid).toBeNull();
+    s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });
+    expect(s.crashes.size).toBe(0);
+  });
 });

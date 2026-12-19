@@ -13,6 +13,7 @@ import { PLAZA_R } from "./layout";
 import { Processor } from "./Processor";
 import { PerfProbe } from "./PerfProbe";
 import { ConstructionSites } from "./ConstructionSites";
+import { Crashes, crashSites } from "./Crashes";
 import { Props } from "./Props";
 import { HAZE } from "./theme";
 
@@ -58,7 +59,8 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   const to = useRef(new THREE.Vector3());
   const started = useRef(false);
   const userTookOver = useRef(false);
-  // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site.
+  // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site
+  // or crash.
   const follow = useRef(import.meta.env.DEV && import.meta.env.VITE_FOCUS_BUILD === "1");
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -71,8 +73,10 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
 
   useFrame((_, dt) => {
     if (follow.current && controls.current) {
-      const newest = [...store.builds.values()].sort((a, b) => b.startedAt - a.startedAt)[0];
-      const site = newest && renderer.siteOf(newest.pid);
+      const build = [...store.builds.values()].sort((a, b) => b.startedAt - a.startedAt)[0];
+      const crash = [...store.crashes.values()].filter((c) => crashSites.has(c.eventId)).sort((a, b) => b.at - a.at)[0];
+      const site =
+        crash && (!build || crash.at > build.startedAt) ? crashSites.get(crash.eventId) : build && renderer.siteOf(build.pid);
       if (site) {
         const k = 1 - Math.exp(-dt / 0.5);
         controls.current.target.lerp(new THREE.Vector3(site.x, Math.max(0.8, site.height * 0.5), site.z), k);
@@ -132,6 +136,7 @@ export function City({ store, onHover }: CityProps) {
       <Props store={store} renderer={renderer} />
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
+      <Crashes store={store} renderer={renderer} />
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} store={store} />
       <EffectComposer>

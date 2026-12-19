@@ -469,6 +469,32 @@ function buildSequence(city) {
   return timeline;
 }
 
+// Crashes (M2): two apps hang at full CPU for a moment, exit, and a crash report follows
+// ~0.3 s later (measured on a real crash: 0.16-0.37 s), matched to the building.
+function crashSequence(city, lengthS) {
+  const timeline = [];
+  let tick = 0;
+  let eid = 0;
+  const at = (ms) => T0_MS + ms;
+  const delta = (ms, change) => timeline.push({ at_offset_ms: ms, event: "delta", payload: { tick: ++tick, at_unix_ms: at(ms), spawned: [], exited: [], updated: [], ...change } });
+  const tallest = (district) =>
+    city.procs.filter((p) => p.district === district && p.pid === p.group_id).sort((a, b) => b.memory_bytes - a.memory_bytes)[0];
+  const crash = (ms, victim) => {
+    delta(ms, { updated: [{ pid: victim.pid, cpu_percent: 99.8 }] });
+    delta(ms + 1500, { updated: [{ pid: victim.pid, cpu_percent: 100.0 }] });
+    delta(ms + 2500, { exited: [victim.pid] });
+    timeline.push({
+      at_offset_ms: ms + 2800, event: "city_event",
+      payload: { event_id: `c${++eid}`, at_unix_ms: at(ms + 2800), type: "crash", process_name: victim.name, pid: victim.pid,
+                 report_path: `/Users/demo/Library/Logs/DiagnosticReports/${victim.name}-2026-12-19-120000.ips` },
+    });
+  };
+  crash(1500, tallest("creative") ?? tallest("other"));
+  crash(12000, tallest("media") ?? tallest("communication"));
+  delta(lengthS * 1000, {});
+  return timeline;
+}
+
 // Performance runs (M1 step 6): busy cities at the two sizes PLAN.md asks about.
 const busy500 = buildCity({ seed: 13, size: 2 });
 padTo(busy500, 500);
@@ -492,6 +518,14 @@ write("build.json", {
   description: "snapshot-small, then a 12 s cargo build in Terminal (rustc workers, busy CPU) that succeeds, then a 6 s one that fails (exit status 101).",
   snapshot: snapshotOf(buildCityFx.procs),
   timeline: buildSequence(buildCityFx),
+});
+
+const crashCity = buildCity({ seed: 5, size: 1 });
+padTo(crashCity, 150);
+write("crash.json", {
+  description: "snapshot-small, then two apps freeze at full CPU, exit and leave a crash report (crash event ~0.3 s after the exit).",
+  snapshot: snapshotOf(crashCity.procs),
+  timeline: crashSequence(crashCity, 40),
 });
 
 const storm = buildCity({ seed: 21, size: 1, browserOnlyMain: true });
