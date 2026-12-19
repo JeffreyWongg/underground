@@ -19,6 +19,10 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 - docs/screenshots/m1-live.png: the real Mac live, 577 processes (M1, real data)
 - docs/screenshots/m2-build-site.png: a cargo build as a construction site: scaffolding, a tower crane, rustc workers glowing (M2, build fixture)
 - docs/screenshots/m2-build-live.png: a real cargo build on this Mac, the crane lowering as it finishes (M2, real data)
+- docs/screenshots/m2-crash-falling.png: a frozen app's windows flicker red just before it falls (M2, crash fixture)
+- docs/screenshots/m2-crash-dust.png: the collapse: dust rolling out over the heap, Alarm ring (M2, crash fixture)
+- docs/screenshots/m2-crash-rubble.png: rubble left on the lot, embers still glowing (M2, crash fixture)
+- docs/screenshots/m2-crash-live.png: a real program crashing on this Mac, collapsing in the dev district (M2, real data)
 - docs/screenshots/m2-build-failed-flag.png: a failed build's flag on the lot after the crane comes down (M2, build fixture)
 
 ## Real numbers
