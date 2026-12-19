@@ -31,6 +31,11 @@ pub fn run() {
             if commands::perf_mode()
                 && let Some(w) = app.get_webview_window("main")
             {
+                // On the main display, so the run measures the screen the user is looking at.
+                if let Ok(Some(m)) = w.primary_monitor() {
+                    let p = m.position();
+                    let _ = w.set_position(tauri::PhysicalPosition::new(p.x + 80, p.y + 80));
+                }
                 let _ = w.set_always_on_top(true);
                 let _ = w.set_focus();
             }

@@ -61,7 +61,8 @@ export async function runPerf<S extends string>(sources: S[], setSource: (s: S) 
     const l = summarizeLatency(perfSink.latencyMs);
     await report(
       `perf ${source}: ${count()} processes, ${f.frames} frames, avg ${f.avg_fps.toFixed(1)} fps, 1% low ${f.low1_fps.toFixed(1)} fps, slowest frame ${f.max_frame_ms.toFixed(1)} ms` +
-        (l.samples ? `; tick-to-frame median ${l.median_ms.toFixed(0)} ms, p95 ${l.p95_ms.toFixed(0)} ms (${l.samples} ticks)` : ""),
+        // Fixtures carry made-up timestamps, so the delay only means something live.
+        (source === "live" && l.samples ? `; tick-to-frame median ${l.median_ms.toFixed(0)} ms, p95 ${l.p95_ms.toFixed(0)} ms (${l.samples} ticks)` : ""),
     );
   }
   await report("perf done");
