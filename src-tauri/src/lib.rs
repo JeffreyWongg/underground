@@ -24,6 +24,7 @@ pub fn run() {
                     collector::Output::Delta(d) => handle.emit("delta", d),
                     collector::Output::Vitals(v) => handle.emit("vitals", v),
                     collector::Output::CityEvent(e) => handle.emit("city_event", e),
+                    collector::Output::FeatureOff(f) => handle.emit("feature_off", f),
                 };
                 sent.is_ok()
             });

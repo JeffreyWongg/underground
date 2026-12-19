@@ -7,6 +7,7 @@
 
 pub mod builds;
 pub mod cores;
+pub mod crashes;
 pub mod details;
 pub mod diff;
 pub mod districts;
@@ -21,7 +22,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use procs::{ProcReader, Raw};
 use cores::CoreReader;
 use builds::BuildDetector;
-use record::{CityEvent, Delta, District, Kind, ProcessRecord, Snapshot, Vitals};
+use crashes::{CrashReport, CrashWatcher};
+use record::{CityEvent, Delta, District, EventKind, FeatureOff, Kind, ProcessRecord, Snapshot, Vitals};
 
 /// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
 pub const TICK: Duration = Duration::from_millis(200);
@@ -38,7 +40,17 @@ pub struct Collector {
     builds: BuildDetector<ArgsReader>,
     events: Vec<CityEvent>,
     latest: Arc<Mutex<Latest>>,
+    crashes: Option<CrashWatcher>,
+    /// Features that couldn't start, reported once.
+    off: Vec<FeatureOff>,
+    /// Processes that exited recently: pid -> (name, when), to match crash reports to buildings.
+    exits: HashMap<u32, (String, u64)>,
+    crash_ids: u64,
 }
+
+/// A crash report names a process that died a moment ago (ReportCrash takes a second or more to
+/// write it). Match it to a building that exited within this window.
+const CRASH_MATCH_MS: u64 = 30_000;
 
 /// The newest tick and recent city events, shared with the `process_details` command.
 #[derive(Default)]
@@ -67,6 +79,14 @@ impl Collector {
         let mut reader = ProcReader::new();
         // CPU and disk rates need two readings; take the first now.
         reader.read();
+        let mut off = Vec::new();
+        let crashes = match CrashWatcher::default_dir().ok_or("no home folder".to_string()).and_then(|d| CrashWatcher::start(&d)) {
+            Ok(w) => Some(w),
+            Err(e) => {
+                off.push(FeatureOff { feature: "crashes", message: format!("Can't watch crash reports ({e}), so crashes won't show.") });
+                None
+            }
+        };
         Self {
             reader,
             tick: 0,
@@ -74,13 +94,28 @@ impl Collector {
             builds: BuildDetector::new(js_args),
             events: Vec::new(),
             latest: Arc::default(),
+            crashes,
+            off,
+            exits: HashMap::new(),
+            crash_ids: 0,
         }
     }
 
     fn read(&mut self) -> HashMap<u32, ProcessRecord> {
         let current = build_records(&self.reader.read());
-        let events = self.builds.update(&current, now_ms());
+        let now = now_ms();
+        let mut events = self.builds.update(&current, now);
+        if let Some(w) = self.crashes.as_mut() {
+            let reports = w.poll();
+            events.extend(reports.into_iter().map(|r| self.crash_event(r, &current, now)));
+        }
         if let Ok(mut l) = self.latest.lock() {
+            for (pid, r) in &l.records {
+                if !current.contains_key(pid) {
+                    self.exits.insert(*pid, (r.name.clone(), now));
+                }
+            }
+            self.exits.retain(|_, (_, at)| now.saturating_sub(*at) <= CRASH_MATCH_MS);
             l.records = current.clone();
             for e in &events {
                 if l.events.len() == RECENT_EVENTS {
@@ -91,6 +126,24 @@ impl Collector {
         }
         self.events.extend(events);
         current
+    }
+
+    fn crash_event(&mut self, r: CrashReport, current: &HashMap<u32, ProcessRecord>, now: u64) -> CityEvent {
+        let same = |name: &str| name.eq_ignore_ascii_case(&r.process_name);
+        let pid = r.pid.filter(|pid| {
+            current.get(pid).is_some_and(|p| same(&p.name)) || self.exits.get(pid).is_some_and(|(n, _)| same(n))
+        });
+        self.crash_ids += 1;
+        CityEvent {
+            event_id: format!("c{}", self.crash_ids),
+            at_unix_ms: now,
+            kind: EventKind::Crash { process_name: r.process_name, pid, report_path: r.report_path },
+        }
+    }
+
+    /// Features that couldn't start (sent once, at start).
+    pub fn take_feature_off(&mut self) -> Vec<FeatureOff> {
+        std::mem::take(&mut self.off)
     }
 
     /// City events found since the last call (send them after the snapshot or delta, so the
@@ -131,6 +184,7 @@ pub enum Output {
     Delta(Delta),
     Vitals(Vitals),
     CityEvent(CityEvent),
+    FeatureOff(FeatureOff),
 }
 
 /// Vitals go out every this many ticks (5 ticks of 200 ms: about once a second).
@@ -182,6 +236,11 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
             std::thread::sleep(TICK);
             if !emit(Output::Snapshot(c.snapshot())) {
                 return;
+            }
+            for f in c.take_feature_off() {
+                if !emit(Output::FeatureOff(f)) {
+                    return;
+                }
             }
             let mut next = Instant::now() + TICK;
             loop {
@@ -358,10 +417,32 @@ mod tests {
                     last_tick = d.tick;
                 }
                 Ok(Output::Snapshot(_)) => resynced = true,
-                Ok(Output::Vitals(_)) | Ok(Output::CityEvent(_)) | Err(_) => {}
+                Ok(Output::Vitals(_)) | Ok(Output::CityEvent(_)) | Ok(Output::FeatureOff(_)) | Err(_) => {}
             }
         }
         assert!(resynced, "resync produced a snapshot");
+    }
+
+    #[test]
+    fn crashes_match_a_building_only_by_pid_and_name() {
+        let mut c = Collector::new();
+        let now = now_ms();
+        c.exits.insert(99_001, ("Mail".into(), now));
+        let report = |name: &str, pid: u32| CrashReport { process_name: name.into(), pid: Some(pid), report_path: "/r.ips".into() };
+        let pid_of = |e: CityEvent| match e.kind {
+            EventKind::Crash { pid, .. } => pid,
+            _ => panic!("not a crash"),
+        };
+        let none = HashMap::new();
+        assert_eq!(pid_of(c.crash_event(report("Mail", 99_001), &none, now)), Some(99_001), "just exited");
+        assert_eq!(pid_of(c.crash_event(report("Notes", 99_001), &none, now)), None, "pid reused by another app");
+        assert_eq!(pid_of(c.crash_event(report("Mail", 99_002), &none, now)), None, "never seen");
+        let e = c.crash_event(report("Mail", 99_001), &none, now);
+        assert!(e.event_id.starts_with('c'));
+        let json = serde_json::to_value(&e).unwrap();
+        assert_eq!(json["type"], "crash");
+        assert_eq!(json["process_name"], "Mail");
+        assert_eq!(json["report_path"], "/r.ips");
     }
 
     #[test]

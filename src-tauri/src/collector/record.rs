@@ -107,6 +107,16 @@ pub struct CityEvent {
 pub enum EventKind {
     BuildStarted { pid: u32, tool: String, group_id: u32, terminal_id: Option<u32> },
     BuildFinished { pid: u32, tool: String, duration_s: f64, exit_status: Option<i32> },
+    /// `pid` is `null` when the crash couldn't be matched to a building seen in the last
+    /// `crashes` window.
+    Crash { process_name: String, pid: Option<u32>, report_path: String },
+}
+
+/// CONTRACTS.md `feature_off`: something can't run.
+#[derive(Debug, Clone, Serialize)]
+pub struct FeatureOff {
+    pub feature: &'static str,
+    pub message: String,
 }
 
 impl CityEvent {
@@ -114,6 +124,7 @@ impl CityEvent {
     pub fn pid(&self) -> Option<u32> {
         match &self.kind {
             EventKind::BuildStarted { pid, .. } | EventKind::BuildFinished { pid, .. } => Some(*pid),
+            EventKind::Crash { pid, .. } => *pid,
         }
     }
 }

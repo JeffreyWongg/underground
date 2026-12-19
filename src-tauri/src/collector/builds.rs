@@ -273,6 +273,7 @@ mod tests {
             .map(|e| match &e.kind {
                 EventKind::BuildStarted { pid, tool, .. } => format!("start {tool} {pid}"),
                 EventKind::BuildFinished { pid, tool, duration_s, .. } => format!("end {tool} {pid} {duration_s}"),
+                other => format!("{other:?}"),
             })
             .collect()
     }
