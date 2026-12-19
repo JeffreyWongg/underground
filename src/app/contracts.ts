@@ -76,3 +76,13 @@ export interface Vitals {
   disk_free_bytes: number | null;
   disk_total_bytes: number | null;
 }
+
+/** `process_details` command result (CONTRACTS.md, "Commands"). */
+export interface ProcessDetails extends ProcessRecord {
+  children: number[];
+  /** Open file descriptors; null when macOS won't say. */
+  open_files_count: number | null;
+  /** null until sockets are read (M3). */
+  connections: unknown[] | null;
+  recent_events: CityEvent[];
+}
