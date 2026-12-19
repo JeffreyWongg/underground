@@ -23,6 +23,7 @@ pub fn run() {
                     collector::Output::Snapshot(s) => handle.emit("snapshot", s),
                     collector::Output::Delta(d) => handle.emit("delta", d),
                     collector::Output::Vitals(v) => handle.emit("vitals", v),
+                    collector::Output::CityEvent(e) => handle.emit("city_event", e),
                 };
                 sent.is_ok()
             });

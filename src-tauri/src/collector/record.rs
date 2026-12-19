@@ -93,6 +93,22 @@ impl Delta {
     }
 }
 
+/// CONTRACTS.md `city_event`: the common envelope, then the type's own fields.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CityEvent {
+    pub event_id: String,
+    pub at_unix_ms: u64,
+    #[serde(flatten)]
+    pub kind: EventKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum EventKind {
+    BuildStarted { pid: u32, tool: String, group_id: u32, terminal_id: Option<u32> },
+    BuildFinished { pid: u32, tool: String, duration_s: f64, exit_status: Option<i32> },
+}
+
 /// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, power,
 /// battery, disk, memory use: M3) are `null`; the world already falls back when they are.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -115,6 +131,15 @@ pub struct Vitals {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn city_events_match_the_contract_shape() {
+        let e = CityEvent { event_id: "b1".into(), at_unix_ms: 5, kind: EventKind::BuildFinished { pid: 9, tool: "cargo".into(), duration_s: 12.5, exit_status: None } };
+        assert_eq!(
+            serde_json::to_value(&e).unwrap(),
+            serde_json::json!({ "event_id": "b1", "at_unix_ms": 5, "type": "build_finished", "pid": 9, "tool": "cargo", "duration_s": 12.5, "exit_status": null })
+        );
+    }
+
     use super::*;
 
     #[test]

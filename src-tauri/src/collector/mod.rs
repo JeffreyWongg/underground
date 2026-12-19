@@ -1,9 +1,11 @@
 //! Reads the system (PLAN.md Part 1). Lane: collector.
 //!
 //! v1 reads processes from libproc (`procs.rs`) 5 times a second and turns them into the
-//! CONTRACTS.md `snapshot` and `delta`. It never reads command-line arguments or environment
-//! variables (docs/specs/2026-12-18-collector-v1.md says why we don't use sysinfo for this).
+//! CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds so far). It never reads
+//! environment variables, and reads command-line arguments only where `builds.rs` says (a few, for
+//! JavaScript tools, to tell `npm install` from `npm run dev`; never kept or sent).
 
+pub mod builds;
 pub mod cores;
 pub mod diff;
 pub mod districts;
@@ -16,7 +18,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use procs::{ProcReader, Raw};
 use cores::CoreReader;
-use record::{Delta, District, Kind, ProcessRecord, Snapshot, Vitals};
+use builds::BuildDetector;
+use record::{CityEvent, Delta, District, Kind, ProcessRecord, Snapshot, Vitals};
 
 /// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
 pub const TICK: Duration = Duration::from_millis(200);
@@ -30,6 +33,14 @@ pub struct Collector {
     tick: u64,
     /// What the frontend has been told, field by field.
     sent: HashMap<u32, ProcessRecord>,
+    builds: BuildDetector<ArgsReader>,
+    events: Vec<CityEvent>,
+}
+
+type ArgsReader = fn(u32) -> Option<Vec<String>>;
+
+fn js_args(pid: u32) -> Option<Vec<String>> {
+    builds::read_args(pid, builds::ARGS_TO_READ)
 }
 
 impl Default for Collector {
@@ -43,11 +54,20 @@ impl Collector {
         let mut reader = ProcReader::new();
         // CPU and disk rates need two readings; take the first now.
         reader.read();
-        Self { reader, tick: 0, sent: HashMap::new() }
+        Self { reader, tick: 0, sent: HashMap::new(), builds: BuildDetector::new(js_args), events: Vec::new() }
     }
 
     fn read(&mut self) -> HashMap<u32, ProcessRecord> {
-        build_records(&self.reader.read())
+        let current = build_records(&self.reader.read());
+        let events = self.builds.update(&current, now_ms());
+        self.events.extend(events);
+        current
+    }
+
+    /// City events found since the last call (send them after the snapshot or delta, so the
+    /// frontend already has the building they refer to).
+    pub fn take_events(&mut self) -> Vec<CityEvent> {
+        std::mem::take(&mut self.events)
     }
 
     /// A full picture. Also resets what the frontend is assumed to know.
@@ -81,6 +101,7 @@ pub enum Output {
     Snapshot(Snapshot),
     Delta(Delta),
     Vitals(Vitals),
+    CityEvent(CityEvent),
 }
 
 /// Vitals go out every this many ticks (5 ticks of 200 ms: about once a second).
@@ -141,6 +162,11 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                     && !emit(out)
                 {
                     return;
+                }
+                for e in c.take_events() {
+                    if !emit(Output::CityEvent(e)) {
+                        return;
+                    }
                 }
                 n += 1;
                 if n.is_multiple_of(VITALS_EVERY) {
@@ -290,7 +316,7 @@ mod tests {
                     last_tick = d.tick;
                 }
                 Ok(Output::Snapshot(_)) => resynced = true,
-                Ok(Output::Vitals(_)) | Err(_) => {}
+                Ok(Output::Vitals(_)) | Ok(Output::CityEvent(_)) | Err(_) => {}
             }
         }
         assert!(resynced, "resync produced a snapshot");
