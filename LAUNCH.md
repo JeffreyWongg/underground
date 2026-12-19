@@ -20,10 +20,10 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 ## Real numbers
 | Claim | Value | Source (BUILD.md log date) |
 |---|---|---|
-| Frame rate with 500 processes | [measure: fps] | |
-| Frame rate with 1,000 processes | [measure: fps] | |
-| Collector CPU overhead at idle | [measure: % of one core] | |
-| Tick-to-screen latency | [measure: ms] | |
+| Frame rate with 500 processes | 58.8 fps average (1% low 37.5), 60 Hz display | 2026-12-19 04:25 |
+| Frame rate with 1,000 processes | 58.0 fps average busy, 57.6 still (1% lows 37-40) | 2026-12-19 04:25 |
+| Collector CPU overhead at idle | 5.8% of one core (app main process, 609 processes) | 2026-12-19 03:20 |
+| Tick-to-screen latency | 8 ms median, 17 ms p95 | 2026-12-19 04:25 |
 | Agent median time to first word | [measure: ms] | |
 | Agent tool accuracy on eval set | [measure: x/20] | |
 
