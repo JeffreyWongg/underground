@@ -421,6 +421,23 @@ write("calm.json", {
   timeline: calmSequence(calm, 60),
 });
 
+// Performance runs (M1 step 6): busy cities at the two sizes PLAN.md asks about.
+const busy500 = buildCity({ seed: 13, size: 2 });
+padTo(busy500, 500);
+write("busy-500.json", {
+  description: "500 processes with 60 s of everyday activity (for fps measurements).",
+  snapshot: snapshotOf(busy500.procs),
+  timeline: calmSequence(busy500, 60),
+});
+
+const busy1000 = buildCity({ seed: 11, size: 3 });
+padTo(busy1000, 1000);
+write("busy-1000.json", {
+  description: "snapshot-large plus 60 s of everyday activity (for fps measurements).",
+  snapshot: snapshotOf(busy1000.procs),
+  timeline: calmSequence(busy1000, 60),
+});
+
 const storm = buildCity({ seed: 21, size: 1, browserOnlyMain: true });
 storm.procs = storm.procs.filter((p) => p.district !== "browser" || p.group_id === storm.procs.find((q) => q.name === "Google Chrome").pid);
 write("tab-storm.json", {

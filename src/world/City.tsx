@@ -11,6 +11,7 @@ import { CityRenderer } from "./cityRenderer";
 import { Ground, Sky } from "./Ground";
 import { PLAZA_R } from "./layout";
 import { Processor } from "./Processor";
+import { PerfProbe } from "./PerfProbe";
 import { Props } from "./Props";
 import { HAZE } from "./theme";
 
@@ -105,6 +106,7 @@ export function City({ store, onHover }: CityProps) {
       <Ground store={store} renderer={renderer} />
       <Processor store={store} size={PLAZA_R * 1.3} />
       <Props store={store} renderer={renderer} />
+      <PerfProbe store={store} />
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} />
       <EffectComposer>

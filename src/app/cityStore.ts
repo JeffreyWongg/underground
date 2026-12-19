@@ -9,6 +9,8 @@ export class CityStore {
   /** Bumps on every change; the scene compares it to know when to re-read. */
   version = 0;
   lastTick = -1;
+  /** `at_unix_ms` of the latest snapshot or delta (for the tick-to-screen measurement). */
+  lastAtMs = 0;
   memoryPressure: MemoryPressure = "normal";
   /** Latest `vitals`, or null (fixtures, or before the first one arrives). */
   vitals: Vitals | null = null;
@@ -18,6 +20,7 @@ export class CityStore {
     this.processes.clear();
     for (const p of s.processes) this.processes.set(p.pid, { ...p });
     this.lastTick = s.tick;
+    this.lastAtMs = s.at_unix_ms;
     this.memoryPressure = "normal";
     this.changed();
   }
@@ -32,6 +35,7 @@ export class CityStore {
       if (p) Object.assign(p, u);
     }
     this.lastTick = d.tick;
+    this.lastAtMs = d.at_unix_ms;
     this.changed();
     return !gap;
   }

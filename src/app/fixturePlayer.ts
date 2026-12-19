@@ -1,5 +1,4 @@
 // Plays a fixture into the store as if it came from the collector. Sequences loop.
-// Replaced by the Tauri event wiring in M1 "Wire real events into the city".
 
 import type { CityStore } from "./cityStore";
 import type { CityEvent, Delta, Snapshot } from "./contracts";
@@ -8,6 +7,8 @@ export const FIXTURES = {
   calm: { label: "Calm", load: () => import("../world/fixtures/calm.json") },
   large: { label: "1,000 processes", load: () => import("../world/fixtures/snapshot-large.json") },
   "tab-storm": { label: "Tab storm", load: () => import("../world/fixtures/tab-storm.json") },
+  "busy-500": { label: "500 busy", load: () => import("../world/fixtures/busy-500.json") },
+  "busy-1000": { label: "1,000 busy", load: () => import("../world/fixtures/busy-1000.json") },
 } as const;
 export type FixtureName = keyof typeof FIXTURES;
 

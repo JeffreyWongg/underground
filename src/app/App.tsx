@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { City } from "../world/City";
 import { Hud } from "../ui/Hud";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { CityStore } from "./cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./fixturePlayer";
 import { canGoLive, connectLive } from "./liveSource";
+import { perfMode, runPerf } from "./perfRun";
 
 /** Where the city's data comes from: the real Mac, or a fixture (dev). */
 type Source = "live" | FixtureName;
 
 // The app shows the real Mac. In a plain browser (no collector) or with VITE_FIXTURE=<name>
-// set, it starts on a fixture. Dev: keys 0 (live), 1, 2, 3 (fixtures) switch.
+// set, it starts on a fixture. Dev: keys 0 (live), 1-5 (fixtures) switch.
 const envFixture = import.meta.env.VITE_FIXTURE as string | undefined;
 const START: Source = envFixture && envFixture in FIXTURES ? (envFixture as FixtureName) : canGoLive() ? "live" : "calm";
 
@@ -20,7 +21,16 @@ export function App() {
   const store = useMemo(() => new CityStore(), [source]);
   useEffect(() => (source === "live" ? connectLive(store) : playFixture(store, source)), [store, source]);
 
-  // Dev: keys 1, 2, 3 switch fixtures.
+  // Dev: UNDERGROUND_PERF=1 runs the performance measurements (M1 step 6) and prints them.
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  useEffect(() => {
+    perfMode().then((on) => {
+      if (on) runPerf<Source>(["live", "busy-500", "large", "busy-1000"], setSource, () => storeRef.current.processes.size);
+    });
+  }, []);
+
+    // Dev: keys 0 (this Mac) and 1-5 switch sources.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const names = Object.keys(FIXTURES) as FixtureName[];

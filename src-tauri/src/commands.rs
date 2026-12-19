@@ -10,3 +10,15 @@ use crate::collector;
 pub fn resync(collector: State<'_, collector::Handle>) {
     collector.resync();
 }
+
+/// Dev-only: true when the app was started with UNDERGROUND_PERF=1 (the perf-check skill).
+#[tauri::command]
+pub fn perf_mode() -> bool {
+    std::env::var("UNDERGROUND_PERF").is_ok_and(|v| v == "1")
+}
+
+/// Dev-only: a line of perf results from the webview, printed to the app's stderr.
+#[tauri::command]
+pub fn perf_report(text: String) {
+    eprintln!("[underground] {text}");
+}

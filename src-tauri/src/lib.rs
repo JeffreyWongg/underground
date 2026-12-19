@@ -27,9 +27,16 @@ pub fn run() {
                 sent.is_ok()
             });
             app.manage(collector);
+            // Perf runs keep the window on top, so macOS doesn't throttle a covered window.
+            if commands::perf_mode()
+                && let Some(w) = app.get_webview_window("main")
+            {
+                let _ = w.set_always_on_top(true);
+                let _ = w.set_focus();
+            }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::resync])
+        .invoke_handler(tauri::generate_handler![commands::resync, commands::perf_mode, commands::perf_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
