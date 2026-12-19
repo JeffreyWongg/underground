@@ -42,7 +42,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::resync, commands::perf_mode, commands::perf_report])
+        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::perf_mode, commands::perf_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
