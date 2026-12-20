@@ -22,6 +22,9 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 - docs/screenshots/m2-crash-falling.png: a frozen app's windows flicker red just before it falls (M2, crash fixture)
 - docs/screenshots/m2-crash-dust.png: the collapse: dust rolling out over the heap, Alarm ring (M2, crash fixture)
 - docs/screenshots/m2-crash-rubble.png: rubble left on the lot, embers still glowing (M2, crash fixture)
+- docs/screenshots/m2-spikes.png: two spikes, the newest under a red Alarm beam, the older under a Heat beam (M2, activity fixture)
+- docs/screenshots/m2-disk-pulse.png: heavy disk writes glowing through the copper around a media hall (M2, activity fixture)
+- Clip idea: run a busy loop in a terminal; 10 s later its building starts beating under a red beam
 - docs/screenshots/m2-crash-live.png: a real program crashing on this Mac, collapsing in the dev district (M2, real data)
 - docs/screenshots/m2-build-failed-flag.png: a failed build's flag on the lot after the crane comes down (M2, build fixture)
 
