@@ -1,7 +1,7 @@
 //! Reads the system (PLAN.md Part 1). Lane: collector.
 //!
 //! v1 reads processes from libproc (`procs.rs`) 5 times a second and turns them into the
-//! CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds so far). It never reads
+//! CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds, crashes, spikes). It never reads
 //! environment variables, and reads command-line arguments only where `builds.rs` says (a few, for
 //! JavaScript tools, to tell `npm install` from `npm run dev`; never kept or sent).
 
@@ -13,6 +13,7 @@ pub mod diff;
 pub mod districts;
 pub mod procs;
 pub mod record;
+pub mod spikes;
 pub mod terminals;
 
 use std::collections::{HashMap, VecDeque};
@@ -23,6 +24,7 @@ use procs::{ProcReader, Raw};
 use cores::CoreReader;
 use builds::BuildDetector;
 use crashes::{CrashReport, CrashWatcher};
+use spikes::SpikeDetector;
 use record::{CityEvent, Delta, District, EventKind, FeatureOff, Kind, ProcessRecord, Snapshot, Vitals};
 
 /// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
@@ -46,6 +48,8 @@ pub struct Collector {
     /// Processes that exited recently: pid -> (name, when), to match crash reports to buildings.
     exits: HashMap<u32, (String, u64)>,
     crash_ids: u64,
+    spikes: SpikeDetector,
+    spike_ids: u64,
 }
 
 /// A crash report names a process that died a moment ago (ReportCrash takes a second or more to
@@ -98,6 +102,8 @@ impl Collector {
             off,
             exits: HashMap::new(),
             crash_ids: 0,
+            spikes: SpikeDetector::new(),
+            spike_ids: 0,
         }
     }
 
@@ -108,6 +114,10 @@ impl Collector {
         if let Some(w) = self.crashes.as_mut() {
             let reports = w.poll();
             events.extend(reports.into_iter().map(|r| self.crash_event(r, &current, now)));
+        }
+        for kind in self.spikes.update(&current, now) {
+            self.spike_ids += 1;
+            events.push(CityEvent { event_id: format!("s{}", self.spike_ids), at_unix_ms: now, kind });
         }
         if let Ok(mut l) = self.latest.lock() {
             for (pid, r) in &l.records {

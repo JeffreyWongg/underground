@@ -110,6 +110,8 @@ pub enum EventKind {
     /// `pid` is `null` when the crash couldn't be matched to a building seen in the last
     /// `crashes` window.
     Crash { process_name: String, pid: Option<u32>, report_path: String },
+    /// `metric` is "cpu" or "memory"; `value` is percent of one core or bytes.
+    Spike { pid: u32, metric: &'static str, value: f64, sustained_s: f64 },
 }
 
 /// CONTRACTS.md `feature_off`: something can't run.
@@ -125,6 +127,7 @@ impl CityEvent {
         match &self.kind {
             EventKind::BuildStarted { pid, .. } | EventKind::BuildFinished { pid, .. } => Some(*pid),
             EventKind::Crash { pid, .. } => *pid,
+            EventKind::Spike { pid, .. } => Some(*pid),
         }
     }
 }
