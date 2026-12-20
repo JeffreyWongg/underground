@@ -27,6 +27,19 @@ export interface Crash {
   at: number;
 }
 
+/** A process that stayed over a CPU or memory mark (from `spike`); over when it falls back. */
+export interface Spike {
+  pid: number;
+  metric: "cpu" | "memory";
+  value: number;
+  /** performance.now() / 1000 when it arrived. */
+  at: number;
+}
+
+/** When a spike is over. Mirrors CPU_LOW / MEM_LOW in src-tauri/src/collector/spikes.rs. */
+export const SPIKE_CPU_LOW = 50;
+export const SPIKE_MEM_LOW = Math.floor((2 * 1024 * 1024 * 1024) / 10) * 8;
+
 /** Rubble stays this long, then clears (and the store forgets the crash). */
 export const CRASH_KEEP_S = 180;
 
@@ -48,6 +61,8 @@ export class CityStore {
   readonly builds = new Map<number, Build>();
   /** Recent crashes by event id, oldest first. */
   readonly crashes = new Map<string, Crash>();
+  /** Spikes going on now, by pid (one per process: the newest metric wins). */
+  readonly spikes = new Map<number, Spike>();
   private listeners = new Set<() => void>();
 
   applySnapshot(s: Snapshot) {
@@ -57,6 +72,7 @@ export class CityStore {
     this.lastAtMs = s.at_unix_ms;
     this.builds.clear();
     this.crashes.clear();
+    this.spikes.clear();
     this.memoryPressure = "normal";
     this.changed();
   }
@@ -70,6 +86,7 @@ export class CityStore {
       const p = this.processes.get(u.pid);
       if (p) Object.assign(p, u);
     }
+    this.endSpikes();
     this.lastTick = d.tick;
     this.lastAtMs = d.at_unix_ms;
     this.changed();
@@ -109,7 +126,20 @@ export class CityStore {
       });
       this.changed();
     }
+    if (e.type === "spike" && typeof e.pid === "number" && (e.metric === "cpu" || e.metric === "memory")) {
+      this.spikes.set(e.pid, { pid: e.pid, metric: e.metric, value: Number(e.value) || 0, at: nowS() });
+      this.changed();
+    }
     // Other types are handled by later steps; unknown types are ignored.
+  }
+
+  /** Spikes end when their process exits or falls back under the low mark. */
+  private endSpikes() {
+    for (const [pid, sp] of this.spikes) {
+      const p = this.processes.get(pid);
+      const v = p ? (sp.metric === "cpu" ? p.cpu_percent : p.memory_bytes) : null;
+      if (v == null || v < (sp.metric === "cpu" ? SPIKE_CPU_LOW : SPIKE_MEM_LOW)) this.spikes.delete(pid);
+    }
   }
 
   applyVitals(v: Vitals) {

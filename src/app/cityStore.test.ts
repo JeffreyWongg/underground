@@ -65,4 +65,16 @@ describe("CityStore", () => {
     s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });
     expect(s.crashes.size).toBe(0);
   });
+  it("keeps a spike until its process falls under the low mark or exits", () => {
+    const s = new CityStore();
+    s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [proc(1, { cpu_percent: 150 }), proc(2, { cpu_percent: 120 })] });
+    s.applyCityEvent({ event_id: "s1", at_unix_ms: 0, type: "spike", pid: 1, metric: "cpu", value: 150, sustained_s: 10 });
+    s.applyCityEvent({ event_id: "s2", at_unix_ms: 0, type: "spike", pid: 2, metric: "cpu", value: 120, sustained_s: 10 });
+    s.applyCityEvent({ event_id: "s3", at_unix_ms: 0, type: "spike", pid: 3, metric: "disk", value: 1, sustained_s: 10 });
+    expect([...s.spikes.keys()]).toEqual([1, 2]);
+    s.applyDelta({ tick: 1, at_unix_ms: 1, spawned: [], exited: [], updated: [{ pid: 1, cpu_percent: 70 }] });
+    expect(s.spikes.has(1)).toBe(true); // still over the low mark
+    s.applyDelta({ tick: 2, at_unix_ms: 2, spawned: [], exited: [2], updated: [{ pid: 1, cpu_percent: 20 }] });
+    expect(s.spikes.size).toBe(0);
+  });
 });
