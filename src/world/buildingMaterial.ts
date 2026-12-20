@@ -9,6 +9,8 @@ const vertex = /* glsl */ `
   attribute float aGlow;
   attribute float aSeed;
   attribute float aDim;
+  attribute float aSpike;
+  varying float vSpike;
   #ifdef CROWN
   attribute float aAccent;
   varying float vAccent;
@@ -35,6 +37,7 @@ const vertex = /* glsl */ `
     #endif
     vSeed = aSeed;
     vDim = aDim;
+    vSpike = aSpike;
     vHover = float(gl_InstanceID) == uHover ? 1.0 : 0.0;
     vec4 mvPosition = viewMatrix * wp;
     gl_Position = projectionMatrix * mvPosition;
@@ -46,6 +49,7 @@ const fragment = /* glsl */ `
   uniform vec3 uConcrete;
   uniform vec3 uSignal;
   uniform vec3 uHeat;
+  uniform vec3 uAlarm;
   uniform vec3 uFogTone;
   uniform float uTime;
   uniform int uPattern;
@@ -56,6 +60,7 @@ const fragment = /* glsl */ `
   varying float vSeed;
   varying float vDim;
   varying float vHover;
+  varying float vSpike;
   #ifdef CROWN
   varying float vAccent;
   #endif
@@ -70,11 +75,16 @@ const fragment = /* glsl */ `
     // Concrete, darker at street level, a touch lighter near the top.
     vec3 col = uConcrete * 1.9 * diff * mix(0.55, 1.2, clamp(vWorld.y / 6.0, 0.0, 1.0));
     vec3 glowCol = mix(uSignal, uHeat, smoothstep(0.45, 0.95, vGlow));
+    // Spike: the rooftop light beats (Alarm for the one that matters most, Heat for the others)
+    // and the windows throb with it.
+    float beat = vSpike > 0.0 ? pow(0.5 + 0.5 * sin(uTime * 5.0), 2.0) : 0.0;
+    vec3 spikeCol = vSpike > 0.75 ? uAlarm : uHeat;
 
     #ifdef CROWN
     // Rooftop pieces: plain concrete, accents (beacons, screens, tips) glow with the building.
     col = uConcrete * 2.1 * diff;
     col = mix(col, glowCol * (0.55 + 2.6 * vGlow * vGlow) * (1.0 - 0.85 * vDim), vAccent);
+    col = mix(col, spikeCol * (0.8 + 3.2 * beat), vAccent * step(0.01, vSpike));
     #else
     if (abs(n.y) < 0.55) {
       // Walls: a window pattern per district, in world units so every building shares one scale.
@@ -97,7 +107,7 @@ const fragment = /* glsl */ `
       float litShare = 0.08 + 0.9 * vGlow;
       float on = step(mix(h, floorH, 0.55), litShare) * win;
       float flicker = 0.88 + 0.12 * sin(uTime * (1.5 + h * 3.0) + h * 40.0);
-      float strength = mix(0.45, 3.2, vGlow * vGlow) * flicker * (1.0 - 0.9 * vDim);
+      float strength = mix(0.45, 3.2, vGlow * vGlow) * flicker * (1.0 - 0.9 * vDim) * (1.0 + 0.45 * beat);
       vec3 glass = uPattern == 1 ? mix(col * 0.5, uSignal * 0.08, 0.5) : col * 0.55;
       col = mix(col, glass, win * (1.0 - on));
       col = mix(col, glowCol * strength, on);
@@ -115,6 +125,8 @@ const fragment = /* glsl */ `
       float rim = smoothstep(0.40, 0.49, edge);
       col += uFogTone * 0.06 * (1.0 - rim);
       col += glowCol * rim * (0.12 + 1.6 * vGlow * vGlow) * (1.0 - vDim);
+      // A spiking building's whole roof is its warning light.
+      col = mix(col, spikeCol * (0.6 + 3.4 * beat), step(0.01, vSpike) * mix(0.35, 1.0, rim));
     }
     #endif
 
@@ -140,6 +152,7 @@ export function createBuildingMaterial(pattern = 0, crown = false): THREE.Shader
         uConcrete: { value: new THREE.Color(theme.concrete) },
         uSignal: { value: new THREE.Color(theme.signal) },
         uHeat: { value: new THREE.Color(theme.heat) },
+        uAlarm: { value: new THREE.Color(theme.alarm) },
         uFogTone: { value: new THREE.Color(theme.fog) },
         uTime: { value: 0 },
         uHover: { value: -1 },

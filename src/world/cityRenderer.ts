@@ -7,6 +7,7 @@ import { DISTRICTS, type District, type ProcessRecord } from "../app/contracts";
 import { CityLayout, LOT, countsOf, placementOrder } from "./layout";
 import { STYLES, glowFor, heightFor } from "./styles";
 import { createBuildingMaterial } from "./buildingMaterial";
+import { RippleKind, type Ripples } from "./ripples";
 
 export const CAPACITY = 2048; // per district
 
@@ -23,6 +24,12 @@ export interface CrashSite {
 
 /** Released buildings are remembered this long, for crash reports that arrive late. */
 const GONE_KEEP_MS = 30_000;
+
+/** A crash's Alarm ring lasts this long (Crashes.tsx RING_S); spikes stay Heat meanwhile, so
+ * there's only one Alarm-coloured thing at a time (DESIGN-RULES.md). */
+const CRASH_ALARM_S = 40;
+/** At most this many birth rings per second, so a burst of new processes doesn't flood the board. */
+const BIRTH_RINGS_PER_S = 6;
 
 interface Slot {
   pid: number;
@@ -44,6 +51,8 @@ interface Slot {
   delay: number; // seconds before rising (staggered first load)
   crown: number; // which crown variant
   podiumH: number; // podium height when the building is tall enough
+  /** 1 when just born (after the first load), fading: its lights come on bright, then settle. */
+  flash: number;
 }
 
 /** Tall buildings grow a podium between these heights (eased, so it never pops). */
@@ -69,6 +78,7 @@ class DistrictMesh {
   readonly glow = new Float32Array(CAPACITY);
   readonly seed = new Float32Array(CAPACITY);
   readonly dim = new Float32Array(CAPACITY);
+  readonly spike = new Float32Array(CAPACITY);
   readonly slots: Array<Slot | null> = [];
   private free: number[] = [];
   count = 0;
@@ -82,6 +92,7 @@ class DistrictMesh {
       geom.setAttribute("aGlow", new THREE.InstancedBufferAttribute(this.glow, 1).setUsage(THREE.DynamicDrawUsage));
       geom.setAttribute("aSeed", new THREE.InstancedBufferAttribute(this.seed, 1));
       geom.setAttribute("aDim", new THREE.InstancedBufferAttribute(this.dim, 1));
+      geom.setAttribute("aSpike", new THREE.InstancedBufferAttribute(this.spike, 1).setUsage(THREE.DynamicDrawUsage));
       const m = new THREE.InstancedMesh(geom, mat, CAPACITY);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.count = 0;
@@ -107,6 +118,7 @@ class DistrictMesh {
 
   release(i: number) {
     this.slots[i] = null;
+    this.spike[i] = 0;
     for (const m of this.all) (m.instanceMatrix.array as Float32Array).fill(0, i * 16, i * 16 + 16);
     this.free.push(i);
   }
@@ -145,9 +157,12 @@ export class CityRenderer {
   private seenVersion = -1;
   private firstLoad = true;
   private reduceMotion: boolean;
+  private ripples: Ripples | null;
+  private birthBudget = BIRTH_RINGS_PER_S;
 
-  constructor(private store: CityStore, opts: { reduceMotion?: boolean } = {}) {
+  constructor(private store: CityStore, opts: { reduceMotion?: boolean; ripples?: Ripples } = {}) {
     this.reduceMotion = !!opts.reduceMotion;
+    this.ripples = opts.ripples ?? null;
     for (const d of DISTRICTS) {
       const dm = new DistrictMesh(d);
       this.meshes.set(d, dm);
@@ -203,6 +218,14 @@ export class CityRenderer {
     if (!this.byPid.has(pid)) this.layout.remove(pid);
   }
 
+  /** How tall a building's crown is right now (0 for stubs), so things can sit on top of it. */
+  crownHeight(pid: number): number {
+    const s = this.byPid.get(pid);
+    if (!s) return 0;
+    const cw = Math.min(s.fw, s.fd) * (1 - 0.24 * (STYLES[s.district].podium ? smooth(PODIUM_FROM, PODIUM_FULL, s.height) : 0));
+    return smooth(CROWN_FROM, CROWN_FULL, s.height) * s.appear * Math.min(1, cw / 0.7);
+  }
+
   /** Where a building stands and how big it is right now (for construction sites), or null. */
   siteOf(pid: number): { x: number; z: number; w: number; d: number; height: number } | null {
     const s = this.byPid.get(pid);
@@ -221,8 +244,12 @@ export class CityRenderer {
     this.seenVersion = this.store.version;
     const procs = this.store.processes;
 
-    // Exits: sink and fade, freed in `frame` once gone.
-    for (const [pid, slot] of this.byPid) if (!procs.has(pid)) slot.targetAppear = 0;
+    // Exits: sink and fade, freed in `frame` once gone; a dim ring pulls in where they stood.
+    for (const [pid, slot] of this.byPid)
+      if (!procs.has(pid) && slot.targetAppear !== 0) {
+        slot.targetAppear = 0;
+        this.ripples?.emit(slot.x, slot.z, 1, RippleKind.Death);
+      }
 
     if (this.firstLoad && procs.size > 0) this.layout = new CityLayout(countsOf(procs.values()));
 
@@ -236,7 +263,16 @@ export class CityRenderer {
         s.targetAppear = 1;
       }
     }
-    for (const p of placementOrder(fresh)) this.spawn(p);
+    const born = !this.firstLoad;
+    for (const p of placementOrder(fresh)) {
+      const slot = this.spawn(p);
+      // After the first load, a new building's lights come on bright and a ring goes out.
+      if (born && !this.reduceMotion) slot.flash = 1;
+      if (born && this.birthBudget >= 1) {
+        this.birthBudget -= 1;
+        this.ripples?.emit(slot.x, slot.z, 1, RippleKind.Birth);
+      }
+    }
     if (procs.size > 0) this.firstLoad = false;
 
     // Targets for everyone alive.
@@ -247,7 +283,7 @@ export class CityRenderer {
     }
   }
 
-  private spawn(p: ProcessRecord) {
+  private spawn(p: ProcessRecord): Slot {
     // A pid reused while its old rubble holds lots: give those back first.
     if (this.heldLots.delete(p.pid)) this.layout.remove(p.pid);
     const lot = this.layout.place(p);
@@ -276,6 +312,7 @@ export class CityRenderer {
       delay: this.firstLoad && !this.reduceMotion ? DISTRICTS.indexOf(p.district) * 0.22 + seed * 0.6 : 0,
       crown: Math.floor(hash01(p.pid * 7 + 3) * style.crowns.length),
       podiumH: 0.4 + 0.25 * hash01(p.pid * 13 + 1),
+      flash: 0,
     };
     dm.slots[index] = slot;
     dm.seed[index] = seed;
@@ -283,11 +320,37 @@ export class CityRenderer {
     dm.markAttr("aSeed");
     dm.markAttr("aDim");
     this.byPid.set(p.pid, slot);
+    return slot;
+  }
+
+  /** Spike level per pid for this frame: 1 = Alarm (the newest spike, unless a crash's Alarm
+   * ring is up), 0.5 = Heat. */
+  spikeLevels(): Map<number, number> {
+    const out = new Map<number, number>();
+    const spikes = this.store.spikes;
+    if (spikes.size === 0) return out;
+    const now = performance.now() / 1000;
+    let crashAlarm = false;
+    for (const c of this.store.crashes.values()) if (c.pid != null && now - c.at < CRASH_ALARM_S) crashAlarm = true;
+    let newest: number | null = null;
+    let newestAt = -Infinity;
+    for (const sp of spikes.values()) {
+      out.set(sp.pid, 0.5);
+      if (sp.at > newestAt) {
+        newestAt = sp.at;
+        newest = sp.pid;
+      }
+    }
+    if (!crashAlarm && newest != null) out.set(newest, 1);
+    return out;
   }
 
   frame(dt: number, time: number) {
     this.sync();
+    this.birthBudget = Math.min(BIRTH_RINGS_PER_S, this.birthBudget + dt * BIRTH_RINGS_PER_S);
     for (const dm of this.meshes.values()) for (const mat of dm.materials) mat.uniforms.uTime.value = time;
+    const spikes = this.spikeLevels();
+    const shaking = !this.reduceMotion && !!this.ripples?.shaking;
     // ~0.5 s to settle (DESIGN-RULES "Motion"); shorter with Reduce Motion.
     const tau = this.reduceMotion ? 0.06 : 0.14;
     const a = 1 - Math.exp(-dt / tau);
@@ -298,6 +361,7 @@ export class CityRenderer {
       const podium = dm.podium ? (dm.podium.instanceMatrix.array as Float32Array) : null;
       const crowns = dm.crowns.map((c) => c.instanceMatrix.array as Float32Array);
       let touched = false;
+      let spikeChanged = false;
       for (let i = 0; i < dm.count; i++) {
         const s = dm.slots[i];
         if (!s) continue;
@@ -316,26 +380,42 @@ export class CityRenderer {
           touched = true;
           continue;
         }
-        const h = Math.max(0.001, s.height * s.appear);
+        // Spiking buildings breathe (a few percent wider and taller on each beat).
+        const sp = spikes.get(s.pid) ?? 0;
+        if (dm.spike[i] !== sp) {
+          dm.spike[i] = sp;
+          spikeChanged = true;
+        }
+        const beat = sp > 0 && !this.reduceMotion ? Math.pow(0.5 + 0.5 * Math.sin(time * 5), 2) : 0;
+        // Heavy writes nearby: the wave lifts and rattles the building as it passes under.
+        const quake = shaking ? this.ripples!.shakeAt(s.x, s.z) : 0;
+        const jx = quake * 0.07 * Math.sin(time * 61 + s.x * 3);
+        const jz = quake * 0.07 * Math.cos(time * 53 + s.z * 3);
+        const lift = quake * 0.18;
+        const grow = 1 + 0.035 * beat;
+        const h = Math.max(0.001, s.height * s.appear * grow);
         // Podium: a wider, low base that grows in as the building gets tall; the shaft slims.
         const tall = podium ? smooth(PODIUM_FROM, PODIUM_FULL, s.height) : 0;
         const pH = s.podiumH * tall * s.appear;
         const slim = 1 - 0.24 * tall;
         if (podium) {
           const wide = Math.min(1 + 0.18 * tall, (s.spanW * 0.95) / s.fw, (s.spanD * 0.95) / s.fd);
-          put(podium, i, s.fw * wide, Math.max(0.001, pH), s.fd * wide, s.x, 0, s.z);
+          put(podium, i, s.fw * wide, Math.max(0.001, pH), s.fd * wide, s.x + jx, lift, s.z + jz);
         }
-        put(shaft, i, s.fw * slim, Math.max(0.001, h - pH), s.fd * slim, s.x, pH, s.z);
+        put(shaft, i, s.fw * slim * grow, Math.max(0.001, h - pH), s.fd * slim * grow, s.x + jx, pH + lift, s.z + jz);
         // Crown: real size, sitting on the roof; only its own variant is visible.
         // Square on the shorter side, so a spire on a long hall keeps its proportions.
         const c = smooth(CROWN_FROM, CROWN_FULL, s.height) * s.appear;
         const cw = Math.min(s.fw, s.fd) * slim;
         for (let k = 0; k < crowns.length; k++) {
           const on = k === s.crown && c > 0.001;
-          put(crowns[k], i, on ? cw : 0, on ? c * Math.min(1, cw / 0.7) : 0, on ? cw : 0, s.x, h, s.z);
+          put(crowns[k], i, on ? cw : 0, on ? c * Math.min(1, cw / 0.7) : 0, on ? cw : 0, s.x + jx, h + lift, s.z + jz);
         }
-        // Dying buildings lose their light as they sink.
-        dm.glow[i] = s.glow * (s.targetAppear === 0 ? s.appear : 1);
+        // New buildings switch on bright and settle over about a second; dying ones lose their
+        // light as they sink.
+        if (s.flash > 0) s.flash = Math.max(0, s.flash - dt / 1.1);
+        const lit = Math.max(s.glow, s.flash * s.flash * 0.95);
+        dm.glow[i] = lit * (s.targetAppear === 0 ? s.appear : 1);
         touched = true;
       }
       if (touched) {
@@ -345,6 +425,7 @@ export class CityRenderer {
         }
         dm.markAttr("aGlow");
       }
+      if (spikeChanged) dm.markAttr("aSpike");
     }
   }
 

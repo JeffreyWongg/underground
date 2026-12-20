@@ -15,6 +15,8 @@ import { PerfProbe } from "./PerfProbe";
 import { ConstructionSites } from "./ConstructionSites";
 import { Crashes, crashSites } from "./Crashes";
 import { Props } from "./Props";
+import { Ripples } from "./ripples";
+import { SpikeBeacons } from "./SpikeBeacons";
 import { HAZE } from "./theme";
 
 export interface CityProps {
@@ -59,8 +61,8 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   const to = useRef(new THREE.Vector3());
   const started = useRef(false);
   const userTookOver = useRef(false);
-  // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site
-  // or crash.
+  // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site,
+  // crash or spike.
   const follow = useRef(import.meta.env.DEV && import.meta.env.VITE_FOCUS_BUILD === "1");
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -73,10 +75,13 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
 
   useFrame((_, dt) => {
     if (follow.current && controls.current) {
-      const build = [...store.builds.values()].sort((a, b) => b.startedAt - a.startedAt)[0];
-      const crash = [...store.crashes.values()].filter((c) => crashSites.has(c.eventId)).sort((a, b) => b.at - a.at)[0];
-      const site =
-        crash && (!build || crash.at > build.startedAt) ? crashSites.get(crash.eventId) : build && renderer.siteOf(build.pid);
+      // Newest of: a build site, a crash site, a spiking building.
+      type Pick = { at: number; site: () => { x: number; z: number; height: number } | null | undefined };
+      const picks: Pick[] = [];
+      for (const b of store.builds.values()) picks.push({ at: b.startedAt, site: () => renderer.siteOf(b.pid) });
+      for (const c of store.crashes.values()) if (crashSites.has(c.eventId)) picks.push({ at: c.at, site: () => crashSites.get(c.eventId) });
+      for (const sp of store.spikes.values()) picks.push({ at: sp.at, site: () => renderer.siteOf(sp.pid) });
+      const site = picks.sort((a, b) => b.at - a.at)[0]?.site();
       if (site) {
         const k = 1 - Math.exp(-dt / 0.5);
         controls.current.target.lerp(new THREE.Vector3(site.x, Math.max(0.8, site.height * 0.5), site.z), k);
@@ -125,18 +130,20 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
 }
 
 export function City({ store, onHover }: CityProps) {
-  const renderer = useMemo(() => new CityRenderer(store, { reduceMotion }), [store]);
+  const ripples = useMemo(() => new Ripples(), []);
+  const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
   return (
     <Canvas camera={{ fov: 38, near: 0.5, far: 1500 }} dpr={[1, 2]} gl={{ antialias: true }}>
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 80, 260]} />
       <Sky />
-      <Ground store={store} renderer={renderer} />
+      <Ground store={store} renderer={renderer} ripples={ripples} />
       <Processor store={store} size={PLAZA_R * 1.3} />
       <Props store={store} renderer={renderer} />
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
       <Crashes store={store} renderer={renderer} />
+      <SpikeBeacons renderer={renderer} reduceMotion={!!reduceMotion} />
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} store={store} />
       <EffectComposer>

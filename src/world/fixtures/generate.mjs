@@ -495,6 +495,66 @@ function crashSequence(city, lengthS) {
   return timeline;
 }
 
+// Spikes, births and deaths, disk (M2): one app pins the CPU (spike after 10 s, as the collector
+// does), another grows past 2 GB (memory spike), one writes hard in bursts (heavy writes shake the
+// ground), one reads steadily, and short-lived workers come and go downtown.
+function activitySequence(city, lengthS) {
+  const r = city.r;
+  const timeline = [];
+  let tick = 0;
+  let eid = 0;
+  let pid = city.nextPid() + 700;
+  const at = (ms) => T0_MS + ms;
+  const top = (district) =>
+    city.procs.filter((p) => p.district === district && p.pid === p.group_id && !p.restricted).sort((a, b) => b.memory_bytes - a.memory_bytes)[0];
+  const hog = top("dev") ?? top("other");
+  const grower = top("creative") ?? top("communication");
+  const writer = top("media") ?? top("other");
+  const reader = top("browser") ?? top("other");
+  const memStart = grower.memory_bytes;
+  const workers = [];
+  for (let ms = TICK_MS; ms <= lengthS * 1000; ms += TICK_MS) {
+    const updated = [];
+    const spawned = [];
+    const exited = [];
+    const events = [];
+    // CPU hog from 2 s to 30 s.
+    if (ms >= 2000 && ms < 30000) updated.push({ pid: hog.pid, cpu_percent: round1(130 + r() * 40) });
+    if (ms === 30000) updated.push({ pid: hog.pid, cpu_percent: 4.2 });
+    if (ms === 12000) events.push({ type: "spike", pid: hog.pid, metric: "cpu", value: 151.3, sustained_s: 10 });
+    // Memory: grows to 2.6 GB between 2 s and 8 s, crossing 2 GB around 6.5 s.
+    if (ms >= 2000 && ms <= 8000 && ms % 400 === 0) {
+      const k = (ms - 2000) / 6000;
+      updated.push({ pid: grower.pid, memory_bytes: Math.round(memStart + (2600 * MB - memStart) * k) });
+    }
+    if (ms === 16600) events.push({ type: "spike", pid: grower.pid, metric: "memory", value: 2600 * MB, sustained_s: 10 });
+    // Disk: heavy write bursts at 4-10 s and 22-26 s; a steady reader.
+    const heavy = (ms >= 4000 && ms < 10000) || (ms >= 22000 && ms < 26000);
+    if (ms % 1000 === 0) {
+      updated.push({ pid: writer.pid, disk_write_bytes_per_s: heavy ? Math.round((60 + r() * 40) * MB) : Math.round(r() * 200e3) });
+      updated.push({ pid: reader.pid, disk_read_bytes_per_s: Math.round((4 + r() * 4) * MB) });
+    }
+    // Workers: one every 2.4 s from 1 s on, each lives about 5 s.
+    if (ms >= 1000 && ms % 2400 === 1000 % 2400) {
+      const w = {
+        pid: pid++, ppid: 1, name: "mdworker_shared", exe_path: "/System/Library/Frameworks/CoreServices.framework/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared",
+        kind: "system", district: "system", group_id: 0, terminal_id: null, container_id: null, cpu_percent: round1(5 + r() * 20),
+        memory_bytes: Math.round((8 + r() * 30) * MB), threads: 3, disk_read_bytes_per_s: Math.round(r() * 600e3), disk_write_bytes_per_s: 0,
+        started_at_unix_s: Math.floor(at(ms) / 1000), restricted: false,
+      };
+      w.group_id = w.pid;
+      spawned.push(w);
+      workers.push({ pid: w.pid, until: ms + 4000 + r() * 2000 });
+    }
+    for (const w of workers) if (w.until <= ms && w.until > ms - TICK_MS) exited.push(w.pid);
+    if (updated.length || spawned.length || exited.length)
+      timeline.push({ at_offset_ms: ms, event: "delta", payload: { tick: ++tick, at_unix_ms: at(ms), spawned, exited, updated } });
+    for (const e of events)
+      timeline.push({ at_offset_ms: ms + 10, event: "city_event", payload: { event_id: `s${++eid}`, at_unix_ms: at(ms + 10), ...e } });
+  }
+  return timeline;
+}
+
 // Performance runs (M1 step 6): busy cities at the two sizes PLAN.md asks about.
 const busy500 = buildCity({ seed: 13, size: 2 });
 padTo(busy500, 500);
@@ -526,6 +586,14 @@ write("crash.json", {
   description: "snapshot-small, then two apps freeze at full CPU, exit and leave a crash report (crash event ~0.3 s after the exit).",
   snapshot: snapshotOf(crashCity.procs),
   timeline: crashSequence(crashCity, 40),
+});
+
+const activityCity = buildCity({ seed: 9, size: 1 });
+padTo(activityCity, 150);
+write("activity.json", {
+  description: "snapshot-small, then a CPU spike, a memory spike (grows past 2 GB), heavy disk-write bursts, a steady reader, and short-lived workers born and dying downtown.",
+  snapshot: snapshotOf(activityCity.procs),
+  timeline: activitySequence(activityCity, 40),
 });
 
 const storm = buildCity({ seed: 21, size: 1, browserOnlyMain: true });

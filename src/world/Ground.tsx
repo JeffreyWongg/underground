@@ -14,6 +14,10 @@ import { AVENUE_W, LOT, PLAZA_R, RING_ORDER } from "./layout";
 import type { CityRenderer } from "./cityRenderer";
 import { glowFor } from "./styles";
 import { BOARD_MASK, HAZE, theme } from "./theme";
+import { RIPPLES, RIPPLE_LIFE_S, RIPPLE_SPEED, type Ripples } from "./ripples";
+
+/** A number as a GLSL float literal. */
+const glf = (n: number) => n.toFixed(3);
 
 export const DISTRICT_LABEL: Record<District, string> = {
   system: "SYSTEM",
@@ -62,7 +66,11 @@ const fragment = /* glsl */ `
   uniform vec3 uSignal;
   uniform vec3 uCopper;
   uniform vec3 uMask;
+  uniform vec4 uRip[${RIPPLES}];
+  uniform float uRipKind[${RIPPLES}];
   varying vec3 vWorld;
+  // How much copper is under this pixel (traces, vias, bus rings), so ripples light the metal.
+  float gTrace = 0.0;
   #include <fog_pars_fragment>
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -101,6 +109,7 @@ const fragment = /* glsl */ `
     float dv = length(f - 0.5);
     float via = sx * sz * line(dv - 0.17, 0.06);
     col = mix(col, uCopper * 0.3, via);
+    gTrace = max(trace, via);
     // Pulses: each street trace has its own phase.
     float pz = tx * pulse(cell.y, 2.2, 9.0, hash(vec2(ci.x, 1.0)));
     float px = tz * pulse(cell.x, 2.2, 9.0, hash(vec2(1.0, ci.y)));
@@ -137,6 +146,7 @@ const fragment = /* glsl */ `
       float lane = floor(k);
       float onRing = line(fract(k) - 0.5, 0.12) * step(0.5, lane) * step(lane, 4.5);
       col = mix(col, uCopper * 0.26, onRing);
+      gTrace = onRing;
       float along = th * r;
       col += uSignal * onRing * pulse(along, 3.0 * (mod(lane, 2.0) * 2.0 - 1.0), 14.0, lane * 0.37) * (0.3 + 2.0 * uSysAct);
       col += uFogTone * 0.12 * (line(r - uRSys, 0.03) + line(r - uRingOuter, 0.03));
@@ -156,6 +166,7 @@ const fragment = /* glsl */ `
           vec3 bundle = mix(uMask, uCopper * 0.24, tr);
           bundle += uSignal * tr * pulse(r, 4.0, 18.0, floor(q) * 0.31 + float(k) * 0.17) * (0.3 + 2.0 * uSecAct[k]);
           col = mix(col, bundle, max(fade, fill));
+          gTrace = tr * max(fade, fill);
         } else {
           vec3 district = board(p, uSecAct[k]);
           col = mix(col, district, fill);
@@ -166,6 +177,26 @@ const fragment = /* glsl */ `
       }
     }
 
+    // Ripples (ripples.ts): disk reads (Signal) and writes (Heat) spread outward from a building;
+    // a birth sends one bright ring out; a death pulls a dim one in.
+    for (int i = 0; i < ${RIPPLES}; i++) {
+      vec4 rp = uRip[i];
+      if (rp.w <= 0.0) continue;
+      int kind = int(uRipKind[i] + 0.5);
+      float life = kind == 2 ? ${glf(RIPPLE_LIFE_S[2])} : kind == 3 ? ${glf(RIPPLE_LIFE_S[3])} : ${glf(RIPPLE_LIFE_S[0])};
+      float speed = kind == 0 ? ${glf(RIPPLE_SPEED[0])} : kind == 1 ? ${glf(RIPPLE_SPEED[1])} : kind == 2 ? ${glf(RIPPLE_SPEED[2])} : ${glf(RIPPLE_SPEED[3])};
+      float age = uTime - rp.z;
+      if (age < 0.0 || age > life) continue;
+      float d = length(p - rp.xy);
+      float rad = kind == 3 ? max(0.0, 3.0 - age * speed) : age * speed;
+      float w = 0.3 + 0.35 * age;
+      float band = exp(-((d - rad) * (d - rad)) / (w * w));
+      float fade = (1.0 - age / life) * (1.0 - age / life);
+      vec3 c = kind == 1 ? uCopper : kind == 3 ? uFogTone : uSignal;
+      float k = kind == 3 ? 0.45 : kind == 2 ? 1.3 : 1.0;
+      col += c * band * fade * rp.w * k * (0.3 + 2.6 * gTrace);
+    }
+
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -173,7 +204,7 @@ const fragment = /* glsl */ `
 `;
 
 
-export function Ground({ store, renderer }: { store: CityStore; renderer: CityRenderer }) {
+export function Ground({ store, renderer, ripples }: { store: CityStore; renderer: CityRenderer; ripples: Ripples }) {
   const outer = useRef(new Float32Array(DISTRICTS.length));
   const activity = useRef(new Float32Array(DISTRICTS.length));
   const cityR = useRef(0);
@@ -207,6 +238,8 @@ export function Ground({ store, renderer }: { store: CityStore; renderer: CityRe
             uCopper: { value: new THREE.Color(theme.heat) },
             uMask: { value: new THREE.Color(BOARD_MASK) },
             uTime: { value: 0 },
+            uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4()) },
+            uRipKind: { value: new Array(RIPPLES).fill(0) },
           },
         ]),
       }),
@@ -221,6 +254,11 @@ export function Ground({ store, renderer }: { store: CityStore; renderer: CityRe
     u.uRSys.value = t.rSys;
     u.uTime.value = clock.elapsedTime;
     u.uRingOuter.value = t.ringOuter;
+    ripples.update(clock.elapsedTime, dt, store.processes.values(), (pid) => renderer.siteOf(pid));
+    for (let i = 0; i < RIPPLES; i++) {
+      (u.uRip.value[i] as THREE.Vector4).fromArray(ripples.data, i * 4);
+      u.uRipKind.value[i] = ripples.kind[i];
+    }
 
     const cpu = new Float32Array(DISTRICTS.length);
     for (const p of store.processes.values()) cpu[DISTRICTS.indexOf(p.district)] += p.cpu_percent ?? 0;
