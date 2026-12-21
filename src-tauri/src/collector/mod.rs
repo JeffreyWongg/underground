@@ -17,6 +17,7 @@ pub mod procs;
 pub mod record;
 pub mod spikes;
 pub mod terminals;
+pub mod vitals;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, mpsc};
@@ -275,6 +276,8 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
             let mut cores = CoreReader::new();
             let memory_total = memory_total_bytes();
             let mut n: u64 = 0;
+            let mut vital_events = vitals::VitalsEvents::default();
+            let mut vital_ids: u64 = 0;
             std::thread::sleep(TICK);
             if !emit(Output::Snapshot(c.snapshot())) {
                 return;
@@ -309,7 +312,26 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                 }
                 n += 1;
                 if n.is_multiple_of(VITALS_EVERY) {
-                    let v = Vitals { at_unix_ms: now_ms(), cpu_cores: cores.read(), memory_total_bytes: memory_total, ..Default::default() };
+                    let r = vitals::read();
+                    let now = now_ms();
+                    for kind in vital_events.update(&r) {
+                        vital_ids += 1;
+                        if !emit(Output::CityEvent(CityEvent { event_id: format!("v{vital_ids}"), at_unix_ms: now, kind })) {
+                            return;
+                        }
+                    }
+                    let v = Vitals {
+                        at_unix_ms: now,
+                        cpu_cores: cores.read(),
+                        memory_total_bytes: memory_total,
+                        memory_used_bytes: r.memory_used_bytes,
+                        memory_pressure: r.memory_pressure.map(|p| p.as_str().to_string()),
+                        battery_percent: r.battery_percent,
+                        on_charger: r.on_charger,
+                        disk_free_bytes: r.disk_free_bytes,
+                        disk_total_bytes: r.disk_total_bytes,
+                        ..Default::default()
+                    };
                     if !emit(Output::Vitals(v)) {
                         return;
                     }

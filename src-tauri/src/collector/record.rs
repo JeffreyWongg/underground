@@ -114,6 +114,9 @@ pub enum EventKind {
     Spike { pid: u32, metric: &'static str, value: f64, sustained_s: f64 },
     ContainerUp { container_id: String, container_name: String, image: String },
     ContainerDown { container_id: String, container_name: String, image: String },
+    MemoryPressureChanged { level: &'static str },
+    DiskLow { disk_free_bytes: u64 },
+    BatteryChanged { battery_percent: f32, on_charger: bool },
 }
 
 /// CONTRACTS.md `feature_off`: something can't run.
@@ -130,13 +133,17 @@ impl CityEvent {
             EventKind::BuildStarted { pid, .. } | EventKind::BuildFinished { pid, .. } => Some(*pid),
             EventKind::Crash { pid, .. } => *pid,
             EventKind::Spike { pid, .. } => Some(*pid),
-            EventKind::ContainerUp { .. } | EventKind::ContainerDown { .. } => None,
+            EventKind::ContainerUp { .. }
+            | EventKind::ContainerDown { .. }
+            | EventKind::MemoryPressureChanged { .. }
+            | EventKind::DiskLow { .. }
+            | EventKind::BatteryChanged { .. } => None,
         }
     }
 }
 
-/// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, power,
-/// battery, disk, memory use: M3) are `null`; the world already falls back when they are.
+/// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, fans, power:
+/// SMC and IOReport, later in M3) are `null`; the world already falls back when they are.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Vitals {
     pub at_unix_ms: u64,
