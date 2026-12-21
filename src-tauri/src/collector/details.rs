@@ -73,11 +73,13 @@ mod tests {
 
     #[test]
     fn counts_our_own_open_files() {
+        // Other tests open and close files in this process at the same time, so open many and
+        // allow for some noise.
         let before = open_files_count(std::process::id()).expect("we may read our own fds");
-        let f = std::fs::File::open("Cargo.toml").unwrap();
+        let files: Vec<_> = (0..40).map(|_| std::fs::File::open("Cargo.toml").unwrap()).collect();
         let after = open_files_count(std::process::id()).unwrap();
-        assert!(after > before, "opening a file adds one ({before} -> {after})");
-        drop(f);
+        assert!(after >= before + 30, "opening 40 files adds about 40 ({before} -> {after})");
+        drop(files);
     }
 
     #[test]

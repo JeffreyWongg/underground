@@ -15,6 +15,7 @@ pub mod diff;
 pub mod districts;
 pub mod procs;
 pub mod record;
+pub mod smc;
 pub mod spikes;
 pub mod terminals;
 pub mod traffic;
@@ -278,6 +279,13 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
             let memory_total = memory_total_bytes();
             let mut n: u64 = 0;
             let mut vital_events = vitals::VitalsEvents::default();
+            let mut smc = match smc::SmcWatcher::start() {
+                Ok(w) => Some(w),
+                Err(e) => {
+                    let _ = emit(Output::FeatureOff(FeatureOff { feature: "vitals", message: format!("Can't read temperatures and fans ({e}), so the weather follows CPU load instead.") }));
+                    None
+                }
+            };
             let mut vital_ids: u64 = 0;
             std::thread::sleep(TICK);
             if !emit(Output::Snapshot(c.snapshot())) {
@@ -321,8 +329,12 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                             return;
                         }
                     }
+                    let sr = smc.as_mut().map(|w| w.latest().clone()).unwrap_or_default();
                     let v = Vitals {
                         at_unix_ms: now,
+                        cpu_temp_c: sr.cpu_temp_c,
+                        gpu_temp_c: sr.gpu_temp_c,
+                        fan_rpm: sr.fan_rpm,
                         cpu_cores: cores.read(),
                         memory_total_bytes: memory_total,
                         memory_used_bytes: r.memory_used_bytes,
