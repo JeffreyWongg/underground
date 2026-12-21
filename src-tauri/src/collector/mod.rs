@@ -17,6 +17,7 @@ pub mod procs;
 pub mod record;
 pub mod spikes;
 pub mod terminals;
+pub mod traffic;
 pub mod vitals;
 
 use std::collections::{HashMap, VecDeque};
