@@ -112,6 +112,8 @@ pub enum EventKind {
     Crash { process_name: String, pid: Option<u32>, report_path: String },
     /// `metric` is "cpu" or "memory"; `value` is percent of one core or bytes.
     Spike { pid: u32, metric: &'static str, value: f64, sustained_s: f64 },
+    ContainerUp { container_id: String, container_name: String, image: String },
+    ContainerDown { container_id: String, container_name: String, image: String },
 }
 
 /// CONTRACTS.md `feature_off`: something can't run.
@@ -128,6 +130,7 @@ impl CityEvent {
             EventKind::BuildStarted { pid, .. } | EventKind::BuildFinished { pid, .. } => Some(*pid),
             EventKind::Crash { pid, .. } => *pid,
             EventKind::Spike { pid, .. } => Some(*pid),
+            EventKind::ContainerUp { .. } | EventKind::ContainerDown { .. } => None,
         }
     }
 }

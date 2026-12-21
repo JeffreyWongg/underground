@@ -1,7 +1,8 @@
 //! Reads the system (PLAN.md Part 1). Lane: collector.
 //!
 //! v1 reads processes from libproc (`procs.rs`) 5 times a second and turns them into the
-//! CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds, crashes, spikes). It never reads
+//! CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds, crashes, spikes, Docker
+//! containers). It never reads
 //! environment variables, and reads command-line arguments only where `builds.rs` says (a few, for
 //! JavaScript tools, to tell `npm install` from `npm run dev`; never kept or sent).
 
@@ -9,6 +10,7 @@ pub mod builds;
 pub mod cores;
 pub mod crashes;
 pub mod details;
+pub mod docker;
 pub mod diff;
 pub mod districts;
 pub mod procs;
@@ -24,6 +26,7 @@ use procs::{ProcReader, Raw};
 use cores::CoreReader;
 use builds::BuildDetector;
 use crashes::{CrashReport, CrashWatcher};
+use docker::{Containers, DockerWatcher};
 use spikes::SpikeDetector;
 use record::{CityEvent, Delta, District, EventKind, FeatureOff, Kind, ProcessRecord, Snapshot, Vitals};
 
@@ -50,6 +53,9 @@ pub struct Collector {
     crash_ids: u64,
     spikes: SpikeDetector,
     spike_ids: u64,
+    docker: Option<DockerWatcher>,
+    containers: Containers,
+    container_ids: u64,
 }
 
 /// A crash report names a process that died a moment ago (ReportCrash takes a second or more to
@@ -91,6 +97,11 @@ impl Collector {
                 None
             }
         };
+        // Docker is optional: say so once if it isn't running at start, and pick it up if it
+        // starts later.
+        if docker::socket_path().and_then(|p| docker::list(&p).ok()).is_none() {
+            off.push(FeatureOff { feature: "docker", message: "Docker isn't running, so containers aren't shown as compounds.".into() });
+        }
         Self {
             reader,
             tick: 0,
@@ -104,6 +115,9 @@ impl Collector {
             crash_ids: 0,
             spikes: SpikeDetector::new(),
             spike_ids: 0,
+            docker: Some(DockerWatcher::start()),
+            containers: Containers::default(),
+            container_ids: 0,
         }
     }
 
@@ -118,6 +132,11 @@ impl Collector {
         for kind in self.spikes.update(&current, now) {
             self.spike_ids += 1;
             events.push(CityEvent { event_id: format!("s{}", self.spike_ids), at_unix_ms: now, kind });
+        }
+        if let Some(list) = self.docker.as_ref().and_then(DockerWatcher::poll) {
+            for kind in self.containers.update(list) {
+                events.push(self.container_event(kind, now));
+            }
         }
         if let Ok(mut l) = self.latest.lock() {
             for (pid, r) in &l.records {
@@ -151,6 +170,11 @@ impl Collector {
         }
     }
 
+    fn container_event(&mut self, kind: EventKind, now: u64) -> CityEvent {
+        self.container_ids += 1;
+        CityEvent { event_id: format!("d{}", self.container_ids), at_unix_ms: now, kind }
+    }
+
     /// Features that couldn't start (sent once, at start).
     pub fn take_feature_off(&mut self) -> Vec<FeatureOff> {
         std::mem::take(&mut self.off)
@@ -166,6 +190,14 @@ impl Collector {
     pub fn snapshot(&mut self) -> Snapshot {
         let current = self.read();
         self.sent = current.clone();
+        // The frontend starts from scratch on a snapshot: tell it again which containers run.
+        // (Any ups this read found are already in the list; drop them so none goes out twice.)
+        self.events.retain(|e| !matches!(e.kind, EventKind::ContainerUp { .. }));
+        let now = now_ms();
+        for kind in self.containers.announce_all() {
+            let e = self.container_event(kind, now);
+            self.events.push(e);
+        }
         let mut processes: Vec<ProcessRecord> = current.into_values().collect();
         processes.sort_by_key(|p| p.pid);
         Snapshot { tick: self.tick, at_unix_ms: now_ms(), processes }
