@@ -7,6 +7,7 @@ import { Bloom, EffectComposer, TiltShift2, Vignette } from "@react-three/postpr
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { CityStore } from "../app/cityStore";
+import type { Selection } from "../app/selection";
 import { CityRenderer } from "./cityRenderer";
 import { Ground, Sky } from "./Ground";
 import { PLAZA_R } from "./layout";
@@ -23,11 +24,17 @@ import { HAZE } from "./theme";
 export interface CityProps {
   store: CityStore;
   onHover?: (pid: number | null, x: number, y: number) => void;
+  /** Something was clicked (null: empty ground, to close the panel). */
+  onSelect?: (s: Selection | null) => void;
+  selected?: Selection | null;
 }
+
+/** A pointer that moved more than this between press and release was a drag (orbit), not a click. */
+export const CLICK_SLOP_PX = 5;
 
 const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-function Buildings({ renderer, onHover }: { renderer: CityRenderer; onHover?: CityProps["onHover"] }) {
+function Buildings({ renderer, onHover, onSelect }: { renderer: CityRenderer; onHover?: CityProps["onHover"]; onSelect?: CityProps["onSelect"] }) {
   const hovered = useRef<number | null>(null);
   useFrame((state, dt) => renderer.frame(Math.min(dt, 0.1), state.clock.elapsedTime));
   useEffect(() => () => renderer.dispose(), [renderer]);
@@ -50,7 +57,14 @@ function Buildings({ renderer, onHover }: { renderer: CityRenderer; onHover?: Ci
     onHover?.(null, 0, 0);
   };
 
-  return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} />;
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (e.delta > CLICK_SLOP_PX) return;
+    const hit = e.instanceId == null ? null : renderer.pidAt(e.object, e.instanceId);
+    if (hit) onSelect?.({ kind: "building", pid: hit.pid });
+  };
+
+  return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} onClick={click} />;
 }
 
 /** Opening shot: drift down over the city, then a slow orbit until the user takes over. */
@@ -131,11 +145,22 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   );
 }
 
-export function City({ store, onHover }: CityProps) {
+export function City({ store, onHover, onSelect, selected }: CityProps) {
   const ripples = useMemo(() => new Ripples(), []);
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
+  useEffect(() => renderer.setSelected(selected?.kind === "building" ? selected.pid : null), [renderer, selected]);
+  // Clicking empty ground closes the panel, unless the pointer was dragging the camera.
+  const down = useRef({ x: 0, y: 0 });
   return (
-    <Canvas camera={{ fov: 38, near: 0.5, far: 1500 }} dpr={[1, 2]} gl={{ antialias: true }}>
+    <Canvas
+      camera={{ fov: 38, near: 0.5, far: 1500 }}
+      dpr={[1, 2]}
+      gl={{ antialias: true }}
+      onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY })}
+      onPointerMissed={(e) => {
+        if (Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) <= CLICK_SLOP_PX) onSelect?.(null);
+      }}
+    >
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 80, 260]} />
       <Sky />
@@ -144,10 +169,10 @@ export function City({ store, onHover }: CityProps) {
       <Props store={store} renderer={renderer} />
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
-      <Crashes store={store} renderer={renderer} />
-      <Compounds store={store} renderer={renderer} />
+      <Crashes store={store} renderer={renderer} onSelect={onSelect} />
+      <Compounds store={store} renderer={renderer} onSelect={onSelect} />
       <SpikeBeacons renderer={renderer} reduceMotion={!!reduceMotion} />
-      <Buildings renderer={renderer} onHover={onHover} />
+      <Buildings renderer={renderer} onHover={onHover} onSelect={onSelect} />
       <CameraRig renderer={renderer} store={store} />
       <EffectComposer>
         <Bloom intensity={1.15} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />

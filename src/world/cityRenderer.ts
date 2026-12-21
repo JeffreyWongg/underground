@@ -162,6 +162,8 @@ export class CityRenderer {
   private ripples: Ripples | null;
   private birthBudget = BIRTH_RINGS_PER_S;
   private compoundKeys = new Map<string, number>();
+  private selected: number | null = null;
+  private hovered: number | null = null;
   private nextCompoundKey = -1;
 
   constructor(private store: CityStore, opts: { reduceMotion?: boolean; ripples?: Ripples } = {}) {
@@ -275,7 +277,15 @@ export class CityRenderer {
     return s ? { x: s.x, z: s.z, w: s.fw, d: s.fd, height: s.height * s.appear } : null;
   }
 
+  /** The clicked building stays highlighted (as if hovered) while its panel is open. */
+  setSelected(pid: number | null) {
+    this.selected = pid;
+    this.setHover(this.hovered);
+  }
+
   setHover(pid: number | null) {
+    this.hovered = pid;
+    pid = pid ?? this.selected;
     const s = pid == null ? null : this.byPid.get(pid);
     for (const dm of this.meshes.values())
       for (const mat of dm.materials) mat.uniforms.uHover.value = s && s.district === dm.district ? s.index : -1;

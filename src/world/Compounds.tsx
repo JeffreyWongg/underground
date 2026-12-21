@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CityStore, Container } from "../app/cityStore";
+import type { Selection } from "../app/selection";
 import type { CityRenderer } from "./cityRenderer";
 import { LOT, type Lot } from "./layout";
 import { RippleKind } from "./ripples";
@@ -146,7 +147,7 @@ const boxFragment = /* glsl */ `
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const centredBox = new THREE.BoxGeometry(1, 1, 1);
 
-function Compound({ container, renderer }: { container: Container; renderer: CityRenderer }) {
+function Compound({ container, renderer, onSelect }: { container: Container; renderer: CityRenderer; onSelect?: (s: Selection | null) => void }) {
   const [lot, setLot] = useState<Lot | null>(null);
   const root = useRef<THREE.Group>(null);
   const fence = useRef<THREE.Group>(null);
@@ -242,7 +243,19 @@ function Compound({ container, renderer }: { container: Container; renderer: Cit
   const rowStep = Math.min(short - 0.5, 2 * (Wd + 0.18)) / 2;
 
   return (
-    <group ref={root} position={[lot.x, 0, lot.z]}>
+    <group
+      ref={root}
+      position={[lot.x, 0, lot.z]}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.delta <= 5) onSelect?.({ kind: "compound", id: container.id });
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
       <mesh geometry={unitBox} material={mats.pad} scale={[W, 0.035, D]} />
       <group ref={fence}>
         {/* back and sides */}
@@ -280,7 +293,7 @@ function Compound({ container, renderer }: { container: Container; renderer: Cit
   );
 }
 
-export function Compounds({ store, renderer }: { store: CityStore; renderer: CityRenderer }) {
+export function Compounds({ store, renderer, onSelect }: { store: CityStore; renderer: CityRenderer; onSelect?: (s: Selection | null) => void }) {
   const [list, setList] = useState<Container[]>([]);
   // Re-render only when the set of compounds changes (one comes up, or one is fully gone).
   const key = useRef("");
@@ -296,7 +309,7 @@ export function Compounds({ store, renderer }: { store: CityStore; renderer: Cit
   return (
     <>
       {list.map((c) => (
-        <Compound key={`${c.id}:${c.upAt}`} container={c} renderer={renderer} />
+        <Compound key={`${c.id}:${c.upAt}`} container={c} renderer={renderer} onSelect={onSelect} />
       ))}
     </>
   );

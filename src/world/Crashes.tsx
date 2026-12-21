@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CRASH_KEEP_S, type Crash, type CityStore } from "../app/cityStore";
+import type { Selection } from "../app/selection";
 import type { CityRenderer, CrashSite } from "./cityRenderer";
 import { theme } from "./theme";
 
@@ -363,7 +364,7 @@ function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDo
 }
 
 /** One crash: takes the building's place, plays the collapse, then frees the lot. */
-function CrashSiteView({ crash, renderer }: { crash: Crash; renderer: CityRenderer }) {
+function CrashSiteView({ crash, renderer, onSelect }: { crash: Crash; renderer: CityRenderer; onSelect?: (s: Selection | null) => void }) {
   // Read once, when the crash arrives: the building is hidden from then on.
   const [site] = useState(() => (crash.pid == null ? null : renderer.collapse(crash.pid)));
   useEffect(() => {
@@ -375,10 +376,24 @@ function CrashSiteView({ crash, renderer }: { crash: Crash; renderer: CityRender
     };
   }, [crash, site, renderer]);
   if (!site) return null;
-  return <Collapse crash={crash} site={site} onDone={() => crash.pid != null && renderer.releaseLot(crash.pid)} />;
+  return (
+    <group
+      onClick={(e) => {
+        e.stopPropagation();
+        if (e.delta <= 5) onSelect?.({ kind: "crash", eventId: crash.eventId });
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        document.body.style.cursor = "pointer";
+      }}
+      onPointerOut={() => (document.body.style.cursor = "")}
+    >
+      <Collapse crash={crash} site={site} onDone={() => crash.pid != null && renderer.releaseLot(crash.pid)} />
+    </group>
+  );
 }
 
-export function Crashes({ store, renderer }: { store: CityStore; renderer: CityRenderer }) {
+export function Crashes({ store, renderer, onSelect }: { store: CityStore; renderer: CityRenderer; onSelect?: (s: Selection | null) => void }) {
   const [crashes, setCrashes] = useState<Crash[]>([]);
   // Re-render only when the set of crashes changes.
   const key = useRef("");
@@ -394,7 +409,7 @@ export function Crashes({ store, renderer }: { store: CityStore; renderer: CityR
   return (
     <>
       {crashes.map((c) => (
-        <CrashSiteView key={c.eventId} crash={c} renderer={renderer} />
+        <CrashSiteView key={c.eventId} crash={c} renderer={renderer} onSelect={onSelect} />
       ))}
     </>
   );
