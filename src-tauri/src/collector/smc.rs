@@ -249,43 +249,6 @@ fn open_keys_endpoint() -> Result<IoObject, String> {
     }
 }
 
-/// How often the SMC is read. One read of every sensor took 8-12 ms on Jeffrey's Mac (50 keys),
-/// too slow for the 5 Hz tick, so it runs on its own thread.
-pub const POLL: std::time::Duration = std::time::Duration::from_secs(2);
-
-/// Reads the SMC every `POLL` on its own thread; `latest` gives the newest reading.
-pub struct SmcWatcher {
-    rx: std::sync::mpsc::Receiver<SmcReading>,
-    latest: SmcReading,
-}
-
-impl SmcWatcher {
-    pub fn start() -> Result<Self, String> {
-        let mut smc = Smc::open()?;
-        let first = smc.read();
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::Builder::new()
-            .name("smc".into())
-            .spawn(move || {
-                loop {
-                    std::thread::sleep(POLL);
-                    if tx.send(smc.read()).is_err() {
-                        return; // the collector is gone
-                    }
-                }
-            })
-            .map_err(|e| e.to_string())?;
-        Ok(Self { rx, latest: first })
-    }
-
-    pub fn latest(&mut self) -> &SmcReading {
-        if let Some(r) = self.rx.try_iter().last() {
-            self.latest = r;
-        }
-        &self.latest
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -166,6 +166,53 @@ fn battery() -> Option<(f32, bool)> {
     }
 }
 
+/// Temperatures, fans and power, read on their own thread every `SENSOR_POLL`: one SMC read of
+/// every sensor took 8-12 ms and one IOReport sample 2-5 ms on Jeffrey's Mac, too slow for the
+/// 5 Hz tick.
+pub const SENSOR_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Sensors {
+    pub smc: super::smc::SmcReading,
+    pub power: super::power::PowerReading,
+}
+
+pub struct SensorWatcher {
+    rx: std::sync::mpsc::Receiver<Sensors>,
+    latest: Sensors,
+}
+
+impl SensorWatcher {
+    /// Starts whatever opens; returns the reasons for any that didn't (for `feature_off`).
+    pub fn start() -> (Self, Vec<String>) {
+        let mut problems = Vec::new();
+        let mut smc = super::smc::Smc::open().map_err(|e| problems.push(format!("temperatures and fans: {e}"))).ok();
+        let mut power = super::power::Power::open().map_err(|e| problems.push(format!("power: {e}"))).ok();
+        let mut read = move || Sensors {
+            smc: smc.as_mut().map(|s| s.read()).unwrap_or_default(),
+            power: power.as_mut().map(|p| p.read()).unwrap_or_default(),
+        };
+        let latest = read();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new().name("sensors".into()).spawn(move || {
+            loop {
+                std::thread::sleep(SENSOR_POLL);
+                if tx.send(read()).is_err() {
+                    return; // the collector is gone
+                }
+            }
+        });
+        (Self { rx, latest }, problems)
+    }
+
+    pub fn latest(&mut self) -> &Sensors {
+        if let Some(r) = self.rx.try_iter().last() {
+            self.latest = r;
+        }
+        &self.latest
+    }
+}
+
 /// Disk counts as almost full under this share free, and stops counting over the second one.
 const DISK_LOW: f64 = 0.05;
 const DISK_OK: f64 = 0.07;

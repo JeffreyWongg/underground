@@ -1,5 +1,5 @@
 // Prints one vitals reading and how long 50 readings take, to compare with pmset, df and
-// Activity Monitor, then the collector's first `vitals` event as the frontend gets it.
+// Activity Monitor, then the collector's third `vitals` event as the frontend gets it.
 use underground_lib::collector::vitals;
 fn main() {
     let r = vitals::read();
@@ -15,5 +15,7 @@ fn main() {
         if let underground_lib::collector::Output::Vitals(v) = out { let _ = tx.send(serde_json::to_string(&v).unwrap()); }
         true
     });
-    println!("vitals event: {}", rx.recv_timeout(std::time::Duration::from_secs(10)).expect("vitals"));
+    // Power needs two samples, so it's null in the first event; show the third (about 3 s in).
+    let third = (0..3).map(|_| rx.recv_timeout(std::time::Duration::from_secs(10)).expect("vitals")).next_back().unwrap();
+    println!("vitals event: {third}");
 }
