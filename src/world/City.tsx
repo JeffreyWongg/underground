@@ -14,6 +14,7 @@ import { Processor } from "./Processor";
 import { PerfProbe } from "./PerfProbe";
 import { ConstructionSites } from "./ConstructionSites";
 import { Crashes, crashSites } from "./Crashes";
+import { Compounds } from "./Compounds";
 import { Props } from "./Props";
 import { Ripples } from "./ripples";
 import { SpikeBeacons } from "./SpikeBeacons";
@@ -62,7 +63,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   const started = useRef(false);
   const userTookOver = useRef(false);
   // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site,
-  // crash or spike.
+  // crash, spike or compound.
   const follow = useRef(import.meta.env.DEV && import.meta.env.VITE_FOCUS_BUILD === "1");
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -81,6 +82,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       for (const b of store.builds.values()) picks.push({ at: b.startedAt, site: () => renderer.siteOf(b.pid) });
       for (const c of store.crashes.values()) if (crashSites.has(c.eventId)) picks.push({ at: c.at, site: () => crashSites.get(c.eventId) });
       for (const sp of store.spikes.values()) picks.push({ at: sp.at, site: () => renderer.siteOf(sp.pid) });
+      for (const c of store.containers.values()) picks.push({ at: c.upAt, site: () => renderer.compoundSite(c.id) });
       const site = picks.sort((a, b) => b.at - a.at)[0]?.site();
       if (site) {
         const k = 1 - Math.exp(-dt / 0.5);
@@ -143,6 +145,7 @@ export function City({ store, onHover }: CityProps) {
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
       <Crashes store={store} renderer={renderer} />
+      <Compounds store={store} renderer={renderer} />
       <SpikeBeacons renderer={renderer} reduceMotion={!!reduceMotion} />
       <Buildings renderer={renderer} onHover={onHover} />
       <CameraRig renderer={renderer} store={store} />

@@ -495,6 +495,27 @@ function crashSequence(city, lengthS) {
   return timeline;
 }
 
+// Docker (M2): containers come up as compounds, one more joins, one stops. On a Mac the
+// containers' processes live in Docker Desktop's Linux VM, so (unlike the other fixtures) none
+// of them are buildings here.
+function containersSequence(lengthS) {
+  const timeline = [];
+  let eid = 0;
+  const at = (ms) => T0_MS + ms;
+  const ev = (ms, type, [id, name, image]) =>
+    timeline.push({ at_offset_ms: ms, event: "city_event",
+      payload: { event_id: `d${++eid}`, at_unix_ms: at(ms), type, container_id: id, container_name: name, image } });
+  const db = ["3f9c2a1b7d4e", "test-db", "pgvector/pgvector:pg16"];
+  const cache = ["8a7b6c5d4e3f", "cache", "redis:7"];
+  const api = ["1d2e3f4a5b6c", "api", "node:22-alpine"];
+  ev(1500, "container_up", db);
+  ev(3000, "container_up", cache);
+  ev(9000, "container_up", api);
+  ev(20000, "container_down", cache);
+  timeline.push({ at_offset_ms: lengthS * 1000, event: "delta", payload: { tick: 1, at_unix_ms: at(lengthS * 1000), spawned: [], exited: [], updated: [] } });
+  return timeline;
+}
+
 // Spikes, births and deaths, disk (M2): one app pins the CPU (spike after 10 s, as the collector
 // does), another grows past 2 GB (memory spike), one writes hard in bursts (heavy writes shake the
 // ground), one reads steadily, and short-lived workers come and go downtown.
@@ -586,6 +607,15 @@ write("crash.json", {
   description: "snapshot-small, then two apps freeze at full CPU, exit and leave a crash report (crash event ~0.3 s after the exit).",
   snapshot: snapshotOf(crashCity.procs),
   timeline: crashSequence(crashCity, 40),
+});
+
+const dockerCity = buildCity({ seed: 13, size: 1 });
+dockerCity.procs = dockerCity.procs.filter((p) => p.container_id == null);
+padTo(dockerCity, 150);
+write("containers.json", {
+  description: "snapshot-small (no container processes, as on a Mac), then three Docker containers come up as compounds and one stops.",
+  snapshot: snapshotOf(dockerCity.procs),
+  timeline: containersSequence(30),
 });
 
 const activityCity = buildCity({ seed: 9, size: 1 });

@@ -151,6 +151,8 @@ export interface Placeable {
   group_id: number;
   district: District;
   threads?: number | null;
+  /** A fixed footprint in lots, instead of one from `threads` (compounds). */
+  span?: { w: number; d: number };
 }
 
 export class CityLayout {
@@ -220,7 +222,7 @@ export class CityLayout {
   place(p: Placeable): Lot {
     const existing = this.lots.get(p.pid);
     if (existing) return existing;
-    const span = spanFor(p.threads);
+    const span: Span = p.span ? { ...p.span, fill: 1 } : spanFor(p.threads);
     const anchor = this.anchors.get(p.group_id);
     const near = anchor && anchor.district === p.district ? anchor : null;
     // Try the footprint both ways round (pid picks which first, so long buildings face both

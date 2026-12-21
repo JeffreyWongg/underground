@@ -78,3 +78,21 @@ describe("CityStore", () => {
     expect(s.spikes.size).toBe(0);
   });
 });
+
+describe("containers", () => {
+  it("come up, go down, ignore repeats and reset on a snapshot", () => {
+    const s = new CityStore();
+    const ev = (type: string, id: string, n: number) => ({ event_id: `d${n}`, at_unix_ms: n, type, container_id: id, container_name: "db", image: "postgres" });
+    s.applyCityEvent(ev("container_up", "a", 1));
+    s.applyCityEvent(ev("container_up", "a", 2));
+    expect(s.containers.size).toBe(1);
+    const upAt = s.containers.get("a")!.upAt;
+    s.applyCityEvent(ev("container_down", "a", 3));
+    expect(s.containers.get("a")!.downAt).not.toBeNull();
+    expect(s.containers.get("a")!.upAt).toBe(upAt);
+    s.applyCityEvent(ev("container_up", "a", 4));
+    expect(s.containers.get("a")!.downAt).toBeNull(); // started again: a fresh compound
+    s.applySnapshot({ tick: 0, at_unix_ms: 5, processes: [] });
+    expect(s.containers.size).toBe(0);
+  });
+});

@@ -10,6 +10,7 @@ export const FIXTURES = {
   build: { label: "Build", load: () => import("../world/fixtures/build.json") },
   crash: { label: "Crash", load: () => import("../world/fixtures/crash.json") },
   activity: { label: "Activity", load: () => import("../world/fixtures/activity.json") },
+  containers: { label: "Containers", load: () => import("../world/fixtures/containers.json") },
   "busy-500": { label: "500 busy", load: () => import("../world/fixtures/busy-500.json") },
   "busy-1000": { label: "1,000 busy", load: () => import("../world/fixtures/busy-1000.json") },
 } as const;

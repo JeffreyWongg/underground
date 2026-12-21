@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
 import { DISTRICTS, type District, type ProcessRecord } from "../app/contracts";
-import { CityLayout, LOT, countsOf, placementOrder } from "./layout";
+import { CityLayout, LOT, countsOf, placementOrder, type Lot } from "./layout";
 import { STYLES, glowFor, heightFor } from "./styles";
 import { createBuildingMaterial } from "./buildingMaterial";
 import { RippleKind, type Ripples } from "./ripples";
@@ -30,6 +30,8 @@ const GONE_KEEP_MS = 30_000;
 const CRASH_ALARM_S = 40;
 /** At most this many birth rings per second, so a burst of new processes doesn't flood the board. */
 const BIRTH_RINGS_PER_S = 6;
+/** A Docker compound's footprint in lots. */
+export const COMPOUND_SPAN = { w: 3, d: 2 };
 
 interface Slot {
   pid: number;
@@ -159,6 +161,8 @@ export class CityRenderer {
   private reduceMotion: boolean;
   private ripples: Ripples | null;
   private birthBudget = BIRTH_RINGS_PER_S;
+  private compoundKeys = new Map<string, number>();
+  private nextCompoundKey = -1;
 
   constructor(private store: CityStore, opts: { reduceMotion?: boolean; ripples?: Ripples } = {}) {
     this.reduceMotion = !!opts.reduceMotion;
@@ -210,6 +214,45 @@ export class CityRenderer {
     }
     // Already gone (a late report): its lots are free again, so just mark the spot.
     return this.recentlyGone.get(pid)?.site ?? null;
+  }
+
+  /** Lots for a Docker container's compound (3 x 2 in the dev district, next to Docker's own
+   * buildings when Docker Desktop is there), or null before the first snapshot is laid out.
+   * Compounds use negative keys in the layout, so they never clash with a pid. */
+  placeCompound(id: string): Lot | null {
+    if (!this.ready) return null;
+    let key = this.compoundKeys.get(id);
+    if (key == null) {
+      key = this.nextCompoundKey--;
+      this.compoundKeys.set(id, key);
+    }
+    let docker: ProcessRecord | undefined;
+    for (const p of this.store.processes.values())
+      if (p.district === "dev" && p.exe_path.includes("/Docker.app/")) {
+        docker = p;
+        break;
+      }
+    return this.layout.place({ pid: key, group_id: docker?.group_id ?? key, district: "dev", span: COMPOUND_SPAN });
+  }
+
+  /** Where a compound stands (for the dev follow camera), or null if it isn't placed. */
+  compoundSite(id: string): { x: number; z: number; height: number } | null {
+    const key = this.compoundKeys.get(id);
+    const lot = key == null ? undefined : this.layout.get(key);
+    return lot ? { x: lot.x, z: lot.z, height: 1 } : null;
+  }
+
+  /** The compound is gone: its lots can be built on again. */
+  releaseCompound(id: string) {
+    const key = this.compoundKeys.get(id);
+    if (key == null) return;
+    this.compoundKeys.delete(id);
+    this.layout.remove(key);
+  }
+
+  /** A ring through the board (for things that aren't buildings, like compounds). */
+  ripple(x: number, z: number, kind: RippleKind) {
+    this.ripples?.emit(x, z, 1, kind);
   }
 
   /** The rubble cleared: its lots can be built on again. */

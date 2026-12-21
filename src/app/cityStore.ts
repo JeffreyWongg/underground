@@ -36,6 +36,20 @@ export interface Spike {
   at: number;
 }
 
+/** A running Docker container (from `container_up`), drawn as a walled compound; `downAt` is set by
+ * `container_down` and the compound comes down. */
+export interface Container {
+  id: string;
+  name: string;
+  image: string;
+  /** performance.now() / 1000 when it came up and (if it has) went down. */
+  upAt: number;
+  downAt: number | null;
+}
+
+/** Stopped containers are forgotten after this long (their compound is long gone by then). */
+export const CONTAINER_KEEP_S = 10;
+
 /** When a spike is over. Mirrors CPU_LOW / MEM_LOW in src-tauri/src/collector/spikes.rs. */
 export const SPIKE_CPU_LOW = 50;
 export const SPIKE_MEM_LOW = Math.floor((2 * 1024 * 1024 * 1024) / 10) * 8;
@@ -63,6 +77,8 @@ export class CityStore {
   readonly crashes = new Map<string, Crash>();
   /** Spikes going on now, by pid (one per process: the newest metric wins). */
   readonly spikes = new Map<number, Spike>();
+  /** Docker containers by id: running ones, and stopped ones for a little while. */
+  readonly containers = new Map<string, Container>();
   private listeners = new Set<() => void>();
 
   applySnapshot(s: Snapshot) {
@@ -73,6 +89,8 @@ export class CityStore {
     this.builds.clear();
     this.crashes.clear();
     this.spikes.clear();
+    // The collector sends `container_up` again for every running container after a snapshot.
+    this.containers.clear();
     this.memoryPressure = "normal";
     this.changed();
   }
@@ -128,6 +146,22 @@ export class CityStore {
     }
     if (e.type === "spike" && typeof e.pid === "number" && (e.metric === "cpu" || e.metric === "memory")) {
       this.spikes.set(e.pid, { pid: e.pid, metric: e.metric, value: Number(e.value) || 0, at: nowS() });
+      this.changed();
+    }
+    if ((e.type === "container_up" || e.type === "container_down") && typeof e.container_id === "string") {
+      const cutoff = nowS() - CONTAINER_KEEP_S;
+      for (const [id, old] of this.containers) if (old.downAt != null && old.downAt < cutoff) this.containers.delete(id);
+      const id = e.container_id;
+      if (e.type === "container_up") {
+        const name = typeof e.container_name === "string" ? e.container_name : id;
+        const image = typeof e.image === "string" ? e.image : "";
+        const old = this.containers.get(id);
+        // Up again while still coming down: start a fresh compound.
+        if (!old || old.downAt != null) this.containers.set(id, { id, name, image, upAt: nowS(), downAt: null });
+      } else {
+        const c = this.containers.get(id);
+        if (c && c.downAt == null) c.downAt = nowS();
+      }
       this.changed();
     }
     // Other types are handled by later steps; unknown types are ignored.
