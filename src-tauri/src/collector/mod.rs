@@ -13,10 +13,13 @@ pub mod details;
 pub mod docker;
 pub mod diff;
 pub mod districts;
+pub mod geo;
+pub mod network;
 pub mod power;
 pub mod procs;
 pub mod record;
 pub mod smc;
+pub mod sockets;
 pub mod spikes;
 pub mod terminals;
 pub mod traffic;
@@ -71,6 +74,8 @@ const CRASH_MATCH_MS: u64 = 30_000;
 pub struct Latest {
     pub records: HashMap<u32, ProcessRecord>,
     pub events: VecDeque<CityEvent>,
+    /// The newest `connections`, for `process_details`.
+    pub connections: Option<network::Connections>,
 }
 
 /// How many city events `process_details` can look back through.
@@ -231,6 +236,7 @@ pub enum Output {
     Vitals(Vitals),
     CityEvent(CityEvent),
     FeatureOff(FeatureOff),
+    Connections(network::Connections),
 }
 
 /// Vitals go out every this many ticks (5 ticks of 200 ms: about once a second).
@@ -286,6 +292,10 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                 let _ = emit(Output::FeatureOff(FeatureOff { feature: "vitals", message }));
             }
             let mut vital_ids: u64 = 0;
+            let (mut net, net_off) = network::Network::start();
+            for (feature, message) in net_off {
+                let _ = emit(Output::FeatureOff(FeatureOff { feature, message }));
+            }
             std::thread::sleep(TICK);
             if !emit(Output::Snapshot(c.snapshot())) {
                 return;
@@ -349,11 +359,23 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                     if !emit(Output::Vitals(v)) {
                         return;
                     }
+                    let pids: Vec<u32> = latest_pids(&c);
+                    let conns = net.read(pids, now);
+                    if let Ok(mut l) = c.latest.lock() {
+                        l.connections = Some(conns.clone());
+                    }
+                    if !emit(Output::Connections(conns)) {
+                        return;
+                    }
                 }
             }
         })
         .expect("spawn collector thread");
     Handle { resync: tx, latest }
+}
+
+fn latest_pids(c: &Collector) -> Vec<u32> {
+    c.latest.lock().map(|l| l.records.keys().copied().collect()).unwrap_or_default()
 }
 
 /// Builds contract records: classifies each process, then gives children their top-level app's
@@ -495,7 +517,7 @@ mod tests {
                     last_tick = d.tick;
                 }
                 Ok(Output::Snapshot(_)) => resynced = true,
-                Ok(Output::Vitals(_)) | Ok(Output::CityEvent(_)) | Ok(Output::FeatureOff(_)) | Err(_) => {}
+                Ok(Output::Vitals(_) | Output::CityEvent(_) | Output::FeatureOff(_) | Output::Connections(_)) | Err(_) => {}
             }
         }
         assert!(resynced, "resync produced a snapshot");

@@ -25,6 +25,7 @@ pub fn run() {
                     collector::Output::Vitals(v) => handle.emit("vitals", v),
                     collector::Output::CityEvent(e) => handle.emit("city_event", e),
                     collector::Output::FeatureOff(f) => handle.emit("feature_off", f),
+                    collector::Output::Connections(c) => handle.emit("connections", c),
                 };
                 sent.is_ok()
             });

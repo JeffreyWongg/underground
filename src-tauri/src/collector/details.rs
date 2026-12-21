@@ -20,8 +20,9 @@ pub struct ProcessDetails {
     /// Open file descriptors (files, sockets, pipes). `null` when macOS won't say (root-owned
     /// and sandboxed processes, without admin rights).
     pub open_files_count: Option<u32>,
-    /// `null` until sockets are read (M3).
-    pub connections: Option<Vec<serde_json::Value>>,
+    /// This process's entries from the newest `connections` (same shape). `null` before the
+    /// first one is read.
+    pub connections: Option<Vec<super::network::ConnectionOut>>,
     pub recent_events: Vec<CityEvent>,
 }
 
@@ -30,7 +31,7 @@ pub fn details(latest: &Latest, pid: u32) -> Option<ProcessDetails> {
     Some(ProcessDetails {
         children: children(latest, pid),
         open_files_count: open_files_count(pid),
-        connections: None,
+        connections: latest.connections.as_ref().map(|c| c.connections.iter().filter(|c| c.pid == pid).cloned().collect()),
         recent_events: recent_events(latest, pid),
         record,
     })
