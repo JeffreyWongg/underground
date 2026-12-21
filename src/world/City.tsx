@@ -20,6 +20,8 @@ import { Props } from "./Props";
 import { Ripples } from "./ripples";
 import { SpikeBeacons } from "./SpikeBeacons";
 import { HAZE } from "./theme";
+import { Climate } from "./climate";
+import { ClimateDriver, HeatEffect, Water } from "./Weather";
 
 export interface CityProps {
   store: CityStore;
@@ -148,6 +150,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
 export function City({ store, onHover, onSelect, selected }: CityProps) {
   const ripples = useMemo(() => new Ripples(), []);
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
+  const climate = useMemo(() => new Climate(), [store]);
   useEffect(() => renderer.setSelected(selected?.kind === "building" ? selected.pid : null), [renderer, selected]);
   // Clicking empty ground closes the panel, unless the pointer was dragging the camera.
   const down = useRef({ x: 0, y: 0 });
@@ -163,8 +166,10 @@ export function City({ store, onHover, onSelect, selected }: CityProps) {
     >
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 80, 260]} />
-      <Sky />
-      <Ground store={store} renderer={renderer} ripples={ripples} />
+      <ClimateDriver store={store} climate={climate} quick={!!reduceMotion} />
+      <Sky climate={climate} />
+      <Ground store={store} renderer={renderer} ripples={ripples} climate={climate} />
+      <Water climate={climate} renderer={renderer} />
       <Processor store={store} size={PLAZA_R * 1.3} />
       <Props store={store} renderer={renderer} />
       <PerfProbe store={store} />
@@ -177,6 +182,7 @@ export function City({ store, onHover, onSelect, selected }: CityProps) {
       <EffectComposer>
         <Bloom intensity={1.15} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
         {/* Miniature-city lens: sharp band through the middle, soft top and bottom. */}
+        <HeatEffect climate={climate} reduceMotion={!!reduceMotion} />
         <TiltShift2 blur={0.12} taper={0.55} start={[0, 0.48]} end={[1, 0.48]} />
         <Vignette offset={0.3} darkness={0.55} />
       </EffectComposer>

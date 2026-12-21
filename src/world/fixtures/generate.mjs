@@ -516,6 +516,40 @@ function containersSequence(lengthS) {
   return timeline;
 }
 
+// Weather (M3): one vitals a second. The battery drains from 100% to 8% off the charger (the sun
+// sets), the charger goes back in at 34 s (dawn); the CPU heats from 55 to 97 °C and cools; memory
+// pressure goes warn at 12 s, critical at 20 s, normal at 34 s; the disk fills from 9% free to 1%.
+function weatherSequence(lengthS) {
+  const timeline = [];
+  let eid = 0;
+  const at = (ms) => T0_MS + ms;
+  const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
+  const total = 494384795648;
+  let pressure = "normal";
+  for (let s = 0; s <= lengthS; s++) {
+    const charging = s >= 34;
+    const battery = charging ? Math.round(lerp(8, 12, (s - 34) / 6)) : Math.round(lerp(100, 8, s / 30));
+    const temp = s < 22 ? lerp(55, 97, (s - 4) / 14) : lerp(97, 58, (s - 22) / 10);
+    const level = s >= 34 ? "normal" : s >= 20 ? "critical" : s >= 12 ? "warn" : "normal";
+    if (level !== pressure) {
+      pressure = level;
+      timeline.push({ at_offset_ms: s * 1000, event: "city_event", payload: { event_id: `v${++eid}`, at_unix_ms: at(s * 1000), type: "memory_pressure_changed", level } });
+    }
+    timeline.push({
+      at_offset_ms: s * 1000, event: "vitals",
+      payload: {
+        at_unix_ms: at(s * 1000), cpu_cores: null, cpu_temp_c: round1(temp), gpu_temp_c: round1(temp - 12), fan_rpm: [],
+        cpu_power_w: round1(lerp(1, 21, (temp - 55) / 42)), gpu_power_w: 0.1,
+        memory_used_bytes: Math.round(lerp(9, 15.6, s / 20) * 1024 ** 3), memory_total_bytes: 16 * 1024 ** 3, memory_pressure: level,
+        battery_percent: battery, on_charger: charging,
+        disk_free_bytes: Math.round(total * lerp(0.09, 0.01, s / 28)), disk_total_bytes: total,
+      },
+    });
+  }
+  timeline.push({ at_offset_ms: lengthS * 1000, event: "delta", payload: { tick: 1, at_unix_ms: at(lengthS * 1000), spawned: [], exited: [], updated: [] } });
+  return timeline;
+}
+
 // Spikes, births and deaths, disk (M2): one app pins the CPU (spike after 10 s, as the collector
 // does), another grows past 2 GB (memory spike), one writes hard in bursts (heavy writes shake the
 // ground), one reads steadily, and short-lived workers come and go downtown.
@@ -616,6 +650,14 @@ write("containers.json", {
   description: "snapshot-small (no container processes, as on a Mac), then three Docker containers come up as compounds and one stops.",
   snapshot: snapshotOf(dockerCity.procs),
   timeline: containersSequence(30),
+});
+
+const weatherCity = buildCity({ seed: 17, size: 1 });
+padTo(weatherCity, 150);
+write("weather.json", {
+  description: "snapshot-small, then 42 s of vitals: the battery drains (sunset) and the charger goes back in (dawn), the CPU heats up and cools, memory pressure floods the streets, the disk fills and the ground cracks.",
+  snapshot: snapshotOf(weatherCity.procs),
+  timeline: weatherSequence(42),
 });
 
 const activityCity = buildCity({ seed: 9, size: 1 });

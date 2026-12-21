@@ -15,6 +15,7 @@ import type { CityRenderer } from "./cityRenderer";
 import { glowFor } from "./styles";
 import { BOARD_MASK, HAZE, theme } from "./theme";
 import { RIPPLES, RIPPLE_LIFE_S, RIPPLE_SPEED, type Ripples } from "./ripples";
+import type { Climate } from "./climate";
 
 /** A number as a GLSL float literal. */
 const glf = (n: number) => n.toFixed(3);
@@ -68,12 +69,36 @@ const fragment = /* glsl */ `
   uniform vec3 uMask;
   uniform vec4 uRip[${RIPPLES}];
   uniform float uRipKind[${RIPPLES}];
+  uniform float uCrack;
+  uniform float uDay;
   varying vec3 vWorld;
   // How much copper is under this pixel (traces, vias, bus rings), so ripples light the metal.
   float gTrace = 0.0;
   #include <fog_pars_fragment>
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 19.19)); }
+
+  // Cracks in the board: the edges of a jittered cell pattern (distance to the second-nearest
+  // point minus the nearest), kept on about half the cells so they read as fractures, not a grid.
+  float crackLines(vec2 p) {
+    vec2 g = floor(p);
+    vec2 f = fract(p);
+    float d1 = 8.0, d2 = 8.0;
+    vec2 id1 = vec2(0.0);
+    for (int y = -1; y <= 1; y++)
+      for (int x = -1; x <= 1; x++) {
+        vec2 o = vec2(float(x), float(y));
+        vec2 q = o + hash2(g + o) * 0.9 - f;
+        float d = dot(q, q);
+        if (d < d1) { d2 = d1; d1 = d; id1 = g + o; }
+        else if (d < d2) { d2 = d; }
+      }
+    float e = sqrt(d2) - sqrt(d1);
+    float w = 0.035 + 0.03 * hash(id1 + 7.0);
+    float aa = fwidth(e) * 1.2;
+    return (1.0 - smoothstep(w - aa, w + aa, e)) * step(0.45, hash(id1 + 3.0));
+  }
 
   // A thin line: distance d from its centre, half-width w, anti-aliased.
   float line(float d, float w) {
@@ -177,6 +202,20 @@ const fragment = /* glsl */ `
       }
     }
 
+    // Night (battery nearly empty): the board darkens; the pulses and ripples added below don't.
+    col *= mix(0.55, 1.0, uDay);
+
+    // Disk nearly full: cracks spread out from the middle of the city as free space runs out.
+    // Dark fissures with a faint copper glow deep inside.
+    if (uCrack > 0.001) {
+      float reach = uCrack * (uCityR + 25.0);
+      float mask = 1.0 - smoothstep(reach * 0.7, reach, r);
+      float wobble = 0.5 + 0.5 * sin(th * 7.0 + r * 0.15);
+      float c = max(crackLines(p / 4.5 + 3.1), crackLines(p / 11.0 - 5.7) * wobble) * mask;
+      col = mix(col, uNight * 0.35, c * 0.9);
+      col += uCopper * 0.18 * c * c;
+    }
+
     // Ripples (ripples.ts): disk reads (Signal) and writes (Heat) spread outward from a building;
     // a birth sends one bright ring out; a death pulls a dim one in.
     for (int i = 0; i < ${RIPPLES}; i++) {
@@ -204,7 +243,7 @@ const fragment = /* glsl */ `
 `;
 
 
-export function Ground({ store, renderer, ripples }: { store: CityStore; renderer: CityRenderer; ripples: Ripples }) {
+export function Ground({ store, renderer, ripples, climate }: { store: CityStore; renderer: CityRenderer; ripples: Ripples; climate: Climate }) {
   const outer = useRef(new Float32Array(DISTRICTS.length));
   const activity = useRef(new Float32Array(DISTRICTS.length));
   const cityR = useRef(0);
@@ -240,6 +279,8 @@ export function Ground({ store, renderer, ripples }: { store: CityStore; rendere
             uTime: { value: 0 },
             uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4()) },
             uRipKind: { value: new Array(RIPPLES).fill(0) },
+            uCrack: { value: 0 },
+            uDay: { value: 1 },
           },
         ]),
       }),
@@ -253,6 +294,8 @@ export function Ground({ store, renderer, ripples }: { store: CityStore; rendere
     const u = material.uniforms;
     u.uRSys.value = t.rSys;
     u.uTime.value = clock.elapsedTime;
+    u.uCrack.value = climate.crack;
+    u.uDay.value = climate.daylight;
     u.uRingOuter.value = t.ringOuter;
     ripples.update(clock.elapsedTime, dt, store.processes.values(), (pid) => renderer.siteOf(pid));
     for (let i = 0; i < RIPPLES; i++) {
@@ -347,17 +390,38 @@ const skyVertex = /* glsl */ `
 const skyFragment = /* glsl */ `
   uniform vec3 uNight;
   uniform vec3 uHorizon;
+  uniform vec3 uSun;
+  uniform vec3 uSunDir;
+  uniform float uDay;
+  uniform float uTime;
   varying vec3 vDir;
+  float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   void main() {
-    float h = clamp(vDir.y, 0.0, 1.0);
-    vec3 col = mix(uHorizon, uNight, pow(h, 0.45));
+    vec3 d = normalize(vDir);
+    float h = clamp(d.y, 0.0, 1.0);
+    // Day (full charge): the usual city-glow horizon. Night: the glow fades and the sky deepens.
+    vec3 horizon = mix(uNight * 0.9, uHorizon, uDay);
+    vec3 top = uNight * mix(0.55, 1.0, uDay);
+    vec3 col = mix(horizon, top, pow(h, 0.45));
+    // The sun, low in the west: a pale glow by day, a warm sunset as the battery drains, gone at night.
+    float sunset = clamp(1.0 - abs(uDay - 0.45) / 0.45, 0.0, 1.0);
+    float near = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0);
+    float band = exp(-h * mix(14.0, 7.0, sunset));
+    float glow = pow(near, mix(6.0, 3.0, sunset)) * band;
+    col += uSun * glow * (0.05 * uDay + 0.45 * sunset) * smoothstep(0.0, 0.15, uDay);
+    // Stars come out as night falls.
+    vec3 cell = floor(d * 220.0);
+    float star = step(0.9965, hash(cell)) * smoothstep(0.08, 0.4, h);
+    float tw = 0.6 + 0.4 * sin(uTime * (1.0 + hash(cell + 1.0) * 2.0) + hash(cell) * 30.0);
+    col += vec3(0.75, 0.8, 0.9) * star * tw * (1.0 - smoothstep(0.0, 0.45, uDay)) * 0.8;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
 `;
 
-/** A dark sky with a faint glow at the horizon, like city light on low cloud. */
-export function Sky() {
+/** The sky: by day (full charge, or on the charger) the dark sky with city glow on the horizon;
+ * as the battery drains the sun sets in the west and the stars come out. */
+export function Sky({ climate }: { climate: Climate }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -369,10 +433,18 @@ export function Sky() {
         uniforms: {
           uNight: { value: new THREE.Color(theme.night) },
           uHorizon: { value: new THREE.Color(HAZE) },
+          uSun: { value: new THREE.Color(theme.heat) },
+          uSunDir: { value: new THREE.Vector3(-0.8, 0, -0.6) },
+          uDay: { value: 1 },
+          uTime: { value: 0 },
         },
       }),
     [],
   );
+  useFrame(({ clock }) => {
+    material.uniforms.uDay.value = climate.daylight;
+    material.uniforms.uTime.value = clock.elapsedTime;
+  });
   return (
     <mesh material={material} renderOrder={-1}>
       <sphereGeometry args={[600, 32, 16]} />
