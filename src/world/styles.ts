@@ -220,7 +220,7 @@ export const STYLES: Record<District, BuildingStyle> = {
 
 const MB = 1024 * 1024;
 
-/** Resident memory to building height (world units), log scale. Unknown memory gets a low stub. */
+/** Memory (footprint, as Activity Monitor shows) to building height (world units), log scale. Unknown memory gets a low stub. */
 export function heightFor(memoryBytes: number | null): number {
   if (memoryBytes == null) return 0.35;
   const mb = Math.max(0, memoryBytes / MB);

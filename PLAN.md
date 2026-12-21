@@ -129,7 +129,7 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 | The city's ground | A circuit board: copper traces are the streets, the ring road is a copper bus, avenues are trace bundles; pulses of light run along them with activity |
 | The processor | Landmark at the centre: the chip package with one tower per core (performance cores tall, efficiency cores shorter), each lit by its own load |
 | Process | Building, put together from a base, a shaft and a rooftop that keeps its real size |
-| Resident memory | Height, log scale |
+| Memory (footprint, the figure Activity Monitor shows) | Height, log scale |
 | Thread count | Footprint: 1x1 up to 3x3 lots in a block (wider = more threads); tiny and restricted processes are small kiosks |
 | CPU % | Glow intensity, Signal → Heat colour, bloom |
 | District | Area of the city with its own architecture, window style and three rooftop designs (browser = glass towers with spires and setbacks, system = old downtown with art-deco tops and water tanks, dev = workshops with vents and gantries, creative = studios with skylights, communication = towers with masts and dishes, media = halls with domes and glowing billboards) |

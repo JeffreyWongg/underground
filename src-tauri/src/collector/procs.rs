@@ -8,7 +8,10 @@
 //!   Jeffrey's Mac: 212 of 616 refused the full call, 211 of them answered the short one.
 //! - `proc_pidinfo(PROC_PIDTASKINFO)`: CPU time, resident memory, threads (fails for processes
 //!   we may not inspect: those become `restricted`)
-//! - `proc_pid_rusage(RUSAGE_INFO_V2)`: disk bytes read and written
+//! - `proc_pid_rusage(RUSAGE_INFO_V2)`: disk bytes read and written, and the physical footprint
+//!   (`ri_phys_footprint`, the "Memory" column of Activity Monitor). `memory_bytes` is the
+//!   footprint, falling back to resident size: resident size drops when macOS compresses or swaps
+//!   a process out, so a 2.6 GB process measured 20 MB resident (footprint 2,608 MB).
 //!
 //! and `proc_pidpath` once per new process, for the executable path.
 
@@ -216,7 +219,7 @@ impl ProcReader {
                 exe,
                 uid: Some(b.uid),
                 cpu_percent,
-                memory_bytes: task.map(|t| t.pti_resident_size),
+                memory_bytes: ru.map(|r| r.ri_phys_footprint).or(task.map(|t| t.pti_resident_size)),
                 threads: task.map(|t| t.pti_threadnum.max(0) as u32),
                 disk_read_bytes_per_s: rate(read, prev.map(|p| p.read)),
                 disk_write_bytes_per_s: rate(written, prev.map(|p| p.written)),
