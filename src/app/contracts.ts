@@ -77,12 +77,40 @@ export interface Vitals {
   disk_total_bytes: number | null;
 }
 
+/** A company or country the Mac talks to (`connections.destinations`). */
+export interface Destination {
+  /** `AS<number>`, else `CC:<country>`, else `local` or `unknown`. */
+  destination_id: string;
+  org: string | null;
+  country_code: string | null;
+  /** 0 = north, clockwise, from the home city. null when unknown. */
+  bearing_deg: number | null;
+}
+
+/** One remote socket (`connections.connections`). */
+export interface Connection {
+  pid: number;
+  destination_id: string;
+  remote_ip: string;
+  remote_port: number;
+  protocol: "tcp" | "udp";
+  /** In + out; null when traffic data isn't available. */
+  bytes_per_s: number | null;
+}
+
+/** `connections`, about once a second. */
+export interface Connections {
+  at_unix_ms: number;
+  destinations: Destination[];
+  connections: Connection[];
+}
+
 /** `process_details` command result (CONTRACTS.md, "Commands"). */
 export interface ProcessDetails extends ProcessRecord {
   children: number[];
   /** Open file descriptors; null when macOS won't say. */
   open_files_count: number | null;
-  /** null until sockets are read (M3). */
-  connections: unknown[] | null;
+  /** This process's sockets from the newest `connections`; null before the first one. */
+  connections: Connection[] | null;
   recent_events: CityEvent[];
 }

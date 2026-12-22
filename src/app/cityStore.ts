@@ -2,7 +2,7 @@
 // Plain mutable data, not React state: the 3D scene reads it every frame,
 // and only the HUD re-renders (a few times a second) through `subscribe`.
 
-import type { CityEvent, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals } from "./contracts";
+import type { CityEvent, Connections, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals } from "./contracts";
 
 /** A build the city is showing as a construction site (from `build_started` / `build_finished`). */
 export interface Build {
@@ -79,6 +79,10 @@ export class CityStore {
   readonly spikes = new Map<number, Spike>();
   /** Docker containers by id: running ones, and stopped ones for a little while. */
   readonly containers = new Map<string, Container>();
+  /** Latest `connections`, or null (no network data yet). */
+  connections: Connections | null = null;
+  /** Bumps when `connections` changes (the roads re-read only then). */
+  connectionsVersion = 0;
   private listeners = new Set<() => void>();
 
   applySnapshot(s: Snapshot) {
@@ -174,6 +178,16 @@ export class CityStore {
       const v = p ? (sp.metric === "cpu" ? p.cpu_percent : p.memory_bytes) : null;
       if (v == null || v < (sp.metric === "cpu" ? SPIKE_CPU_LOW : SPIKE_MEM_LOW)) this.spikes.delete(pid);
     }
+  }
+
+  applyConnections(c: Connections) {
+    this.connections = c;
+    this.connectionsVersion++;
+  }
+
+  clearConnections() {
+    this.connections = null;
+    this.connectionsVersion++;
   }
 
   applyVitals(v: Vitals) {

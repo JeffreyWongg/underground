@@ -1,7 +1,7 @@
 // Plays a fixture into the store as if it came from the collector. Sequences loop.
 
 import type { CityStore } from "./cityStore";
-import type { CityEvent, Delta, Snapshot, Vitals } from "./contracts";
+import type { CityEvent, Connections, Delta, Snapshot, Vitals } from "./contracts";
 
 export const FIXTURES = {
   calm: { label: "Calm", load: () => import("../world/fixtures/calm.json") },
@@ -12,6 +12,7 @@ export const FIXTURES = {
   activity: { label: "Activity", load: () => import("../world/fixtures/activity.json") },
   containers: { label: "Containers", load: () => import("../world/fixtures/containers.json") },
   weather: { label: "Weather", load: () => import("../world/fixtures/weather.json") },
+  roads: { label: "Roads", load: () => import("../world/fixtures/roads-busy.json") },
   "busy-500": { label: "500 busy", load: () => import("../world/fixtures/busy-500.json") },
   "busy-1000": { label: "1,000 busy", load: () => import("../world/fixtures/busy-1000.json") },
 } as const;
@@ -19,7 +20,7 @@ export type FixtureName = keyof typeof FIXTURES;
 
 interface Sequence {
   snapshot: Snapshot;
-  timeline: Array<{ at_offset_ms: number; event: "delta" | "city_event" | "vitals"; payload: unknown }>;
+  timeline: Array<{ at_offset_ms: number; event: "delta" | "city_event" | "vitals" | "connections"; payload: unknown }>;
 }
 
 const LOOP_PAUSE_MS = 4000;
@@ -34,11 +35,13 @@ export function playFixture(store: CityStore, name: FixtureName): () => void {
     const data = mod.default as unknown as Snapshot | Sequence;
     if (!("timeline" in data)) {
       store.applySnapshot(data);
+      store.clearConnections();
       return;
     }
     const run = () => {
       if (stopped) return;
       store.applySnapshot(data.snapshot);
+      store.clearConnections();
       let last = 0;
       for (const entry of data.timeline) {
         last = Math.max(last, entry.at_offset_ms);
@@ -47,6 +50,7 @@ export function playFixture(store: CityStore, name: FixtureName): () => void {
             if (stopped) return;
             if (entry.event === "delta") store.applyDelta(entry.payload as Delta);
             else if (entry.event === "vitals") store.applyVitals(entry.payload as Vitals);
+            else if (entry.event === "connections") store.applyConnections(entry.payload as Connections);
             else store.applyCityEvent(entry.payload as CityEvent);
           }, entry.at_offset_ms),
         );
