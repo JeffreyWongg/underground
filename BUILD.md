@@ -69,10 +69,10 @@ Wave 2 (second launch)
 
 ## Jeffrey only
 - [ ] Xcode Command Line Tools, Rust (rustup), Node LTS, GitHub CLI (`gh auth login`)
-- [ ] Create the GitHub repo, push this scaffold, run `tools/board init` (creates and pins the board issue)
+- [x] Create the GitHub repo, push this scaffold, run `tools/board init` (creates and pins the board issue)
 - [x] ~~Anthropic API key in `.env`~~ (not needed: no LLM in the app, 2026-12-22)
 - [ ] Pick the final name
-- [ ] Choose offline GeoIP and IP-to-ASN databases and check their licences
+- [x] Choose offline GeoIP and IP-to-ASN databases and check their licences (DB-IP Lite, 2026-12-21)
 
 ## Log
 (newest at the top: `- YYYY-MM-DD HH:MM <agent or Jeffrey>: what happened, with measured numbers`)

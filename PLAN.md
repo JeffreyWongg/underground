@@ -51,7 +51,7 @@ Prior art to name in the launch: psDoom (late 1990s), where processes were Doom 
 ```
 ┌──────────────────────── Rust (Tauri backend) ────────────────────────┐
 │ collector/  tick loop 5–10 Hz, off the main thread                   │
-│   processes   sysinfo → libproc (proc_pidinfo, proc_pid_rusage)      │
+│   processes   libproc (proc_pidinfo, proc_pid_rusage)                │
 │   sockets     proc_pidfdinfo;  traffic: nettop parser (v1)           │
 │   destinations offline GeoIP + ASN (org) lookup                      │
 │   vitals      SMC (temps, fans), IOReport (power), power sources     │
@@ -80,7 +80,7 @@ Watches are evaluated by the rule engine in Rust every tick. Why chains and noti
 | Layer | Choice | Notes |
 |---|---|---|
 | App shell | Tauri v2 | Rust backend, web frontend |
-| Collector | Rust | `sysinfo` first; libproc, IOKit, FSEvents for depth |
+| Collector | Rust | libproc, IOKit, FSEvents |
 | History | SQLite (via a Rust crate) | 24 h ring, downsampled |
 | Frontend | React + TypeScript + Vite + react-three-fiber | Instanced meshes everywhere |
 | Effects | `@react-three/postprocessing` | Bloom, fog, water |
@@ -93,7 +93,7 @@ Check current versions and APIs of every library before using it. Don't write fr
 
 Reads the system every tick; sends a snapshot once, then deltas, plus slower streams for connections, vitals and city events.
 
-**Processes:** `sysinfo` for the first version, then libproc (`proc_pidinfo`, `proc_pid_rusage`) for disk bytes, threads and detail.
+**Processes:** libproc (`proc_pidinfo`, `proc_pid_rusage`).
 
 **Districts:** each process gets a `district` (CONTRACTS.md): `browser`, `dev`, `creative`, `communication`, `media`, `system`, `other`. Rules come from the app bundle ID and executable path, kept in a table in code. Children inherit their top-level app's district.
 
@@ -106,9 +106,9 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 **City events** (each is a `city_event`, CONTRACTS.md):
 - **Builds:** a known build tool process (cargo, rustc, swift-build, xcodebuild, clang, npm/pnpm/yarn install, tsc, vite build, docker build; list in code) starts → `build_started` with its terminal or parent app; exits → `build_finished` with duration and exit status where readable.
 - **Crashes:** watch `~/Library/Logs/DiagnosticReports` with FSEvents; a new crash report → `crash` with the process name, matched to a building if it was alive in the last few seconds.
-- **Docker:** if Docker is running, list containers (Docker's local API or CLI) → `container_up` / `container_down`; container processes get a `container_id`.
+- **Docker:** if Docker is running, list containers (Docker's local API or CLI) → `container_up` / `container_down`. On a Mac, container processes run inside Docker's Linux VM, so `container_id` on process records stays `null`.
 - **Terminals:** processes whose ancestor is a terminal app (Terminal, iTerm2, Warp, Ghostty...) get a `terminal_id`, so each terminal window becomes a small house with its shells inside.
-- **Memory flood, disk, battery:** `memory_pressure_changed`, `disk_low`, `battery_changed`, `power_source_changed`.
+- **Memory flood, disk, battery:** `memory_pressure_changed`, `disk_low`, `battery_changed` (also sent on plug and unplug).
 - **Spikes:** a process crossing a CPU or memory threshold for a sustained time → `spike` (thresholds in code, tuned on real data).
 
 **History:** every tick goes into a 24-hour store: full detail for the last 10 minutes, downsampled (for example one frame every 5 seconds) beyond that, plus every city event. Served by the `history_*` commands. Measure the disk size of 24 hours and log it.
@@ -157,7 +157,7 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 
 **Replay player:** the same scene plays history frames from the `history_*` commands. The day timelapse plays 24 hours in about 20 seconds with events kept visible (cranes, collapses, floods).
 
-**Fixtures:** until the collector is ready, the world runs on `src/world/fixtures/` (CONTRACTS.md): a calm city, a tab storm, a build, a crash, a memory flood, busy roads, and a fake 24-hour history for the timelapse.
+**Fixtures:** in a plain browser and in tests, the world runs on `src/world/fixtures/` (CONTRACTS.md): a calm city, a tab storm, a build, a crash, a memory flood, busy roads, and a fake 24-hour history for the timelapse.
 
 **Proof:** fps with 500 and 1,000 processes plus busy roads; screenshots of every event visual; no console errors.
 

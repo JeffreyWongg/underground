@@ -7,7 +7,7 @@ description: Write or update the X thread and LinkedIn post in LAUNCH.md for Und
 
 1. Read the instructions at the top of LAUNCH.md, PLAN.md's idea and demo script, and BUILD.md's log.
 2. Gather the evidence: what's built (code and log), measured numbers (log only), screenshots and clip moments.
-3. Fill the X thread: a hook that works with the clip muted, the city grammar in a few short lines, one post on the systems depth (where the data comes from in macOS), one on the agent, one honest surprising lesson, then the link and what's next.
+3. Fill the X thread: a hook that works with the clip muted, the city grammar in a few short lines, one post on the systems depth (where the data comes from in macOS), one on "Why?" (the camera follows the chain of cause), one honest surprising lesson, then the link and what's next.
 4. Fill the LinkedIn post: "what I learned building it", aimed at engineers and recruiters, with one or two real technical details.
 5. Every number must come from BUILD.md's log or a test. If it isn't there, leave `[measure: ...]`. Never estimate.
 6. Be honest about limits: macOS only, which sensors work, what's a prototype.

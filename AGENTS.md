@@ -43,7 +43,7 @@ Commands: `tools/board unread --as <lane>` (new posts by others, marks read, fla
 
 - One agent per lane. When two or more run at once, each gets its own git worktree and branch: `git worktree add ../underground-<lane> -b <lane>/work`, and is started there with `BOARD_AGENT=<lane>`.
 - Lanes meet only through CONTRACTS.md. If the world needs a field the collector doesn't send yet, the world agent proposes the contract change on the board; it doesn't patch the collector.
-- Until the real collector exists, the world lane builds against `src/world/fixtures/` (CONTRACTS.md, "Fixtures"), so nobody waits on anybody.
+- The world lane can build against `src/world/fixtures/` (CONTRACTS.md, "Fixtures"), so nobody waits on anybody.
 
 ## Words used across the project
 
