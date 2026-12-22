@@ -93,6 +93,10 @@ export class CityStore {
   readonly eventSubjects = new Map<string, EventSubject>();
   /** The newest `notice`, or null. */
   notice: Notice | null = null;
+  /** Notices the card hasn't taken yet: every fired watch, and the newest of the city's own. */
+  private unshown: Notice[] = [];
+  /** When each watch last fired (unix ms), since the app started. */
+  readonly watchFiredAt = new Map<string, number>();
   /** Latest `connections`, or null (no network data yet). */
   connections: Connections | null = null;
   /** Bumps when `connections` changes (the roads re-read only then). */
@@ -202,7 +206,16 @@ export class CityStore {
 
   applyNotice(n: Notice) {
     this.notice = n;
+    if (n.source === "watch" && n.watch_id) this.watchFiredAt.set(n.watch_id, n.at_unix_ms);
+    this.unshown = [...this.unshown.filter((u) => u.source === "watch" || n.source === "watch"), n];
     this.changed();
+  }
+
+  /** The next notice to show: watches first, in order. Muted, the city's own are dropped. */
+  takeNotice(muted: boolean): Notice | null {
+    if (muted) this.unshown = this.unshown.filter((u) => u.source === "watch");
+    const i = Math.max(0, this.unshown.findIndex((u) => u.source === "watch"));
+    return this.unshown.splice(i, 1)[0] ?? null;
   }
 
   applyConnections(c: Connections) {

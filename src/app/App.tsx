@@ -4,6 +4,7 @@ import { Hud } from "../ui/Hud";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { InspectPanel } from "../ui/InspectPanel";
 import { NoticeCard } from "../ui/NoticeCard";
+import { WatchesPanel } from "../ui/WatchesPanel";
 import type { Selection } from "./selection";
 import { CityStore } from "./cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./fixturePlayer";
@@ -38,6 +39,7 @@ export function App() {
     if (!import.meta.env.DEV) return;
     const names = Object.keys(FIXTURES) as FixtureName[];
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === "0" && canGoLive()) return setSource("live");
       const n = Number(e.key) - 1;
       if (n >= 0 && n < names.length) setSource(names[n]);
@@ -50,10 +52,20 @@ export function App() {
   const [selected, setSelected] = useState<Selection | null>(null);
   useEffect(() => setSelected(null), [source]);
   const close = useCallback(() => setSelected(null), []);
+  // The watches panel shares the inspect panel's place: opening one closes the other.
+  const [watching, setWatching] = useState(false);
+  const closeWatches = useCallback(() => setWatching(false), []);
+  useEffect(() => {
+    if (selected) setWatching(false);
+  }, [selected]);
   // Dev: window.__select({ kind: "building", pid }) opens the panel from a test script.
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __select: typeof setSelected }).__select = setSelected;
   }, []);
+  // Dev: window.__notice({...}) shows a notice as if Rust had sent it.
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __notice: CityStore["applyNotice"] }).__notice = (n) => store.applyNotice(n);
+  }, [store]);
 
   const [hover, setHover] = useState<Hover | null>(null);
   const onHover = useCallback((pid: number | null, x: number, y: number) => {
@@ -63,10 +75,17 @@ export function App() {
   return (
     <>
       <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} />
-      <Hud store={store} />
+      <Hud
+        store={store}
+        onWatches={() => {
+          setSelected(null);
+          setWatching((w) => !w);
+        }}
+      />
       <HoverCard store={store} hover={hover} />
       <NoticeCard key={`notice-${source}`} store={store} />
       <InspectPanel store={store} selected={selected} onClose={close} />
+      {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}
       {import.meta.env.DEV && (
         <div className="panel fixtures">
           <span className="label">Source</span>

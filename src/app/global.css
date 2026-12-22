@@ -347,3 +347,100 @@ body,
 .notice-actions button:hover {
   color: var(--text);
 }
+
+.hud-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Watches: the form and the list, in the inspect panel's place. */
+.watch-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.watch-form label {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+}
+.watch-form input,
+.watch-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(139, 147, 163, 0.3);
+  background: var(--night);
+  color: var(--text);
+  color-scheme: dark;
+  font-family: inherit;
+  font-size: 13px;
+}
+.watch-form input.num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+.watch-form input:focus-visible,
+.watch-form select:focus-visible {
+  outline: 1px solid var(--signal);
+}
+.watch-amount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.watch-amount select {
+  width: 96px;
+  flex: none;
+}
+.watch-unit {
+  font-size: 13px;
+  color: var(--fog);
+}
+.watch-label {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.watch-form .why-button {
+  margin-top: 4px;
+}
+.watch-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid rgba(139, 147, 163, 0.18);
+}
+.watch-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.watch-list li + li {
+  border-top: 1px solid rgba(139, 147, 163, 0.1);
+}
+.watch-list button {
+  flex: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--fog);
+  cursor: pointer;
+}
+.watch-list button:hover {
+  color: var(--text);
+}
+.watch-empty {
+  margin-top: 14px;
+}

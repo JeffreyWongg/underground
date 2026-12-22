@@ -19,6 +19,21 @@ describe("CityStore", () => {
     expect(s.processes.get(2)!.memory_bytes).toBe(1000);
   });
 
+  it("shows every fired watch, but only the newest of the city's own notices", () => {
+    const s = new CityStore();
+    const n = (notice_id: string, source: "event" | "watch") =>
+      s.applyNotice({ notice_id, at_unix_ms: 7, source, watch_id: source === "watch" ? "w1" : null, text: "", focus: null, severity: "info" });
+    n("a", "event");
+    n("b", "watch");
+    n("c", "event");
+    n("d", "watch");
+    expect([1, 2, 3, 4].map(() => s.takeNotice(false)?.notice_id)).toEqual(["b", "d", "c", undefined]);
+    n("e", "event");
+    n("f", "watch");
+    expect([1, 2].map(() => s.takeNotice(true)?.notice_id)).toEqual(["f", undefined]);
+    expect(s.watchFiredAt.get("w1")).toBe(7);
+  });
+
   it("keeps the newest notice, across a resync", () => {
     const s = new CityStore();
     const n = { notice_id: "n1", at_unix_ms: 0, source: "event", watch_id: null, text: "Notes crashed.", focus: null, severity: "warn" } as const;

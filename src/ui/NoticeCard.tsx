@@ -1,5 +1,6 @@
 // A notice (PLAN.md Part 3): the city speaking up on its own, bottom left. It leaves after a
-// while unless it's serious or being used; a newer one waits while this one is being used.
+// while unless it's serious or being used; a newer one waits while this one is being used. Watches
+// the user set show even when the city's own notices are muted, one after another.
 
 import { useEffect, useState } from "react";
 import type { CityStore } from "../app/cityStore";
@@ -14,7 +15,6 @@ const POLL_MS = 250;
 export function NoticeCard({ store }: { store: CityStore }) {
   const on = useNoticesOn();
   const [shown, setShown] = useState<Notice | null>(null);
-  const [seen, setSeen] = useState<Notice | null>(null);
   /** Hovered, or a button was pressed: it stays until closed. */
   const [hover, setHover] = useState(false);
   const [used, setUsed] = useState(false);
@@ -22,19 +22,18 @@ export function NoticeCard({ store }: { store: CityStore }) {
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      const n = store.notice;
-      if (!n || n === seen || (shown && held)) return;
-      setSeen(n);
-      if (!on) return; // muted: never shown later
+      if (shown && (held || shown.source === "watch")) return;
+      const n = store.takeNotice(!on); // muted: the city's own are never shown later
+      if (!n) return;
       setShown(n);
       setUsed(false);
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [store, seen, shown, held, on]);
+  }, [store, shown, held, on]);
 
-  // Muting closes the one on screen for good.
+  // Muting closes the one on screen for good, unless it's a watch.
   useEffect(() => {
-    if (!on) setShown(null);
+    if (!on) setShown((s) => (s?.source === "watch" ? s : null));
   }, [on]);
 
   useEffect(() => {
@@ -43,7 +42,7 @@ export function NoticeCard({ store }: { store: CityStore }) {
     return () => clearTimeout(id);
   }, [shown, held]);
 
-  if (!shown || !on) return null;
+  if (!shown) return null;
   const { focus } = shown;
   const close = () => {
     setShown(null);
@@ -61,6 +60,7 @@ export function NoticeCard({ store }: { store: CityStore }) {
       <button className="inspect-close" onClick={close} aria-label="Dismiss">
         ×
       </button>
+      {shown.source === "watch" && <div className="label">Your watch</div>}
       <div className="notice-text">{shown.text}</div>
       <div className="notice-actions">
         {focus && (
@@ -73,9 +73,11 @@ export function NoticeCard({ store }: { store: CityStore }) {
             Show me
           </button>
         )}
-        <button className="quiet" onClick={() => setNoticesOn(false)}>
-          Mute notices
-        </button>
+        {shown.source === "event" && (
+          <button className="quiet" onClick={() => setNoticesOn(false)}>
+            Mute notices
+          </button>
+        )}
       </div>
       {focus && (focus.target === "building" || focus.target === "event") && (
         <div onClickCapture={() => setUsed(true)}>

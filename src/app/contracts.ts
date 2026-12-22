@@ -137,3 +137,29 @@ export interface Notice {
   focus: { target: WhyStop["target"]; id: number | string } | null;
   severity: "info" | "warn" | "serious";
 }
+
+/** CONTRACTS.md "Watches": a rule the engine checks every tick. */
+export interface WatchRule {
+  metric:
+    | "upload_bytes_total"
+    | "download_bytes_total"
+    | "cpu_percent"
+    | "memory_bytes"
+    | "build_duration_s"
+    | "temperature_c"
+    | "battery_percent"
+    | "event";
+  scope: { pid: number | null; process_name: string | null; district: District | null; destination_id: string | null };
+  op: ">" | "<";
+  value: number | null;
+  window_s: number | null;
+  event_type: string | null;
+}
+
+export interface Watch {
+  watch_id: string;
+  label: string;
+  rule: WatchRule;
+  cooldown_s: number;
+  enabled: boolean;
+}

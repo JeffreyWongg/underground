@@ -5,7 +5,7 @@ import type { CityStore } from "../app/cityStore";
 import { setNoticesOn, useNoticesOn } from "../app/settings";
 import { formatBytes } from "./format";
 
-export function Hud({ store }: { store: CityStore }) {
+export function Hud({ store, onWatches }: { store: CityStore; onWatches: () => void }) {
   const [, setN] = useState(0);
   const noticesOn = useNoticesOn();
   useEffect(() => {
@@ -35,9 +35,14 @@ export function Hud({ store }: { store: CityStore }) {
         </div>
       )}
       <div className="hud-legend">Taller means more memory, wider means more threads. Brighter windows mean more CPU.</div>
-      <button className="hud-notices" aria-pressed={noticesOn} onClick={() => setNoticesOn(!noticesOn)}>
-        {noticesOn ? "Notices are on. Mute" : "Notices are muted. Turn on"}
-      </button>
+      <div className="hud-links">
+        <button className="hud-notices" aria-pressed={noticesOn} onClick={() => setNoticesOn(!noticesOn)}>
+          {noticesOn ? "Notices are on. Mute" : "Notices are muted. Turn on"}
+        </button>
+        <button className="hud-notices" onClick={onWatches}>
+          Watches
+        </button>
+      </div>
     </div>
   );
 }
