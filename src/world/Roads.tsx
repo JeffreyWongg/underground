@@ -11,6 +11,7 @@ import * as THREE from "three";
 import interUrl from "@fontsource/inter/files/inter-latin-600-normal.woff?url";
 import type { CityStore } from "../app/cityStore";
 import type { CityRenderer } from "./cityRenderer";
+import type { FocusTarget } from "./camera";
 import { theme } from "./theme";
 import {
   carSpeed,
@@ -72,7 +73,18 @@ function skyline(key: string): [number, number, number, number][] {
   return out;
 }
 
-export function Roads({ store, renderer, reduceMotion }: { store: CityStore; renderer: CityRenderer; reduceMotion: boolean }) {
+export function Roads({
+  store,
+  renderer,
+  reduceMotion,
+  onFly,
+}: {
+  store: CityStore;
+  renderer: CityRenderer;
+  reduceMotion: boolean;
+  /** A destination city was clicked: fly the camera there. */
+  onFly?: (t: FocusTarget) => void;
+}) {
   const state = useMemo(
     () => ({
       version: -1,
@@ -367,6 +379,7 @@ export function Roads({ store, renderer, reduceMotion }: { store: CityStore; ren
         if (d.target === 0 && d.scale < 0.02) {
           for (let k = 0; k < TOWERS; k++) tw.setMatrixAt(d.index * TOWERS + k, m4.makeScale(0, 0, 0));
           pd.setMatrixAt(d.index, m4.makeScale(0, 0, 0));
+          for (const id of d.summary.ids) renderer.destinationSites.delete(id);
           state.dests.delete(d.key);
           state.slots.release(d.key);
           state.freeIndex.push(d.index);
@@ -385,6 +398,7 @@ export function Roads({ store, renderer, reduceMotion }: { store: CityStore; ren
           tw.setMatrixAt(d.index * TOWERS + k, m4);
           towerGlow.setX(d.index * TOWERS + k, d.glow);
         }
+        for (const id of d.summary.ids) renderer.destinationSites.set(id, { x: cx, z: cz, height: 9 * d.scale, size: 5 * Math.max(d.scale, 0.6) });
         const ps = d.scale;
         pd.setMatrixAt(d.index, m4.compose(v.set(cx, 0.03, cz), q.identity(), sc.set(ps, 1, ps)));
       }
@@ -484,6 +498,12 @@ export function Roads({ store, renderer, reduceMotion }: { store: CityStore; ren
         frustumCulled={false}
         onPointerOver={onOver}
         onPointerOut={() => setHover(null)}
+        onClick={(e) => {
+          if (e.instanceId === undefined || e.delta > 5) return;
+          e.stopPropagation();
+          const d = [...state.dests.values()].find((x) => x.index === Math.floor(e.instanceId! / TOWERS));
+          if (d) onFly?.({ target: "destination", id: d.summary.ids[0] });
+        }}
       />
       <instancedMesh ref={pads} args={[padGeo, padMat, MAX_DESTS]} frustumCulled={false} />
       <instancedMesh ref={cars} args={[carGeo, carMat, MAX_CARS]} frustumCulled={false} />

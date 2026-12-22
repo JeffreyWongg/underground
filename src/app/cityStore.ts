@@ -61,6 +61,16 @@ export const CRASH_KEEP_S = 180;
 const BUILD_KEEP_S = 30;
 const nowS = () => performance.now() / 1000;
 
+/** What a city event was about (for flying the camera to it). */
+export interface EventSubject {
+  type: string;
+  pid: number | null;
+  containerId: string | null;
+}
+
+/** How many events' subjects are remembered. */
+const EVENT_SUBJECTS_KEEP = 500;
+
 export class CityStore {
   readonly processes = new Map<number, ProcessRecord>();
   /** Bumps on every change; the scene compares it to know when to re-read. */
@@ -79,6 +89,8 @@ export class CityStore {
   readonly spikes = new Map<number, Spike>();
   /** Docker containers by id: running ones, and stopped ones for a little while. */
   readonly containers = new Map<string, Container>();
+  /** What each recent city event was about, for the camera: its building, container or crash. */
+  readonly eventSubjects = new Map<string, EventSubject>();
   /** Latest `connections`, or null (no network data yet). */
   connections: Connections | null = null;
   /** Bumps when `connections` changes (the roads re-read only then). */
@@ -116,6 +128,12 @@ export class CityStore {
   }
 
   applyCityEvent(e: CityEvent) {
+    this.eventSubjects.set(e.event_id, {
+      type: e.type,
+      pid: typeof e.pid === "number" ? e.pid : null,
+      containerId: typeof e.container_id === "string" ? e.container_id : null,
+    });
+    if (this.eventSubjects.size > EVENT_SUBJECTS_KEEP) this.eventSubjects.delete(this.eventSubjects.keys().next().value!);
     if (e.type === "memory_pressure_changed") {
       const level = e.level as MemoryPressure;
       if (level === "normal" || level === "warn" || level === "critical") this.memoryPressure = level;

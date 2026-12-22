@@ -23,6 +23,8 @@ import { SpikeBeacons } from "./SpikeBeacons";
 import { HAZE } from "./theme";
 import { Climate } from "./climate";
 import { ClimateDriver, HeatEffect, Water } from "./Weather";
+import { CameraDirector, cameraBus } from "./camera";
+import { makeLocate } from "./locate";
 
 export interface CityProps {
   store: CityStore;
@@ -67,7 +69,13 @@ function Buildings({ renderer, onHover, onSelect }: { renderer: CityRenderer; on
     if (hit) onSelect?.({ kind: "building", pid: hit.pid });
   };
 
-  return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} onClick={click} />;
+  const dblclick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    const hit = e.instanceId == null ? null : renderer.pidAt(e.object, e.instanceId);
+    if (hit) cameraBus.fly([{ target: "building", id: hit.pid }]);
+  };
+
+  return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} onClick={click} onDoubleClick={dblclick} />;
 }
 
 /** Opening shot: drift down over the city, then a slow orbit until the user takes over. */
@@ -79,8 +87,24 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   const to = useRef(new THREE.Vector3());
   const started = useRef(false);
   const userTookOver = useRef(false);
-  // Dev only (until M4's focus_camera): F, or VITE_FOCUS_BUILD=1, follows the newest build site,
-  // crash, spike or compound.
+  // Fly-to and tours (M4): anything in the app can send the camera somewhere through cameraBus.
+  const director = useMemo(() => new CameraDirector(makeLocate(renderer, store), !!reduceMotion), [renderer, store]);
+  useEffect(
+    () =>
+      cameraBus.subscribe((stops) => {
+        if (stops) {
+          director.fly(stops);
+          follow.current = false;
+        } else director.cancel();
+      }),
+    [director],
+  );
+  // Dev: window.__fly([{ target, id }, ...]) from the console or a test script.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __fly: typeof cameraBus.fly }).__fly = (s) => cameraBus.fly(s);
+  }, []);
+  // Dev only: F, or VITE_FOCUS_BUILD=1, follows the newest build site, crash, spike or compound.
   const follow = useRef(import.meta.env.DEV && import.meta.env.VITE_FOCUS_BUILD === "1");
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -92,6 +116,22 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   }, []);
 
   useFrame((_, dt) => {
+    if (director.active && controls.current) {
+      const c = controls.current;
+      const r = director.update(Math.min(dt, 0.1), camera.position, c.target);
+      if (r) {
+        camera.position.copy(r.position);
+        c.target.copy(r.target);
+        c.autoRotate = false;
+        c.minDistance = 4;
+        userTookOver.current = true; // the opening shot is over
+        c.update();
+      }
+    }
+    // Light up the building at the current stop; nothing once the tour is over.
+    const stop = director.shown;
+    renderer.setFocused(stop?.target === "building" && typeof stop.id === "number" ? stop.id : null);
+    if (director.active) return;
     if (follow.current && controls.current) {
       // Newest of: a build site, a crash site, a spiking building.
       type Pick = { at: number; site: () => { x: number; z: number; height: number } | null | undefined };
@@ -142,6 +182,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       maxPolarAngle={Math.PI * 0.46}
       onStart={() => {
         userTookOver.current = true;
+        director.cancel(); // the user grabbed the camera back
         if (controls.current) controls.current.autoRotate = false;
       }}
     />
@@ -178,7 +219,7 @@ export function City({ store, onHover, onSelect, selected }: CityProps) {
       <Crashes store={store} renderer={renderer} onSelect={onSelect} />
       <Compounds store={store} renderer={renderer} onSelect={onSelect} />
       <SpikeBeacons renderer={renderer} reduceMotion={!!reduceMotion} />
-      <Roads store={store} renderer={renderer} reduceMotion={!!reduceMotion} />
+      <Roads store={store} renderer={renderer} reduceMotion={!!reduceMotion} onFly={(t) => cameraBus.fly([t])} />
       <Buildings renderer={renderer} onHover={onHover} onSelect={onSelect} />
       <CameraRig renderer={renderer} store={store} />
       <EffectComposer>

@@ -79,6 +79,8 @@ export function carSpeed(bytesPerS: number | null): number {
 
 export interface DestSummary {
   key: string;
+  /** Every destination_id folded into this city (one organisation can have several ASNs). */
+  ids: string[];
   /** For the label. */
   org: string | null;
   countryCode: string | null;
@@ -107,7 +109,8 @@ export function summarise(c: Connections, districtOf: (pid: number) => string | 
     const d = info.get(conn.destination_id);
     if (!d || d.bearing_deg === null || d.destination_id === "local" || d.destination_id === "unknown") continue;
     const key = destKey(d);
-    const s = dests.get(key) ?? { key, org: d.org, countryCode: d.country_code, bearingDeg: d.bearing_deg, connections: 0, bytesPerS: null };
+    const s = dests.get(key) ?? { key, ids: [] as string[], org: d.org, countryCode: d.country_code, bearingDeg: d.bearing_deg, connections: 0, bytesPerS: null };
+    if (!s.ids.includes(d.destination_id)) s.ids.push(d.destination_id);
     s.connections++;
     s.bytesPerS = add(s.bytesPerS, conn.bytes_per_s);
     dests.set(key, s);

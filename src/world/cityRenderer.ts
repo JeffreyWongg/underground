@@ -1,6 +1,7 @@
 // Turns the store's processes into instanced buildings. No React here: `sync` runs when the
 // store changes, `frame` runs every frame and eases everything straight into typed arrays.
 
+import type { Site } from "./camera";
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
 import { DISTRICTS, type District, type ProcessRecord } from "../app/contracts";
@@ -151,6 +152,8 @@ export class CityRenderer {
   readonly group = new THREE.Group();
   /** Replaced once, at the first snapshot, by a layout sized to the city. */
   layout = new CityLayout();
+  /** Where each destination city stands on the horizon, by destination_id (kept by Roads). */
+  readonly destinationSites = new Map<string, Site>();
   private meshes = new Map<District, DistrictMesh>();
   private byPid = new Map<number, Slot>();
   /** Crashed buildings whose lots stay taken while their rubble is up. */
@@ -163,6 +166,7 @@ export class CityRenderer {
   private birthBudget = BIRTH_RINGS_PER_S;
   private compoundKeys = new Map<string, number>();
   private selected: number | null = null;
+  private focused: number | null = null;
   private hovered: number | null = null;
   private nextCompoundKey = -1;
 
@@ -283,9 +287,16 @@ export class CityRenderer {
     this.setHover(this.hovered);
   }
 
+  /** The building the camera is showing (a fly-to or tour stop) is highlighted too. */
+  setFocused(pid: number | null) {
+    if (pid === this.focused) return;
+    this.focused = pid;
+    this.setHover(this.hovered);
+  }
+
   setHover(pid: number | null) {
     this.hovered = pid;
-    pid = pid ?? this.selected;
+    pid = pid ?? this.selected ?? this.focused;
     const s = pid == null ? null : this.byPid.get(pid);
     for (const dm of this.meshes.values())
       for (const mat of dm.materials) mat.uniforms.uHover.value = s && s.district === dm.district ? s.index : -1;
