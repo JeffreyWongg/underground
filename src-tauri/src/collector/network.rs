@@ -19,7 +19,8 @@ pub struct DestinationOut {
     pub destination_id: String,
     pub org: Option<String>,
     pub country_code: Option<String>,
-    /// Direction from the home city. `null` until country positions are in.
+    /// Direction from the home city to the destination's country (0 = north, clockwise).
+    /// `null` for local and unknown destinations and countries without a position.
     pub bearing_deg: Option<f32>,
 }
 
@@ -42,6 +43,18 @@ pub struct Connections {
 }
 
 type Key = (u32, &'static str, IpAddr, u16);
+
+/// The home city until settings can change it (CONTRACTS.md: default Toronto).
+pub const HOME: (f32, f32) = (43.65, -79.38);
+
+/// Initial great-circle bearing from `from` to `to` (degrees latitude, longitude), 0-360.
+pub fn bearing_deg(from: (f32, f32), to: (f32, f32)) -> f32 {
+    let (p1, p2) = ((from.0 as f64).to_radians(), (to.0 as f64).to_radians());
+    let dl = ((to.1 - from.1) as f64).to_radians();
+    let y = dl.sin() * p2.cos();
+    let x = p1.cos() * p2.sin() - p1.sin() * p2.cos() * dl.cos();
+    (y.atan2(x).to_degrees().rem_euclid(360.0)) as f32
+}
 
 pub struct Network {
     geo: Geo,
@@ -136,7 +149,7 @@ fn build(
             destination_id: d.destination_id.clone(),
             org: d.org.clone(),
             country_code: d.country_code.clone(),
-            bearing_deg: None,
+            bearing_deg: d.country_code.as_deref().and_then(super::countries::position).map(|to| bearing_deg(HOME, to)),
         });
         connections.push(ConnectionOut {
             pid,
@@ -183,7 +196,32 @@ mod tests {
         assert!(c.connections.iter().all(|c| c.bytes_per_s.is_none()));
         let d = c.destinations.iter().find(|d| d.destination_id == "AS64500").unwrap();
         assert_eq!(d.org.as_deref(), Some("Example Org"));
-        assert_eq!(d.bearing_deg, None);
+        // CA's position is north-west of Toronto.
+        let b = d.bearing_deg.expect("CA has a position");
+        assert!((270.0..360.0).contains(&b), "{b}");
+        let local = c.destinations.iter().find(|d| d.destination_id == "local").unwrap();
+        assert_eq!(local.bearing_deg, None);
+    }
+
+    #[test]
+    fn bearings() {
+        let near = |a: f32, b: f32| (a - b).abs() < 0.01 || (a - b).abs() > 359.99;
+        assert!(near(bearing_deg((0.0, 0.0), (10.0, 0.0)), 0.0));
+        assert!(near(bearing_deg((0.0, 0.0), (0.0, 10.0)), 90.0));
+        assert!(near(bearing_deg((0.0, 0.0), (-10.0, 0.0)), 180.0));
+        assert!(near(bearing_deg((0.0, 0.0), (0.0, -10.0)), 270.0));
+        // Toronto to Germany heads north-east; to Brazil south-east; to Japan over the pole (north-west).
+        let to = |cc| bearing_deg(HOME, super::super::countries::position(cc).unwrap());
+        assert!((30.0..70.0).contains(&to("DE")), "{}", to("DE"));
+        assert!((120.0..170.0).contains(&to("BR")), "{}", to("BR"));
+        assert!((300.0..360.0).contains(&to("JP")), "{}", to("JP"));
+    }
+
+    #[test]
+    fn country_table_is_sorted_and_findable() {
+        use super::super::countries::{position, POSITIONS};
+        assert!(POSITIONS.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(position("US").is_some() && position("SG").is_none() && position("ZZ").is_none());
     }
 
     #[test]

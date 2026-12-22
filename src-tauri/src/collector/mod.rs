@@ -7,6 +7,7 @@
 //! JavaScript tools, to tell `npm install` from `npm run dev`; never kept or sent).
 
 pub mod builds;
+pub mod countries;
 pub mod cores;
 pub mod crashes;
 pub mod details;
