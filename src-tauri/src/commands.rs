@@ -1,8 +1,11 @@
 //! Tauri commands from CONTRACTS.md ("Commands"). Lane: shell.
 
-use tauri::State;
+use std::sync::{Arc, Mutex};
+
+use tauri::{AppHandle, Emitter, State};
 
 use crate::collector;
+use crate::guide::notices::Notices;
 use crate::guide::why;
 
 /// `resync`: the frontend asks for a fresh `snapshot` event (after a tick gap, or when it starts
@@ -46,4 +49,18 @@ pub fn why_chain(collector: State<'_, collector::Handle>, target: String, id: se
     let now = collector::now_ms();
     let stops = collector.read(|l| why::chain(l, &t, now)).unwrap_or_default();
     Ok(why::WhyChain { stops })
+}
+
+/// `set_settings`: only `notices` (on, or muted) does anything so far; labels and the home city
+/// come with their own steps. The window keeps the settings and sends them once it's listening,
+/// which also lets a notice from startup through.
+#[tauri::command]
+pub fn set_settings(app: AppHandle, state: State<'_, Arc<Mutex<Notices>>>, notices: Option<bool>) -> Result<serde_json::Value, String> {
+    if let Some(on) = notices {
+        let waiting = state.lock().map_err(|e| e.to_string())?.set_enabled(on);
+        if let Some(n) = waiting {
+            app.emit("notice", n).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(serde_json::json!({ "ok": true }))
 }

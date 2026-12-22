@@ -74,7 +74,7 @@ fn started_ms(r: &ProcessRecord) -> Option<u64> {
 }
 
 /// The block's app: the record at `group_id`, if it's alive.
-fn group_root<'a>(l: &'a Latest, r: &ProcessRecord) -> Option<&'a ProcessRecord> {
+pub(super) fn group_root<'a>(l: &'a Latest, r: &ProcessRecord) -> Option<&'a ProcessRecord> {
     l.records.get(&r.group_id)
 }
 
@@ -117,6 +117,19 @@ fn doing_now(l: &Latest, r: &ProcessRecord) -> String {
         1 => format!("{} is {}", r.name, facts[0]),
         _ => format!("{} is {} and {}", r.name, facts[0], facts[1]),
     }
+}
+
+/// An app's main process is often a small part of it: when the rest of its block holds at least
+/// as much memory again, say what they hold together (the figure a memory notice gives).
+fn whole_app(l: &Latest, r: &ProcessRecord) -> Option<String> {
+    if r.group_id != r.pid {
+        return None;
+    }
+    let own = r.memory_bytes?;
+    let rest: Vec<u64> = l.records.values().filter(|x| x.group_id == r.pid && x.pid != r.pid).filter_map(|x| x.memory_bytes).collect();
+    let sum: u64 = rest.iter().sum();
+    let others = if rest.len() == 1 { "1 other process".to_string() } else { format!("{} other processes", rest.len()) };
+    (!rest.is_empty() && sum >= own).then(|| format!("With its {others}, it holds {} of memory", words::bytes(own + sum)))
 }
 
 /// The process and its ancestors that are still alive, nearest first.
@@ -217,6 +230,7 @@ fn event_sentence(e: &CityEvent, now_ms: u64) -> String {
 fn building_chain(l: &Latest, pid: u32, now_ms: u64, skip: Option<&str>) -> Vec<Stop> {
     let Some(r) = l.records.get(&pid) else { return Vec::new() };
     let mut stops = vec![building(pid, doing_now(l, r))];
+    stops.extend(whole_app(l, r).map(|t| building(pid, t)));
     let mut has_cause = false;
     let shown = |e: &CityEvent| skip == Some(e.event_id.as_str());
 
@@ -300,7 +314,7 @@ fn building_chain(l: &Latest, pid: u32, now_ms: u64, skip: Option<&str>) -> Vec<
 }
 
 /// The apps (blocks) using the most of something right now, biggest first.
-fn top_apps(l: &Latest, value: impl Fn(&ProcessRecord) -> Option<f64>) -> Vec<(u32, String, f64, usize)> {
+pub(super) fn top_apps(l: &Latest, value: impl Fn(&ProcessRecord) -> Option<f64>) -> Vec<(u32, String, f64, usize)> {
     let mut by: HashMap<u32, (f64, usize)> = HashMap::new();
     for r in l.records.values() {
         if let Some(v) = value(r) {
@@ -320,7 +334,7 @@ fn top_apps(l: &Latest, value: impl Fn(&ProcessRecord) -> Option<f64>) -> Vec<(u
     v
 }
 
-fn across(n: usize) -> String {
+pub(super) fn across(n: usize) -> String {
     if n > 1 { format!(" across {n} processes") } else { String::new() }
 }
 
@@ -374,7 +388,7 @@ fn event_chain(l: &Latest, id: &str, now_ms: u64) -> Vec<Stop> {
             let writers = top_apps(l, |r| r.disk_write_bytes_per_s.map(|w| w as f64));
             match writers.first().filter(|w| w.2 >= NOTABLE_RATE) {
                 Some((g, name, sum, n)) => stops.push(building(*g, format!("{name} is writing {} to disk{}, the most right now", words::rate(*sum), across(*n)))),
-                None => stops.push(event(e, "Nothing is writing much right now; the disk filled up over time".to_string())),
+                None => stops.push(event(e, "No app is writing much to it right now".to_string())),
             }
         }
         EventKind::BatteryChanged { .. } => {
@@ -490,6 +504,19 @@ mod tests {
         let s = chain(&l, &Target::Building(12), NOW);
         assert_eq!(s[1], building(11, "Started by Google Chrome Helper 4 minutes ago".into()));
         assert_eq!(s[2], building(10, "Part of Google Chrome".into()));
+    }
+
+    #[test]
+    fn an_app_counts_its_helpers_like_the_memory_notice_does() {
+        let mut app = rec(10, 1, "Google Chrome", 10);
+        app.memory_bytes = Some(322 * 1024 * 1024);
+        let mut helper = rec(11, 10, "Google Chrome Helper", 10);
+        helper.memory_bytes = Some(5 * 1024 * 1024 * 1024);
+        let l = latest(vec![app, helper], vec![]);
+        let s = chain(&l, &Target::Building(10), NOW);
+        assert_eq!(s[1].text, "With its 1 other process, it holds 5.3 GB of memory");
+        let s = chain(&l, &Target::Building(11), NOW);
+        assert!(!s.iter().any(|x| x.text.starts_with("With its")), "a helper speaks for itself");
     }
 
     #[test]
