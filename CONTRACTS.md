@@ -97,39 +97,23 @@ The world falls back to CPU load for weather when temperatures are `null`, and t
 
 Unknown `type` values are ignored by the frontend, never an error.
 
-**`agent_message`**: streamed agent reply text.
+**`notice`**: the city speaking up on its own (a notable event or a fired watch), worded by a template.
 ```json
-{ "conversation_id": "c1", "text": "That's mds_stores, ", "done": false }
-```
-
-**`agent_notice`**: the agent speaking up on its own (narrator or a fired watch).
-```json
-{ "notice_id": "n9", "at_unix_ms": 1766035210000, "source": "narrator | watch",
+{ "notice_id": "n9", "at_unix_ms": 1766035210000, "source": "event | watch",
   "watch_id": null, "text": "Memory's getting tight. Chrome is using 9 GB.",
   "focus": { "target": "building", "id": 380 }, "severity": "info | warn | serious" }
 ```
+`focus` uses the same targets as a why-chain stop (below), or `null`.
 
-**`focus_camera`**: move the camera.
-```json
-{ "target": "building | destination | event | district", "id": 380, "reason": "highest CPU" }
-```
-`id` is a PID, a `destination_id`, an `event_id` or a district name.
-
-**`confirm_request`**: the agent asked to quit a process; the UI must show a dialog.
-```json
-{ "request_id": "q7", "pid": 380, "name": "Google Chrome",
-  "why": "Using 340% CPU for 10 minutes", "options": ["quit", "force_quit", "cancel"] }
-```
-
-**`watch_fired`**: the rule engine matched a watch (the agent then sends an `agent_notice`).
+**`watch_fired`**: the rule engine matched a watch (a `notice` with `source: "watch"` follows).
 ```json
 { "watch_id": "w2", "at_unix_ms": 1766035220000, "matched": { "pid": 380, "value": 104857600 } }
 ```
 
 **`feature_off`**: something can't run.
 ```json
-{ "feature": "agent | vitals | traffic | geoip | asn | docker | crashes | history",
-  "message": "No API key set, so the agent is off." }
+{ "feature": "vitals | traffic | geoip | asn | docker | crashes | history",
+  "message": "Docker isn't running, so containers aren't shown as compounds." }
 ```
 
 ## Commands (frontend -> Rust)
@@ -140,22 +124,22 @@ Tauri commands; each returns JSON or an error string.
 |---|---|---|
 | `resync` | none | nothing (a `snapshot` event follows) |
 | `process_details` | `{ "pid": 380 }` | process record + `children: [pid]`, `open_files_count`, `connections`, `recent_events` |
-| `ask_agent` | `{ "conversation_id": "c1", "text": "..." }` | nothing (`agent_message` events follow) |
-| `answer_confirm` | `{ "request_id": "q7", "choice": "quit \| force_quit \| cancel" }` | `{ "ok": true }` or an error |
+| `why_chain` | `{ "target": "building \| event", "id": 380 }` | `{ "stops": [ stop ] }` (see "Why chains"); an empty list when nothing is known |
+| `create_watch` | `{ "label": "...", "rule": {...}, "cooldown_s": 900 }` | the stored watch, or an error saying why the rule isn't supported |
 | `list_watches` | none | `[ watch ]` |
 | `remove_watch` | `{ "watch_id": "w2" }` | `{ "ok": true }` |
 | `history_range` | none | `{ "from_unix_ms": ..., "to_unix_ms": ..., "events": [ city_event ] }` |
 | `history_frame` | `{ "at_unix_ms": ... }` | `{ "at_unix_ms": ..., "processes": [...], "vitals": {...}, "connections": {...} }` (nearest stored frame) |
 | `history_frames` | `{ "from_unix_ms": ..., "to_unix_ms": ..., "max_frames": 600 }` | `[ frame ]`, evenly spaced (for the timelapse) |
 | `save_screenshot` | `{ "png_base64": "...", "labels": false }` | `{ "path": "..." }` |
-| `set_settings` | `{ "narrator": true, "labels": false, "home_lat": 43.65, "home_lon": -79.38 }` | `{ "ok": true }` |
+| `set_settings` | `{ "notices": true, "labels": false, "home_lat": 43.65, "home_lon": -79.38 }` | `{ "ok": true }` |
 
-## Watches (agent -> rule engine)
+## Watches (watch form -> rule engine)
 
-A watch is plain data the rule engine can evaluate every tick without an LLM.
+A watch is plain data the rule engine evaluates every tick. The user makes it with the watch form; `label` is the form's plain-English summary.
 
 ```json
-{ "watch_id": "w2", "created_by_text": "tell me if anything uploads more than 100 MB",
+{ "watch_id": "w2", "label": "Anything uploads more than 100 MB in 10 minutes",
   "rule": { "metric": "upload_bytes_total | download_bytes_total | cpu_percent | memory_bytes | build_duration_s | temperature_c | battery_percent | event",
             "scope": { "pid": null, "process_name": null, "district": null, "destination_id": null },
             "op": ">", "value": 104857600, "window_s": 600,
@@ -164,25 +148,19 @@ A watch is plain data the rule engine can evaluate every tick without an LLM.
 ```
 - `metric: "event"` matches a `city_event` of `event_type` (e.g. any `crash`).
 - `window_s`: totals and averages are over this window; `null` means "right now".
-- Unsupported rules are rejected by `create_watch` with a reason, so the agent can explain or rephrase.
+- Unsupported rules are rejected by `create_watch` with a reason the form can show.
 
-## Agent tools (LLM -> Rust)
+## Why chains (guide -> UI)
 
-All results pass through the privacy filter first.
+`why_chain` returns stops in order, nearest cause first. The UI flies the camera to each stop's target and shows its text. Every number in `text` comes from a field the collector sent; templates never guess.
 
-| Tool | Input | Output |
-|---|---|---|
-| `top_processes` | `{ "sort_by": "cpu \| memory \| disk \| network", "limit": 10, "district": null }` | process records |
-| `process_details` | `{ "pid": 380 }` | as the command |
-| `process_ancestry` | `{ "pid": 380 }` | parent chain to launchd, as process records |
-| `destinations` | `{ "limit": 10 }` | destinations with total bytes and which processes talk to each |
-| `system_vitals` | `{}` | latest `vitals` |
-| `recent_events` | `{ "minutes": 30, "type": null }` | `city_event` list |
-| `history_at` | `{ "minutes_ago": 300, "top": 10 }` | top processes and vitals at that time |
-| `focus_camera` | `{ "target": "...", "id": ..., "reason": "..." }` | `{ "ok": true }` |
-| `create_watch` | `{ "text": "...", "rule": {...}, "cooldown_s": 900 }` | the stored watch, or `{ "error": "..." }` |
-| `list_watches` / `remove_watch` | as the commands | as the commands |
-| `request_quit_process` | `{ "pid": 380, "why": "..." }` | waits for the user: `{ "choice": "..." }`; never acts by itself |
+```json
+{ "stops": [
+  { "target": "building", "id": 5121, "text": "cargo build, started 12 seconds ago" },
+  { "target": "building", "id": 411, "text": "Started from Terminal (window 2)" },
+  { "target": "event", "id": "b17", "text": "A build started 3 seconds before the fan sped up" } ] }
+```
+- `target`: `building | destination | event | district`; `id` is a PID, a `destination_id`, an `event_id` or a district name.
 
 ## Fixtures (for the world lane before the collector exists)
 
