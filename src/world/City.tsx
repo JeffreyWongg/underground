@@ -17,6 +17,7 @@ import { ConstructionSites } from "./ConstructionSites";
 import { Crashes, crashSites } from "./Crashes";
 import { Compounds } from "./Compounds";
 import { Props } from "./Props";
+import { Roads } from "./Roads";
 import { Ripples } from "./ripples";
 import { SpikeBeacons } from "./SpikeBeacons";
 import { HAZE } from "./theme";
@@ -177,6 +178,7 @@ export function City({ store, onHover, onSelect, selected }: CityProps) {
       <Crashes store={store} renderer={renderer} onSelect={onSelect} />
       <Compounds store={store} renderer={renderer} onSelect={onSelect} />
       <SpikeBeacons renderer={renderer} reduceMotion={!!reduceMotion} />
+      <Roads store={store} renderer={renderer} reduceMotion={!!reduceMotion} />
       <Buildings renderer={renderer} onHover={onHover} onSelect={onSelect} />
       <CameraRig renderer={renderer} store={store} />
       <EffectComposer>
