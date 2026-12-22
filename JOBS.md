@@ -24,7 +24,7 @@ Then, once the spec is approved:
 
 ## A second agent (only when it's worth it)
 
-Good pairs: **world** on fixtures while **collector** builds the real data source; **agent** evals running while **world** polishes the camera. Give it the same brief format, in its own worktree, and close it when the task is done:
+Good pairs: **world** on fixtures while **collector** builds the real data source; **guide** recorded scenes running while **world** polishes the camera. Give it the same brief format, in its own worktree, and close it when the task is done:
 
 ```
 git worktree add ../underground-collector -b collector/work
@@ -65,9 +65,9 @@ Check Claude Code's docs for the current non-interactive flags and permission se
 | When | Agent | Paste this |
 |---|---|---|
 | Before M1 starts | Design rounds (`design`) | "Read CLAUDE.md and DESIGN-RULES.md. Make three different visual directions for the city (night neon, blueprint, warm dusk or your own) as quick standalone three.js pages in docs/mockups/, using src/world/fixtures/snapshot-small.json (create it first if it doesn't exist, in the CONTRACTS.md shape), and screenshot each so I can compare. Then put the one I pick into src/world/theme.ts." |
-| After each milestone | Reviewer (`reviewer`) | "You're the reviewer. Read CLAUDE.md. Don't write features. Read every commit since the last milestone and list anything that breaks CONTRACTS.md, crosses a lane, leaks a secret, sends arguments or env vars to the LLM, could quit a process without a dialog, or claims a number that isn't in BUILD.md's log. Give me a numbered list, most serious first, and post each serious problem on the board addressed to its lane." |
+| After each milestone | Reviewer (`reviewer`) | "You're the reviewer. Read CLAUDE.md. Don't write features. Read every commit since the last milestone and list anything that breaks CONTRACTS.md, crosses a lane, leaks a secret, stores or shows arguments or env vars, makes a network request of its own, could quit or change a process, or claims a number that isn't in BUILD.md's log. Give me a numbered list, most serious first, and post each serious problem on the board addressed to its lane." |
 | After M1, M3 and M5 | Performance check (`perf`) | "Use the perf-check skill." |
 | Before launch | Design check (`design`) | "Use the design-review skill on the city, every panel, and the share screenshot." |
-| Before launch | Feature test (`tester`) | "Read CLAUDE.md. Launch the app. Try every button and flow like a first-time user, including with no API key and with sensors unavailable. Write FEATURE-TEST.md as a pass/fail table, and post each fail on the board addressed to its lane." |
+| Before launch | Feature test (`tester`) | "Read CLAUDE.md. Launch the app. Try every button and flow like a first-time user, including with Docker off, the IP databases missing and sensors unavailable. Write FEATURE-TEST.md as a pass/fail table, and post each fail on the board addressed to its lane." |
 | Before launch | Launch writer (`writer`) | "Use the launch-post skill." |
 | Right before posting | Fact-check (`factcheck`) | "Read LAUNCH.md. For each number or claim, find where it comes from in BUILD.md's log, a test or the running app. List anything you can't confirm and every remaining [TODO] or [measure: ...]." |

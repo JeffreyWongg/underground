@@ -42,14 +42,14 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 | Frame rate with 1,000 processes | 58.0 fps average busy, 57.6 still (1% lows 37-40) | 2026-12-19 04:25 |
 | Collector CPU overhead at idle | 5.8% of one core (app main process, 609 processes) | 2026-12-19 03:20 |
 | Tick-to-screen latency | 8 ms median, 17 ms p95 | 2026-12-19 04:25 |
-| Agent median time to first word | [measure: ms] | |
-| Agent tool accuracy on eval set | [measure: x/20] | |
+| Why chain: click to first camera stop | [measure: ms] | |
+| Why chain names the right cause (recorded scenes) | [measure: x/10] | |
 
 ## X thread (draft)
 1. Hook + clip: [TODO]
 2. What you're looking at (the city grammar in one line each): [TODO]
 3. The systems part: how the data comes out of macOS (libproc, SMC, IOReport): [TODO]
-4. The agent: it sees the machine and points at things: [TODO]
+4. Why?: click anything and the camera follows the chain of cause: [TODO]
 5. One surprising thing I learned: [TODO]
 6. Link / what's next: [TODO]
 

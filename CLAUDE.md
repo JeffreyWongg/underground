@@ -1,6 +1,6 @@
 # Underground: start here
 
-You are one of the Claude Code agents building Underground, a macOS app that turns everything happening on the computer into a living 3D city, with an AI agent inside it. There is one human, Jeffrey, who runs one or more agents at a time, each in its own lane. Agents coordinate through the board (a pinned GitHub issue) and through git. These files tell you everything about the project. They're loaded below, so you have them now:
+You are one of the Claude Code agents building Underground, a macOS app that turns everything happening on the computer into a living 3D city that explains itself. There is one human, Jeffrey, who runs one or more agents at a time, each in its own lane. Agents coordinate through the board (a pinned GitHub issue) and through git. These files tell you everything about the project. They're loaded below, so you have them now:
 
 @AGENTS.md
 @PLAN.md
@@ -15,7 +15,7 @@ Read these when your task touches them:
 
 ## At the start of every session
 
-1. **Find your lane.** If Jeffrey hasn't said which lane you're in (AGENTS.md), ask once: "Which lane am I in: collector, world, agent, or shell? Or a special job (which)?" Your lane is your board name.
+1. **Find your lane.** If Jeffrey hasn't said which lane you're in (AGENTS.md), ask once: "Which lane am I in: collector, world, guide, or shell? Or a special job (which)?" Your lane is your board name.
 2. **Find where the project is.** Run `tools/next` (date, current milestone, unchecked steps, latest log). Run `git pull --rebase` so you start from the latest main.
 3. **Check the board** with `tools/board unread --as <lane>`. Do anything addressed `to:<lane>` or `to:all` before new work.
 4. **Plan before code.** Propose your next step as a short plan (use plan mode for anything bigger than a small fix) and wait for Jeffrey's OK. Bigger pieces get a spec and a plan in docs/ first (docs/README.md).
@@ -26,8 +26,8 @@ Read these when your task touches them:
 - **Contracts first.** Changing how parts connect means changing CONTRACTS.md first, through the process at its top. Don't build against an unapproved change.
 - **Commit and push on your own.** After each piece of work that runs and is proven (see "When you finish a task"), commit and push without being asked. Small commits, one idea each, message `<lane>: <what changed>`. Never commit something that doesn't build or fails tests.
 - **Never invent numbers.** Every performance figure comes from a real measurement, logged in BUILD.md. Every macOS API you use is checked against Apple's docs or working open-source code (PLAN.md lists the references). If you can't verify something, say so.
-- **Safety is part of the product.** The agent never quits anything without a confirmation dialog. Command-line arguments, environment variables and file contents never go to the LLM (PLAN.md, "Privacy and safety").
-- **Keep secrets out of git.** Keys go in `.env` (see `.env.example`), never committed. The app must start without a key and say which feature is off.
+- **Safety is part of the product.** The app never quits or changes a process. Command-line arguments, environment variables and file contents are never stored, shown or exported, and the app makes no network requests of its own (PLAN.md, "Privacy and safety").
+- **Keep secrets out of git.** Anything secret goes in `.env` (see `.env.example`), never committed. When a feature can't run, the app still starts and says which feature is off.
 - **Prove it works.** Every "done" comes with a test result, a screenshot, or a measured number.
 - **Respect the milestone.** Follow BUILD.md's order. Don't start the next milestone until the current one runs end to end.
 - **Cut, don't stall.** If something fails for 20 minutes, stop, post on the board `to:jeffrey` with the simpler fallback from PLAN.md's risks table, and tell Jeffrey.

@@ -1,6 +1,6 @@
 # Underground: lanes and rules (every agent reads this)
 
-Underground: your Mac as a living city that reacts to what you do. Every building is a real process, every car real traffic, and an AI agent inside it answers, investigates and watches for you.
+Underground: your Mac as a living city that reacts to what you do. Every building is a real process, every car real traffic, and the city explains itself: click anything to see why. No AI model inside the app.
 
 ## Who owns what
 
@@ -10,8 +10,8 @@ Jeffrey owns everything. Each agent takes one lane so agents never edit the same
 |---|---|---|
 | `collector` | Reading the system: processes, districts, sockets, destinations, vitals, city events, history store, watch rule engine | `src-tauri/src/collector/` |
 | `world` | The 3D city: layout, districts, buildings, event visuals, roads and cars, weather, daylight, camera, replay, performance | `src/world/` |
-| `agent` | LLM loop, tools, privacy filter, narrator, watches (creating and wording), confirmation flow, evals | `src-tauri/src/agent/` |
-| `shell` | Tauri setup, IPC wiring, settings, keychain, notifications, panels (inspect, chat, notices, timeline, HUD), exports | `src-tauri/src/` outside `collector/` and `agent/`, `src/ui/`, `src/app/` |
+| `guide` | Why chains, notices and watch wording (rules and templates, no LLM), recorded scenes | `src-tauri/src/guide/` |
+| `shell` | Tauri setup, IPC wiring, settings, notifications, panels (inspect and why, notices, watch form, timeline, HUD), exports | `src-tauri/src/` outside `collector/` and `guide/`, `src/ui/`, `src/app/` |
 
 Special-job agents (JOBS.md) use their job as their board name: `reviewer`, `design`, `perf`, `tester`, `writer`, `factcheck`. They don't write features.
 
@@ -51,7 +51,8 @@ Commands: `tools/board unread --as <lane>` (new posts by others, marks read, fla
 - **Building**: one process. **Block**: a parent and its children. **District**: a group of apps of one kind (browser, dev, ...).
 - **City event**: something that happened (a build, a crash, a flood). **Destination**: a company or country the Mac talks to, drawn as a city on the horizon.
 - **Vitals**: machine-wide numbers (temperatures, fans, power, battery, memory, disk).
-- **Watch**: a rule the agent created from a plain-English request, evaluated by the rule engine.
+- **Watch**: a rule the user set with the watch form, evaluated by the rule engine.
+- **Why chain**: the stops the camera flies through to show what caused something, each with one plain sentence.
 - **Contract**: an agreed data format between two lanes (CONTRACTS.md).
 
 ## Rules
@@ -60,8 +61,8 @@ Commands: `tools/board unread --as <lane>` (new posts by others, marks read, fla
 - Changing how parts connect? CONTRACTS.md first, through its process.
 - Commit and push your own proven work; never push broken builds or failing tests; never force-push.
 - Never write a performance number you didn't measure.
-- Never send command-line arguments, environment variables or file contents to the LLM.
-- Never quit or change a process without the confirmation dialog.
+- Never store, show or export command-line arguments, environment variables or file contents.
+- Never quit or change a process (and if a quit button is ever added, only after a confirmation dialog).
 
 ## Chain of command
 

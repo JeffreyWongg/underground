@@ -8,13 +8,13 @@ Working name: **Underground** (also considered: Skyline, Procville, Lumen). Jeff
 
 Underground is a native macOS app that turns everything happening on your computer into a living 3D city that reacts to what you do. Every process is a building. Apps cluster into districts. A build is a construction site with cranes. A crash is a building collapsing. Running out of memory floods the streets. Network traffic is cars on highways out to distant cities, one per company your Mac talks to. Battery is daylight. You can rewind the city to any moment in the last 24 hours, or play your whole day back in 20 seconds.
 
-An AI agent lives inside the city. Ask it anything ("why is my fan screaming?", "what's phoning home?") and the camera flies to the answer. It also watches on its own: it points out when something changes, traces chains of cause ("fan loud, because Spotlight is indexing, because your last install added 40,000 files"), and keeps plain-English watches you give it ("tell me if anything uploads more than 100 MB").
+The city explains itself. Click anything and ask why: the camera steps along the chain of cause ("fan loud, because Spotlight is indexing, because your last install added 40,000 files"). It speaks up on its own with short notices when something notable happens, and keeps watches you set ("tell me if anything uploads more than 100 MB"). There is no AI model and no account: everything is worked out on the Mac by plain rules (decided by Jeffrey, 2026-12-22).
 
-One-liner: "Your Mac, as a living city you can talk to."
+One-liner: "Your Mac, as a living city that shows you why."
 
 Why it matters: Activity Monitor is a spreadsheet of numbers nobody reads. Underground makes the machine legible: you see what it's doing, how that changed over the day, and why, in a form you'd actually leave open.
 
-Prior art to name in the launch: psDoom (late 1990s), where processes were Doom monsters. The menu-bar app Stats and the Rust tool macmon read the same sensors we do. What's new: a city with real events, roads and history built from macOS internals, plus an agent that can see the whole machine, point at things and watch for you.
+Prior art to name in the launch: psDoom (late 1990s), where processes were Doom monsters. The menu-bar app Stats and the Rust tool macmon read the same sensors we do. What's new: a city with real events, roads and history built from macOS internals, plus a city that explains itself: click anything to see why it's happening, and set watches that tell you when something changes.
 
 ## Goals (in priority order)
 
@@ -25,7 +25,7 @@ Prior art to name in the launch: psDoom (late 1990s), where processes were Doom 
 
 ## Scope: v1 and wave 2
 
-**v1 (the first launch):** the living city, districts, city events, network roads, weather and daylight, time travel with the day timelapse, and the agent (ask, fly-to, narrate, investigate, watches).
+**v1 (the first launch):** the living city, districts, city events, network roads, weather and daylight, time travel with the day timelapse, and the guide (why chains with camera stops, notices, watches).
 
 **Wave 2 (the second launch post):** lenses, street-level mode (walk or skate through your processes), the web replay viewer, the daily report, the privileged helper, Endpoint Security (local only).
 
@@ -33,15 +33,16 @@ Prior art to name in the launch: psDoom (late 1990s), where processes were Doom 
 
 - Windows or Linux. macOS on Apple Silicon only.
 - App Store distribution, notarization, auto-update.
-- Any backend or account. Everything runs locally except the LLM call (and, in wave 2, replay files the user chooses to upload).
+- Any backend or account. Everything runs locally (in wave 2, replay files the user chooses to upload are the one exception).
+- An AI chatbot or any language model in the app (cut 2026-12-22). Explanations come from rules over real data.
 
 ## The experience
 
 1. **Open the app.** The camera drifts down over a night city. Buildings rise district by district as the first snapshot arrives.
 2. **Watch it live.** Glows rise and fall with CPU. Cars stream along the highways. Run `npm install` and a construction site appears in the dev district. Fill your memory and water creeps into the streets. Unplug the charger and the sun starts to set.
 3. **Click anything.** A building, a road, a construction site or a flood: a panel explains what it is with live numbers.
-4. **Ask the agent.** The camera flies to each thing it mentions. Answers are short and plain.
-5. **Let it watch.** It speaks up on its own when something notable happens, and keeps the watches you've given it, with a macOS notification if the app is in the background.
+4. **Ask why.** "Why?" in the panel steps the camera through what caused it: the app that started it, what happened just before, what it's doing now. Each stop has one plain sentence.
+5. **Let it watch.** Short notices when something notable happens, and watches you set from a small form, with a macOS notification if the app is in the background.
 6. **Rewind.** Drag the timeline back to 3am to see what was running. Press play on the day timelapse.
 7. **Share.** Screenshot or timelapse clip, labels off by default.
 
@@ -58,9 +59,9 @@ Prior art to name in the launch: psDoom (late 1990s), where processes were Doom 
 │   events      build detector, crash reports (FSEvents on             │
 │               DiagnosticReports), Docker containers, terminals       │
 │   history     24 h store (SQLite), downsampled, for time travel      │
-│   watches     rule engine: evaluates agent-made rules every tick     │
-│ agent/      LLM loop + tools, privacy filter, narrator, confirmations│
-│ (shell)     Tauri commands/events, settings, keychain, notifications │
+│   watches     rule engine: evaluates the user's watches every tick   │
+│ guide/      why chains, notices (rules + templates, no LLM)          │
+│ (shell)     Tauri commands/events, settings, notifications           │
 └──────────────────────────────────┬───────────────────────────────────┘
                                    │ Tauri events + commands (CONTRACTS.md)
 ┌──────────────────────────────────▼───────────────────────────────────┐
@@ -68,11 +69,11 @@ Prior art to name in the launch: psDoom (late 1990s), where processes were Doom 
 │   world/  districts, buildings, events (cranes, collapse, flood,     │
 │           compounds), roads + cars + destination cities, weather,    │
 │           daylight, camera (orbit, fly-to), replay player            │
-│   ui/     inspect panel, chat, notices, timeline scrubber, HUD, share│
+│   ui/     inspect + why panel, notices, watches, timeline, HUD, share│
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-The LLM call happens in Rust, so the API key never enters the webview. Watches are evaluated by the rule engine in Rust every tick; the LLM is only used to create a watch and to word what it says when one fires, never once per tick.
+Watches are evaluated by the rule engine in Rust every tick. Why chains and notices are built in Rust from the collector's state and the recent city events, worded by templates.
 
 ## Tech stack
 
@@ -83,7 +84,7 @@ The LLM call happens in Rust, so the API key never enters the webview. Watches a
 | History | SQLite (via a Rust crate) | 24 h ring, downsampled |
 | Frontend | React + TypeScript + Vite + react-three-fiber | Instanced meshes everywhere |
 | Effects | `@react-three/postprocessing` | Bloom, fog, water |
-| Agent | LLM API with tool calling, called from Rust | Default Anthropic API, model set in `.env` |
+| Guide | Rust rules and templates | No LLM, no network |
 | Tests | `cargo test`, Vitest | Plus measured performance runs (Part 6) |
 
 Check current versions and APIs of every library before using it. Don't write from memory.
@@ -112,7 +113,7 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 
 **History:** every tick goes into a 24-hour store: full detail for the last 10 minutes, downsampled (for example one frame every 5 seconds) beyond that, plus every city event. Served by the `history_*` commands. Measure the disk size of 24 hours and log it.
 
-**Watches:** a small rule engine evaluates rules made by the agent (format in CONTRACTS.md) every tick and emits `watch_fired`. No LLM in the loop.
+**Watches:** a small rule engine evaluates the user's watches (format in CONTRACTS.md) every tick and emits `watch_fired`.
 
 **References to read before writing platform code:** macmon (Rust; IOReport and SMC on Apple Silicon) and Stats by exelban (Swift; SMC, fans, network, battery). Never guess a private API signature.
 
@@ -160,27 +161,22 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 
 **Proof:** fps with 500 and 1,000 processes plus busy roads; screenshots of every event visual; no console errors.
 
-## Part 3: the agent (lane: agent)
+## Part 3: the guide (lane: guide)
 
-Three modes, one agent.
+The city explains itself with plain rules over real data. No language model.
 
-**Ask:** the user asks; the agent calls tools to look at the real machine (never answers from memory about what's running), calls `focus_camera` on everything it mentions, and replies in a few plain sentences. It may explain well-known processes from general knowledge but says when it isn't sure.
+**Why chains:** "Why?" on a building or an event site builds a short chain of cause from what the collector knows: the parent chain up to the app or terminal that started it, what happened just before (recent city events nearby in time: an install, a build, a crash, a spike), and what it's doing now (CPU, memory, disk, network, children, destinations). Each stop is one plain sentence from a template ("Started by Terminal 4 minutes ago", "Writing 40 MB/s to disk", "A build started 3 seconds before"), and the camera flies through the stops one by one. Only facts the collector measured; when there's no clear cause, it says so.
 
-**Investigate:** for "why" questions, it follows cause chains with tools: who started this process (parent chain), what it's doing (disk, network, children), what happened just before (recent city events, history). It shows the chain as a sequence of camera stops.
+**Notices:** notable city events (a crash, a big spike, a memory flood, a disk nearly full, a build that took twice as long as usual) trigger a short notice worded by a template ("Memory's getting tight. Chrome is using 9 GB."), with the camera able to jump to its subject. Rate-limited (at most one notice every few minutes unless something is serious), and the user can mute them.
 
-**Watch:** 
-- **Narrator:** notable city events (a crash, a big spike, a memory flood, a build that took twice as long as usual) trigger a short notice. Rate-limited (at most one notice every few minutes unless something is serious), and the user can mute it. Rules decide *when*; the LLM only words *what*.
-- **Watches:** "tell me if anything uploads more than 100 MB" → the agent calls `create_watch` with a rule in the CONTRACTS.md format; the rule engine fires it; the agent words the notice; a macOS notification appears if the app is in the background. Watches persist and can be listed and removed.
+**Watches:** the user sets a watch from a small form (what to watch, a threshold, a time window: "anything uploads more than 100 MB in 10 minutes"); the rule engine fires it; a template words the notice; a macOS notification appears if the app is in the background. Watches persist and can be listed and removed.
 
-**Actions:** `request_quit_process` only. A dialog asks first; nothing happens without a yes (quit first, force quit only if chosen).
-
-**Proof:** an eval set (`src-tauri/src/agent/evals/`) of 20 questions plus 10 watch requests, run against the real API: right tools, camera focused on everything mentioned, watches compile to correct rules, zero actions without confirmation, median time to first word.
+**Proof:** tests that every template fills from real fields and never states a number the collector didn't send; a recorded set of 10 scenes (a build, an install, a crash, a tab storm...) where the why chain names the right cause; time from click to the first camera stop.
 
 ## Part 4: shell and UI (lane: shell)
 
-- Tauri v2 project, window, menu, settings (home city, narrator on/off, labels on/off).
-- API key from `.env` in development, Keychain in the built app. Without a key the city works and the agent says it's off.
-- Panels: inspect (buildings, roads, events), chat, notices, watches list, HUD, timeline scrubber with event markers, share.
+- Tauri v2 project, window, menu, settings (home city, notices on/off, labels on/off).
+- Panels: inspect with the "Why?" chain, notices, the watch form and watches list, HUD, timeline scrubber with event markers, share, an About line crediting DB-IP.com for the IP data.
 - macOS notifications for fired watches.
 - Exports: screenshot and day-timelapse clip, labels off by default.
 
@@ -194,14 +190,14 @@ Three modes, one agent.
 
 ## Part 6: proof and measurements
 
-Every number in the launch comes from here, logged in BUILD.md: fps (500 and 1,000 processes, busy roads); collector overhead; tick-to-screen latency; history size per 24 h; agent tool accuracy, watch-rule accuracy and time to first word; app memory use.
+Every number in the launch comes from here, logged in BUILD.md: fps (500 and 1,000 processes, busy roads); collector overhead; tick-to-screen latency; history size per 24 h; why-chain accuracy on the recorded scenes and click-to-first-stop time; app memory use.
 
 ## Privacy and safety (part of the product)
 
-- Nothing leaves the Mac except what the agent sends to the LLM, and the user is told so on first use.
-- The agent sees process names, executable paths, PIDs, resource numbers, districts, events, and remote organisations and countries. It never sees command-line arguments, environment variables or file contents. The filter lives in `agent/` and has tests.
+- Nothing leaves the Mac. The app makes no network requests of its own: no account, no LLM, no telemetry; IP lookups use offline databases.
+- Command-line arguments, environment variables and file contents are never stored, shown, put in history or exported. (The build detector reads a JavaScript process's first arguments once to find the tool name, and keeps only that name.)
 - History stays on the Mac and can be wiped from settings.
-- No quit or kill without a dialog the user answers. Watches only notify; they never act.
+- The app never quits or changes a process. If a quit button is ever added, it acts only after a dialog the user answers. Watches only notify; they never act.
 - Shared screenshots, clips and replays show the city, not process names, unless the user turns labels on.
 
 ## Risks and fallbacks
@@ -216,8 +212,8 @@ Every number in the launch comes from here, logged in BUILD.md: fps (500 and 1,0
 | Docker API unavailable | Skip compounds; containers' processes show in the dev district |
 | History too big or slow | Coarser downsampling; keep 6 hours instead of 24 |
 | fps drops with many processes and cars | Merge tiny processes into "suburbs"; fewer cars per byte; lower bloom resolution |
-| Narrator is annoying | Off by default, only serious events |
-| Agent slow | Stream; start the camera move on the first tool call |
+| Notices are annoying | Off by default, only serious events |
+| Why chains guess wrong | Show only the stops the data proves (parent chain, measured activity); say when the cause is unclear |
 | Too much to build | Ship M1 as its own post; then cut Docker, then crashes, then the timelapse |
 
 ## Demo script (the 20-second launch clip)
@@ -227,7 +223,7 @@ Every number in the launch comes from here, logged in BUILD.md: fps (500 and 1,0
 | 0:00 | Calm night city, camera drifting over districts, cars on the highways |
 | 0:03 | `npm install` in a terminal: a crane goes up in the dev district, roads to the registry light up |
 | 0:06 | Open a pile of tabs: the browser towers shoot up, water starts filling the streets |
-| 0:09 | The agent's notice slides in: "Memory's getting tight. Chrome is using 9 GB." |
-| 0:11 | Type "why is my fan so loud?": the camera follows the cause chain, two stops, answer appears |
+| 0:09 | A notice slides in: "Memory's getting tight. Chrome is using 9 GB." |
+| 0:11 | Click the hottest building and press "Why?": the camera follows the cause chain, two stops, one sentence each |
 | 0:15 | Drag the timeline: the whole day plays back in a few seconds |
 | 0:19 | Pull back to the full city; title card |

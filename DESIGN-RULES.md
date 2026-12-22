@@ -28,7 +28,7 @@ Process kinds are told apart by building shape and window pattern, not by extra 
 
 - UI: Inter, Regular (400) and SemiBold (600).
 - Numbers: JetBrains Mono with tabular figures, so values don't jump as they update.
-- Labels in the 3D scene appear only on hover, focus, or when the agent mentions a building.
+- Labels in the 3D scene appear only on hover, focus, or when a why chain or notice points at a building.
 
 ## Shape and panels
 
@@ -47,7 +47,7 @@ Process kinds are told apart by building shape and window pattern, not by extra 
 
 - Plain and calm: "Spotlight is re-indexing your files." Not "CRITICAL: mds_stores CPU spike detected."
 - Numbers with units people know: "2.1 GB", "340% CPU (about 3.5 cores)".
-- The agent never shames the user for what they run.
+- Notices and why chains never shame the user for what they run.
 
 ## Don't
 

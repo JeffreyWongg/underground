@@ -10,14 +10,14 @@
 Agents: run `tools/next` to see today's date, the current milestone and what's left.
 
 ## The idea
-Your Mac as a living 3D city that reacts to what you do: districts of apps, construction sites for builds, collapses for crashes, floods for memory pressure, highways to the companies your Mac talks to, daylight for battery, and 24 hours you can rewind. An AI agent inside it answers, investigates, and watches for you. Every number comes from the real machine.
+Your Mac as a living 3D city that reacts to what you do: districts of apps, construction sites for builds, collapses for crashes, floods for memory pressure, highways to the companies your Mac talks to, daylight for battery, and 24 hours you can rewind. Click anything to see why it's happening; short notices and watches you set tell you when something changes. No AI model, no account: every number comes from the real machine.
 
 ## The launch has to show
 1. The city is alive: things visibly happen (a build, a flood, traffic) within a second of doing them.
-2. The agent follows a real cause chain and flies the camera through it.
-3. A watch set in plain English fires correctly.
+2. "Why?" on a building follows a real cause chain and flies the camera through it.
+3. A watch set from the form fires correctly.
 4. The day timelapse: 24 hours of your Mac in 20 seconds.
-5. Real measured numbers: fps with 500+ processes, collector overhead, agent time to first word.
+5. Real measured numbers: fps with 500+ processes, collector overhead, tick-to-screen latency.
 
 ## Steps
 
@@ -44,14 +44,12 @@ M3: Roads, weather, daylight
 - [x] SMC temperatures and fans, IOReport power, battery, memory pressure, disk free (lane: collector)
 - [x] Weather, daylight, flooding, ground cracks (lane: world)
 
-M4: The agent
-- [ ] Agent loop in Rust with streaming; key from `.env` / Keychain; feature_off without a key (lane: agent)
-- [ ] Tools from CONTRACTS.md + privacy filter with tests (lane: agent)
-- [ ] focus_camera for buildings, destinations, events, districts; cause-chain camera stops (lane: world)
-- [ ] Chat panel, notices, confirmation dialog (lane: shell)
-- [ ] Rule engine + create_watch + macOS notifications (lanes: collector + agent + shell)
-- [ ] Narrator: rate-limited notices on notable events, mute setting (lane: agent)
-- [ ] Eval set (20 questions + 10 watch requests); measure accuracy and time to first word (lane: agent)
+M4: The guide (no LLM; Jeffrey cut the chatbot 2026-12-22)
+- [ ] Camera fly-to for buildings, destinations, events, districts; stops one after another (lane: world)
+- [ ] Why chains: `why_chain` from the parent chain, recent city events and measured activity, worded by templates; "Why?" in the inspect panel (lanes: guide + shell + world)
+- [ ] Notices on notable events (templates, rate-limited, mute setting) (lanes: guide + shell)
+- [ ] Rule engine + watch form + watches list + macOS notifications (lanes: collector + shell)
+- [ ] Recorded scenes (10): the why chain names the right cause; measure click-to-first-stop (lane: guide)
 
 M5: Time travel and share
 - [ ] 24-hour history store with downsampling; measure its size (lane: collector)
@@ -65,14 +63,14 @@ Wave 2 (second launch)
 - [ ] Lenses: CPU, memory, energy, network, disk (lane: world)
 - [ ] Street-level mode: walk or skate through your processes (lane: world)
 - [ ] Web replay viewer + replay file export (lanes: shell + world)
-- [ ] Daily report (lane: agent)
+- [ ] Daily report (lane: guide)
 - [ ] Privileged helper (lane: shell)
 - [ ] Endpoint Security, local only (lane: collector)
 
 ## Jeffrey only
 - [ ] Xcode Command Line Tools, Rust (rustup), Node LTS, GitHub CLI (`gh auth login`)
 - [ ] Create the GitHub repo, push this scaffold, run `tools/board init` (creates and pins the board issue)
-- [ ] Anthropic API key in `.env`
+- [x] ~~Anthropic API key in `.env`~~ (not needed: no LLM in the app, 2026-12-22)
 - [ ] Pick the final name
 - [ ] Choose offline GeoIP and IP-to-ASN databases and check their licences
 

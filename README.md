@@ -1,8 +1,8 @@
 # Underground
 
-Your Mac as a living 3D city that reacts to what you do. Apps are districts, builds are construction sites, crashes are collapses, memory pressure floods the streets, network traffic drives out to the companies your Mac talks to, and you can rewind the last 24 hours. An AI agent inside the city answers, investigates and watches for you.
+Your Mac as a living 3D city that reacts to what you do. Apps are districts, builds are construction sites, crashes are collapses, memory pressure floods the streets, network traffic drives out to the companies your Mac talks to, and you can rewind the last 24 hours. Click anything to see why it's happening. No AI model, no account: everything stays on your Mac.
 
-Status: planning. Nothing is built yet; see BUILD.md.
+Status: in progress; see BUILD.md.
 
 ## For agents
 Start with CLAUDE.md. It loads the plan, the lanes, the contracts and the build steps.
@@ -11,7 +11,7 @@ Start with CLAUDE.md. It loads the plan, the lanes, the contracts and the build 
 | Path | What |
 |---|---|
 | `src-tauri/src/collector/` | Reads the system (processes, sockets, power, sensors) |
-| `src-tauri/src/agent/` | The AI agent: LLM loop, tools, privacy filter |
+| `src-tauri/src/guide/` | Why chains and notices (rules and templates) |
 | `src-tauri/src/` | Tauri app shell and IPC |
 | `src/world/` | The 3D city |
 | `src/ui/`, `src/app/` | Panels and app wiring |
@@ -21,5 +21,5 @@ Start with CLAUDE.md. It loads the plan, the lanes, the contracts and the build 
 
 ## Setup (once the scaffold exists)
 1. Install Xcode Command Line Tools, Rust (rustup) and Node LTS.
-2. `cp .env.example .env` and add your API key (optional: the city works without it).
+2. `src-tauri/resources/geo/fetch.sh` once, for the offline IP databases (optional: without them destinations show as unknown).
 3. `npm install`, then `npm run tauri dev`.
