@@ -24,6 +24,8 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 - docs/screenshots/m2-crash-rubble.png: rubble left on the lot, embers still glowing (M2, crash fixture)
 - docs/screenshots/m2-spikes.png: two spikes, the newest under a red Alarm beam, the older under a Heat beam (M2, activity fixture)
 - docs/screenshots/m2-disk-pulse.png: heavy disk writes glowing through the copper around a media hall (M2, activity fixture)
+- docs/screenshots/m3-roads.png: highways out of each district round an orbital bus to a skyline per company on the horizon, cars by traffic (M3, roads fixture)
+- Clip idea: start a big download and watch the browser district's highway fill with cars toward the company's city.
 - docs/screenshots/m3-weather-sequence.png: the same city at full charge, dusk with puddles, night with flooded streets, dawn with a cracked board (M3, weather fixture)
 - Clip idea: unplug the charger at 15% and watch the sun set over the city; plug it back in for dawn.
 - docs/screenshots/m2-inspect-building.png: click a building and a panel explains it with live numbers (M2, activity fixture)
