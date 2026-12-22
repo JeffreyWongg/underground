@@ -3,6 +3,7 @@ import { City } from "../world/City";
 import { Hud } from "../ui/Hud";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { InspectPanel } from "../ui/InspectPanel";
+import { NoticeCard } from "../ui/NoticeCard";
 import type { Selection } from "./selection";
 import { CityStore } from "./cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./fixturePlayer";
@@ -64,6 +65,7 @@ export function App() {
       <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} />
       <Hud store={store} />
       <HoverCard store={store} hover={hover} />
+      <NoticeCard key={`notice-${source}`} store={store} />
       <InspectPanel store={store} selected={selected} onClose={close} />
       {import.meta.env.DEV && (
         <div className="panel fixtures">

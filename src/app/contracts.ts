@@ -126,3 +126,14 @@ export interface WhyStop {
 export interface WhyChain {
   stops: WhyStop[];
 }
+
+/** CONTRACTS.md `notice`: the city speaking up on its own. */
+export interface Notice {
+  notice_id: string;
+  at_unix_ms: number;
+  source: "event" | "watch";
+  watch_id: string | null;
+  text: string;
+  focus: { target: WhyStop["target"]; id: number | string } | null;
+  severity: "info" | "warn" | "serious";
+}

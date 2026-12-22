@@ -5,7 +5,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CityStore } from "./cityStore";
-import type { CityEvent, Delta, Snapshot, Vitals, Connections } from "./contracts";
+import { sendSettings } from "./settings";
+import type { CityEvent, Delta, Snapshot, Vitals, Connections, Notice } from "./contracts";
 
 export const canGoLive = () => isTauri();
 
@@ -34,11 +35,13 @@ export function connectLive(store: CityStore): () => void {
       listen<Vitals>("vitals", (e) => store.applyVitals(e.payload)),
       listen<Connections>("connections", (e) => store.applyConnections(e.payload)),
       listen<CityEvent>("city_event", (e) => store.applyCityEvent(e.payload)),
+      listen<Notice>("notice", (e) => store.applyNotice(e.payload)),
     ]);
     if (stopped) subs.forEach((u) => u());
     else {
       unlisten.push(...subs);
       resync();
+      sendSettings();
     }
   })().catch((e) => console.error("could not connect to the collector", e));
 

@@ -20,6 +20,10 @@ export function fixtureWhy(store: CityStore, target: "building" | "event", id: n
   if (p.cpu_percent != null && p.cpu_percent >= 1) facts.push(`using ${formatCpu(p.cpu_percent)}`);
   if (p.memory_bytes != null) facts.push(`holding ${formatBytes(p.memory_bytes)} of memory`);
   const stops: WhyStop[] = [{ target: "building", id: pid, text: facts.length ? `${p.name} is ${facts.join(" and ")}` : `${p.name} is idle right now` }];
+  const rest = [...store.processes.values()].filter((q) => q.group_id === pid && q.pid !== pid && q.memory_bytes != null);
+  const sum = rest.reduce((a, q) => a + q.memory_bytes!, 0);
+  if (p.group_id === pid && rest.length && p.memory_bytes != null && sum >= p.memory_bytes)
+    stops.push({ target: "building", id: pid, text: `With its ${rest.length} other process${rest.length === 1 ? "" : "es"}, it holds ${formatBytes(p.memory_bytes + sum)} of memory` });
   // A build it's part of (itself or an ancestor).
   for (let cur: number | undefined = pid, n = 0; cur != null && n < 32; cur = store.processes.get(cur)?.ppid, n++) {
     const b = store.builds.get(cur);

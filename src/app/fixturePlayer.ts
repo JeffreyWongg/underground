@@ -1,7 +1,7 @@
 // Plays a fixture into the store as if it came from the collector. Sequences loop.
 
 import type { CityStore } from "./cityStore";
-import type { CityEvent, Connections, Delta, Snapshot, Vitals } from "./contracts";
+import type { CityEvent, Connections, Delta, Notice, Snapshot, Vitals } from "./contracts";
 
 export const FIXTURES = {
   calm: { label: "Calm", load: () => import("../world/fixtures/calm.json") },
@@ -20,7 +20,7 @@ export type FixtureName = keyof typeof FIXTURES;
 
 interface Sequence {
   snapshot: Snapshot;
-  timeline: Array<{ at_offset_ms: number; event: "delta" | "city_event" | "vitals" | "connections"; payload: unknown }>;
+  timeline: Array<{ at_offset_ms: number; event: "delta" | "city_event" | "vitals" | "connections" | "notice"; payload: unknown }>;
 }
 
 const LOOP_PAUSE_MS = 4000;
@@ -51,6 +51,7 @@ export function playFixture(store: CityStore, name: FixtureName): () => void {
             if (entry.event === "delta") store.applyDelta(entry.payload as Delta);
             else if (entry.event === "vitals") store.applyVitals(entry.payload as Vitals);
             else if (entry.event === "connections") store.applyConnections(entry.payload as Connections);
+            else if (entry.event === "notice") store.applyNotice(entry.payload as Notice);
             else store.applyCityEvent(entry.payload as CityEvent);
           }, entry.at_offset_ms),
         );

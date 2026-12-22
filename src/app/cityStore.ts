@@ -2,7 +2,7 @@
 // Plain mutable data, not React state: the 3D scene reads it every frame,
 // and only the HUD re-renders (a few times a second) through `subscribe`.
 
-import type { CityEvent, Connections, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals } from "./contracts";
+import type { CityEvent, Connections, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals, Notice } from "./contracts";
 
 /** A build the city is showing as a construction site (from `build_started` / `build_finished`). */
 export interface Build {
@@ -91,6 +91,8 @@ export class CityStore {
   readonly containers = new Map<string, Container>();
   /** What each recent city event was about, for the camera: its building, container or crash. */
   readonly eventSubjects = new Map<string, EventSubject>();
+  /** The newest `notice`, or null. */
+  notice: Notice | null = null;
   /** Latest `connections`, or null (no network data yet). */
   connections: Connections | null = null;
   /** Bumps when `connections` changes (the roads re-read only then). */
@@ -196,6 +198,11 @@ export class CityStore {
       const v = p ? (sp.metric === "cpu" ? p.cpu_percent : p.memory_bytes) : null;
       if (v == null || v < (sp.metric === "cpu" ? SPIKE_CPU_LOW : SPIKE_MEM_LOW)) this.spikes.delete(pid);
     }
+  }
+
+  applyNotice(n: Notice) {
+    this.notice = n;
+    this.changed();
   }
 
   applyConnections(c: Connections) {

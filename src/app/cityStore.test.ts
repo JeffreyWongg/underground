@@ -19,6 +19,14 @@ describe("CityStore", () => {
     expect(s.processes.get(2)!.memory_bytes).toBe(1000);
   });
 
+  it("keeps the newest notice, across a resync", () => {
+    const s = new CityStore();
+    const n = { notice_id: "n1", at_unix_ms: 0, source: "event", watch_id: null, text: "Notes crashed.", focus: null, severity: "warn" } as const;
+    s.applyNotice(n);
+    s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });
+    expect(s.notice).toBe(n);
+  });
+
   it("reports a tick gap", () => {
     const s = new CityStore();
     s.applySnapshot({ tick: 0, at_unix_ms: 0, processes: [] });

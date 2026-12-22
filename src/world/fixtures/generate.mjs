@@ -345,6 +345,18 @@ function tabStormSequence(city) {
   }
   let warned = false;
   let critical = false;
+  // Worded as the guide does (src-tauri/src/guide/notices.rs), from this fixture's own numbers.
+  const helpers = city.procs.filter((p) => p.group_id === chrome.pid && p.pid !== chrome.pid);
+  const memoryNotice = (lead, severity) => {
+    const all = [...helpers, ...renderers];
+    const sum = chromeMem + all.reduce((a, p) => a + (p.memory_bytes ?? 0), 0);
+    timeline.push({
+      at_offset_ms: tick * TICK_MS, event: "notice",
+      payload: { notice_id: `n${severity}`, at_unix_ms: T0_MS + tick * TICK_MS, source: "event", watch_id: null,
+                 text: `${lead} Google Chrome is using ${(sum / 1024 ** 3).toFixed(1)} GB across ${all.length + 1} processes.`,
+                 focus: { target: "building", id: chrome.pid }, severity },
+    });
+  };
   while (browserCount < 60) {
     tick++;
     const spawned = [];
@@ -381,10 +393,12 @@ function tabStormSequence(city) {
     if (!warned && browserCount >= 30) {
       warned = true;
       timeline.push({ at_offset_ms: tick * TICK_MS, event: "city_event", payload: { event_id: `e${eventN++}`, at_unix_ms: T0_MS + tick * TICK_MS, type: "memory_pressure_changed", level: "warn" } });
+      memoryNotice("Memory's getting tight.", "warn");
     }
     if (!critical && browserCount >= 55) {
       critical = true;
       timeline.push({ at_offset_ms: tick * TICK_MS, event: "city_event", payload: { event_id: `e${eventN++}`, at_unix_ms: T0_MS + tick * TICK_MS, type: "memory_pressure_changed", level: "critical" } });
+      memoryNotice("Memory's nearly full.", "serious");
     }
   }
   // 5 s of the storm settling
@@ -487,6 +501,11 @@ function crashSequence(city, lengthS) {
       at_offset_ms: ms + 2800, event: "city_event",
       payload: { event_id: `c${++eid}`, at_unix_ms: at(ms + 2800), type: "crash", process_name: victim.name, pid: victim.pid,
                  report_path: `/Users/demo/Library/Logs/DiagnosticReports/${victim.name}-2026-12-19-120000.ips` },
+    });
+    timeline.push({
+      at_offset_ms: ms + 2800, event: "notice",
+      payload: { notice_id: `nc${eid}`, at_unix_ms: at(ms + 2800), source: "event", watch_id: null, text: `${victim.name} crashed.`,
+                 focus: { target: "event", id: `c${eid}` }, severity: "warn" },
     });
   };
   crash(1500, tallest("creative") ?? tallest("other"));

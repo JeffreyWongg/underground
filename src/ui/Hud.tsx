@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { CityStore } from "../app/cityStore";
+import { setNoticesOn, useNoticesOn } from "../app/settings";
 import { formatBytes } from "./format";
 
 export function Hud({ store }: { store: CityStore }) {
   const [, setN] = useState(0);
+  const noticesOn = useNoticesOn();
   useEffect(() => {
     const id = window.setInterval(() => setN((n) => n + 1), 250);
     return () => clearInterval(id);
@@ -33,6 +35,9 @@ export function Hud({ store }: { store: CityStore }) {
         </div>
       )}
       <div className="hud-legend">Taller means more memory, wider means more threads. Brighter windows mean more CPU.</div>
+      <button className="hud-notices" aria-pressed={noticesOn} onClick={() => setNoticesOn(!noticesOn)}>
+        {noticesOn ? "Notices are on. Mute" : "Notices are muted. Turn on"}
+      </button>
     </div>
   );
 }
