@@ -550,6 +550,73 @@ function weatherSequence(lengthS) {
   return timeline;
 }
 
+// Busy roads (M3): connections once a second to 11 destinations plus the local network, with
+// traffic that comes and goes: a big download in the browser district (8-20 s), an upload from
+// the dev district (25-35 s), a destination that appears (15 s) and one that goes away (40 s).
+// Bearings are computed from Toronto to the same country positions the collector uses
+// (Natural Earth label points, src-tauri/src/collector/countries.rs). Addresses are documentation ranges.
+const COUNTRY_POS = { US: [39.5385, -97.4826], CA: [60.3243, -101.9107], IE: [53.0787, -7.7986], DE: [50.9617, 9.6783], JP: [36.1425, 138.4422] };
+function bearingFromToronto(cc) {
+  const rad = Math.PI / 180;
+  const [la1, lo1] = [43.65 * rad, -79.38 * rad];
+  const [la2, lo2] = COUNTRY_POS[cc].map((v) => v * rad);
+  const y = Math.sin(lo2 - lo1) * Math.cos(la2);
+  const x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(lo2 - lo1);
+  return round1(((Math.atan2(y, x) / rad) + 360) % 360);
+}
+const ROAD_DESTS = [
+  ["AS15169", "Google LLC", "US"], ["AS14618", "Amazon.com, Inc.", "US"], ["AS13335", "Cloudflare, Inc.", "US"],
+  ["AS714", "Apple Inc.", "US"], ["AS8075", "Microsoft Corporation", "US"], ["AS32934", "Facebook, Inc.", "US"],
+  ["AS36459", "GitHub, Inc.", "US"], ["AS16509", "Amazon.com, Inc.", "IE"], ["AS24940", "Hetzner Online GmbH", "DE"],
+  ["AS2516", "KDDI CORPORATION", "JP"], ["AS54113", "Fastly, Inc.", "CA"],
+];
+function roadsSequence(city, lengthS) {
+  const r = city.r;
+  const timeline = [];
+  const roots = (d) => city.procs.filter((p) => p.district === d && !p.restricted).slice(0, 4);
+  const plan = {
+    browser: ["AS15169", "AS13335", "AS32934", "AS14618", "AS54113"],
+    communication: ["AS8075", "AS16509", "AS13335"],
+    dev: ["AS36459", "AS24940", "AS14618"],
+    media: ["AS714", "AS2516", "AS54113"],
+    creative: ["AS14618", "AS714"],
+    system: ["AS714", "local"],
+    other: ["AS15169", "local"],
+  };
+  const socks = [];
+  let n = 0;
+  for (const [district, dests] of Object.entries(plan)) {
+    for (const p of roots(district)) {
+      for (const d of dests) {
+        if (r() < 0.35) continue;
+        n++;
+        const ip = d === "local" ? `192.168.1.${10 + (n % 200)}` : [`192.0.2.`, `198.51.100.`, `203.0.113.`][n % 3] + (1 + (n * 7) % 250);
+        socks.push({ pid: p.pid, district, destination_id: d, remote_ip: ip, remote_port: d === "local" ? 5353 : 443, protocol: r() < 0.85 ? "tcp" : "udp", base: r() * 20000 });
+      }
+    }
+  }
+  const download = socks.find((c) => c.district === "browser" && c.destination_id === "AS15169") ?? socks[0];
+  const upload = socks.find((c) => c.district === "dev" && c.destination_id === "AS36459") ?? socks[1];
+  for (let s = 0; s <= lengthS; s++) {
+    const live = socks.filter((c) => !(c.destination_id === "AS2516" && s < 15) && !(c.destination_id === "AS24940" && s >= 40));
+    const connections = live.map((c) => {
+      let b = c.base * (0.5 + r());
+      if (c === download && s >= 8 && s < 20) b = 6e6 * (0.9 + 0.2 * r());
+      if (c === upload && s >= 25 && s < 35) b = 2e6 * (0.9 + 0.2 * r());
+      if (r() < 0.3) b = 0;
+      return { pid: c.pid, destination_id: c.destination_id, remote_ip: c.remote_ip, remote_port: c.remote_port, protocol: c.protocol, bytes_per_s: s === 0 ? null : Math.round(b) };
+    });
+    const used = new Set(connections.map((c) => c.destination_id));
+    const destinations = [
+      ...ROAD_DESTS.filter(([id]) => used.has(id)).map(([id, org, cc]) => ({ destination_id: id, org, country_code: cc, bearing_deg: bearingFromToronto(cc) })),
+      ...(used.has("local") ? [{ destination_id: "local", org: null, country_code: null, bearing_deg: null }] : []),
+    ];
+    timeline.push({ at_offset_ms: s * 1000, event: "connections", payload: { at_unix_ms: T0_MS + s * 1000, destinations, connections } });
+  }
+  timeline.push({ at_offset_ms: lengthS * 1000, event: "delta", payload: { tick: 1, at_unix_ms: T0_MS + lengthS * 1000, spawned: [], exited: [], updated: [] } });
+  return timeline;
+}
+
 // Spikes, births and deaths, disk (M2): one app pins the CPU (spike after 10 s, as the collector
 // does), another grows past 2 GB (memory spike), one writes hard in bursts (heavy writes shake the
 // ground), one reads steadily, and short-lived workers come and go downtown.
@@ -658,6 +725,14 @@ write("weather.json", {
   description: "snapshot-small, then 42 s of vitals: the battery drains (sunset) and the charger goes back in (dawn), the CPU heats up and cools, memory pressure floods the streets, the disk fills and the ground cracks.",
   snapshot: snapshotOf(weatherCity.procs),
   timeline: weatherSequence(42),
+});
+
+const roadsCity = buildCity({ seed: 23, size: 1 });
+padTo(roadsCity, 150);
+write("roads-busy.json", {
+  description: "snapshot-small, then 45 s of connections to 11 companies in 5 countries plus the local network: a 6 MB/s download in the browser district, a 2 MB/s upload from the dev district, one destination appearing and one going away.",
+  snapshot: snapshotOf(roadsCity.procs),
+  timeline: roadsSequence(roadsCity, 45),
 });
 
 const activityCity = buildCity({ seed: 9, size: 1 });
