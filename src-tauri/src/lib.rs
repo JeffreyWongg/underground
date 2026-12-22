@@ -3,7 +3,7 @@ use tauri::{Emitter, Manager};
 pub mod collector;
 mod commands;
 mod config;
-mod guide;
+pub mod guide;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -39,7 +39,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::perf_mode, commands::perf_report])
+        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::perf_mode, commands::perf_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

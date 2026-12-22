@@ -3,6 +3,7 @@
 use tauri::State;
 
 use crate::collector;
+use crate::guide::why;
 
 /// `resync`: the frontend asks for a fresh `snapshot` event (after a tick gap, or when it starts
 /// listening). The collector loop sends it on its next tick.
@@ -31,4 +32,18 @@ pub fn process_details(
     pid: u32,
 ) -> Result<collector::details::ProcessDetails, String> {
     collector.process_details(pid).ok_or_else(|| format!("process {pid} isn't running"))
+}
+
+/// `why_chain`: the stops that explain a building or a city event, nearest cause first
+/// (CONTRACTS.md, "Why chains"). An empty list when nothing is known about it.
+#[tauri::command]
+pub fn why_chain(collector: State<'_, collector::Handle>, target: String, id: serde_json::Value) -> Result<why::WhyChain, String> {
+    let t = match (target.as_str(), &id) {
+        ("building", serde_json::Value::Number(n)) => why::Target::Building(n.as_u64().ok_or("a building id is a pid")? as u32),
+        ("event", serde_json::Value::String(s)) => why::Target::Event(s.clone()),
+        _ => return Err(format!("why_chain takes a building pid or an event id, not {target} {id}")),
+    };
+    let now = collector::now_ms();
+    let stops = collector.read(|l| why::chain(l, &t, now)).unwrap_or_default();
+    Ok(why::WhyChain { stops })
 }

@@ -41,7 +41,7 @@ use record::{CityEvent, Delta, District, EventKind, FeatureOff, Kind, ProcessRec
 /// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
 pub const TICK: Duration = Duration::from_millis(200);
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
@@ -269,6 +269,12 @@ impl Handle {
     pub fn process_details(&self, pid: u32) -> Option<details::ProcessDetails> {
         let l = self.latest.lock().ok()?;
         details::details(&l, pid)
+    }
+
+    /// Reads the collector's newest state (for the guide's why chains). `None` if the lock is poisoned.
+    pub fn read<T>(&self, f: impl FnOnce(&Latest) -> T) -> Option<T> {
+        let l = self.latest.lock().ok()?;
+        Some(f(&l))
     }
 }
 
