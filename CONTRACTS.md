@@ -170,7 +170,7 @@ A watch is plain data the rule engine evaluates every tick. The user makes it wi
 - `build.json`: `build_started` → busy deltas → `build_finished`.
 - `crash.json`: a building, then `crash` and its exit.
 - `roads-busy.json`: `connections` with 8–12 destinations.
-- `vitals-hot.json`, `battery-draining.json`.
+- `weather.json`: `vitals` with heat, a draining battery, memory pressure and a filling disk.
 - `day-history.json`: a fake 24 hours of frames and events for the timelapse.
 
 The world lane may generate these with a script in the same folder. When the collector lands, record real sessions in the same format as `recorded-*.json` (reviewed for anything personal before committing).
