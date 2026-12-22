@@ -64,7 +64,7 @@ export type Locate = (t: FocusTarget) => Site | null;
 /** Runs tours. Pure state: `update` returns where the camera and its look-at point should be. */
 export class CameraDirector {
   private stops: FocusTarget[] = [];
-  private index = 0;
+  private idx = 0;
   private t = 0; // seconds into the current leg (flight, then hold)
   private fromPos = new THREE.Vector3();
   private fromTarget = new THREE.Vector3();
@@ -83,7 +83,7 @@ export class CameraDirector {
   /** Starts a tour from wherever the camera is now. Stops that can't be found are skipped. */
   fly(stops: FocusTarget[]) {
     this.stops = stops.slice();
-    this.index = 0;
+    this.idx = 0;
     this.t = 0;
     this.active = stops.length > 0;
     this.started = false;
@@ -98,9 +98,14 @@ export class CameraDirector {
     this.version++;
   }
 
+  /** Index of the stop the camera is at or flying to, or null when no tour is running. */
+  get index(): number | null {
+    return this.active ? this.idx : null;
+  }
+
   /** The stop the camera is at or flying to. */
   get current(): FocusTarget | null {
-    return this.active ? (this.stops[this.index] ?? null) : null;
+    return this.active ? (this.stops[this.idx] ?? null) : null;
   }
 
   /** What the camera is showing: the current stop, or the last one it arrived at (until the user
@@ -117,8 +122,8 @@ export class CameraDirector {
     if (!this.active) return null;
     // Skip stops that can't be found (gone, never placed).
     let site: Site | null = null;
-    while (this.index < this.stops.length && !(site = this.locate(this.stops[this.index]))) {
-      this.index++;
+    while (this.idx < this.stops.length && !(site = this.locate(this.stops[this.idx]))) {
+      this.idx++;
       this.started = false;
     }
     if (!site) {
@@ -139,15 +144,15 @@ export class CameraDirector {
     const k = this.t / this.flyS;
     const position = flyPoint(this.fromPos, end.position, k);
     const target = this.fromTarget.clone().lerp(end.target, smoothstep(Math.min(1, k)));
-    const last = this.index === this.stops.length - 1;
+    const last = this.idx === this.stops.length - 1;
     if (this.t >= this.flyS + (last ? 0 : HOLD_S)) {
       if (last) {
         // Arrived: leave the camera there; the user (or the next tour) takes it from here.
-        this.arrived = this.stops[this.index];
+        this.arrived = this.stops[this.idx];
         this.active = false;
         this.version++;
       } else {
-        this.index++;
+        this.idx++;
         this.started = false;
       }
     }
@@ -156,6 +161,7 @@ export class CameraDirector {
 }
 
 type BusListener = (stops: FocusTarget[] | null) => void;
+type StopListener = (index: number | null) => void;
 
 /** How the rest of the app moves the camera: `fly` starts a tour, `cancel` stops it. The scene's
  * camera rig listens. (One city is on screen at a time, so one bus is enough.) */
@@ -170,5 +176,17 @@ export const cameraBus = {
   subscribe(l: BusListener) {
     this.listeners.add(l);
     return () => void this.listeners.delete(l);
+  },
+  /** Which stop of the running tour the camera is at (null: no tour), for panels that follow along. */
+  stopListeners: new Set<StopListener>(),
+  stop: null as number | null,
+  setStop(i: number | null) {
+    if (i === this.stop) return;
+    this.stop = i;
+    for (const l of this.stopListeners) l(i);
+  },
+  onStop(l: StopListener) {
+    this.stopListeners.add(l);
+    return () => void this.stopListeners.delete(l);
   },
 };

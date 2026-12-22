@@ -129,6 +129,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       }
     }
     // Light up the building at the current stop; nothing once the tour is over.
+    cameraBus.setStop(director.index);
     const stop = director.shown;
     renderer.setFocused(stop?.target === "building" && typeof stop.id === "number" ? stop.id : null);
     if (director.active) return;

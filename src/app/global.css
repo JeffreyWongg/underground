@@ -216,3 +216,67 @@ body,
   overflow-wrap: anywhere;
   user-select: text;
 }
+
+.why-button {
+  margin-top: 12px;
+  width: 100%;
+  padding: 7px 0;
+  border-radius: 6px;
+  border: 1px solid rgba(79, 209, 255, 0.45);
+  background: rgba(79, 209, 255, 0.08);
+  color: var(--signal);
+  font: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.why-button:hover:not(:disabled) {
+  background: rgba(79, 209, 255, 0.16);
+}
+.why-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.why {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(139, 147, 163, 0.18);
+}
+.why-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.why-again {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--fog);
+  font: inherit;
+  font-size: 11px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  cursor: pointer;
+}
+.why-again:hover {
+  color: inherit;
+}
+.why-stops {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.why-stops li {
+  color: var(--fog);
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+.why-stops li.on {
+  color: var(--signal);
+}
+.why-stops li:hover {
+  color: inherit;
+}

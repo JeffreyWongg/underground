@@ -10,6 +10,7 @@ import type { ProcessDetails, ProcessRecord } from "../app/contracts";
 import type { Selection } from "../app/selection";
 import { DISTRICT_LABEL } from "../world/Ground";
 import { formatBytes, formatCpu, formatDuration, formatRate } from "./format";
+import { WhyChain } from "./WhyChain";
 
 const REFRESH_MS = 250;
 const DETAILS_EVERY_MS = 2000;
@@ -88,6 +89,7 @@ function BuildingPanel({ store, pid }: { store: CityStore; pid: number }) {
             : `Using a lot of memory: grew past 2 GB ${formatDuration(nowS() - spike.at + 10)} ago.`}
         </div>
       )}
+      {live && <WhyChain store={store} target="building" id={pid} />}
       <div className="inspect-rows">
         <Row label="Memory" value={formatBytes(p.memory_bytes)} />
         <Row label="CPU" value={formatCpu(p.cpu_percent)} />
@@ -120,6 +122,7 @@ function CrashPanel({ store, eventId }: { store: CityStore; eventId: string }) {
       <div className="inspect-sub">
         macOS wrote a crash report. The rubble clears in {formatDuration(Math.max(0, CRASH_KEEP_S - ago))}.
       </div>
+      <WhyChain store={store} target="event" id={eventId} />
       {c.reportPath && (
         <div className="inspect-path" title={c.reportPath}>
           {c.reportPath}
@@ -132,6 +135,9 @@ function CrashPanel({ store, eventId }: { store: CityStore; eventId: string }) {
 function CompoundPanel({ store, id }: { store: CityStore; id: string }) {
   const c = store.containers.get(id);
   if (!c) return <div className="inspect-sub">This container has stopped.</div>;
+  // The newest container_up for it, so "Why?" can explain the compound.
+  let upEvent: string | null = null;
+  for (const [eid, sub] of store.eventSubjects) if (sub.type === "container_up" && sub.containerId === id) upEvent = eid;
   return (
     <>
       <div className="inspect-name">{c.name}</div>
@@ -146,6 +152,7 @@ function CompoundPanel({ store, id }: { store: CityStore; id: string }) {
         </div>
       )}
       <div className="inspect-sub">Its processes run inside Docker Desktop's Linux virtual machine, so they aren't buildings of their own.</div>
+      {upEvent && <WhyChain store={store} target="event" id={upEvent} />}
     </>
   );
 }

@@ -114,3 +114,15 @@ export interface ProcessDetails extends ProcessRecord {
   connections: Connection[] | null;
   recent_events: CityEvent[];
 }
+
+/** One stop of a why chain (CONTRACTS.md "Why chains"). */
+export interface WhyStop {
+  target: "building" | "destination" | "event" | "district";
+  /** A PID for buildings; a destination_id, event_id or district name otherwise. */
+  id: number | string;
+  text: string;
+}
+
+export interface WhyChain {
+  stops: WhyStop[];
+}

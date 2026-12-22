@@ -49,6 +49,10 @@ export function App() {
   const [selected, setSelected] = useState<Selection | null>(null);
   useEffect(() => setSelected(null), [source]);
   const close = useCallback(() => setSelected(null), []);
+  // Dev: window.__select({ kind: "building", pid }) opens the panel from a test script.
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __select: typeof setSelected }).__select = setSelected;
+  }, []);
 
   const [hover, setHover] = useState<Hover | null>(null);
   const onHover = useCallback((pid: number | null, x: number, y: number) => {
