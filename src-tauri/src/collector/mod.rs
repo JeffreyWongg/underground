@@ -79,6 +79,16 @@ pub struct Latest {
     pub connections: Option<network::Connections>,
 }
 
+impl Latest {
+    /// Keeps a city event for `process_details`, why chains and notices.
+    pub fn remember(&mut self, e: &CityEvent) {
+        if self.events.len() == RECENT_EVENTS {
+            self.events.pop_front();
+        }
+        self.events.push_back(e.clone());
+    }
+}
+
 /// How many city events `process_details` can look back through.
 const RECENT_EVENTS: usize = 500;
 
@@ -157,10 +167,7 @@ impl Collector {
             self.exits.retain(|_, (_, at)| now.saturating_sub(*at) <= CRASH_MATCH_MS);
             l.records = current.clone();
             for e in &events {
-                if l.events.len() == RECENT_EVENTS {
-                    l.events.pop_front();
-                }
-                l.events.push_back(e.clone());
+                l.remember(e);
             }
         }
         self.events.extend(events);
@@ -341,7 +348,11 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                     let now = now_ms();
                     for kind in vital_events.update(&r) {
                         vital_ids += 1;
-                        if !emit(Output::CityEvent(CityEvent { event_id: format!("v{vital_ids}"), at_unix_ms: now, kind })) {
+                        let e = CityEvent { event_id: format!("v{vital_ids}"), at_unix_ms: now, kind };
+                        if let Ok(mut l) = c.latest.lock() {
+                            l.remember(&e);
+                        }
+                        if !emit(Output::CityEvent(e)) {
                             return;
                         }
                     }
