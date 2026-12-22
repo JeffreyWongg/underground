@@ -13,6 +13,7 @@ use serde::Serialize;
 use super::geo::Geo;
 use super::sockets;
 use super::traffic::{Sample, TrafficReader};
+use super::watches::Moved;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct DestinationOut {
@@ -61,6 +62,8 @@ pub struct Network {
     traffic: Option<TrafficReader>,
     last: Option<Sample>,
     dest_cache: HashMap<IpAddr, super::geo::Destination>,
+    /// Bytes moved since the last call, when nettop had a new sample.
+    moved: Option<Vec<Moved>>,
 }
 
 impl Network {
@@ -81,12 +84,18 @@ impl Network {
                 None
             }
         };
-        (Network { geo, traffic, last: None, dest_cache: HashMap::new() }, off)
+        (Network { geo, traffic, last: None, dest_cache: HashMap::new(), moved: None }, off)
+    }
+
+    /// Traffic since the last call, once per nettop sample.
+    pub fn take_moved(&mut self) -> Option<Vec<Moved>> {
+        self.moved.take()
     }
 
     /// Reads every socket of `pids` now. Takes a few milliseconds.
     pub fn read(&mut self, pids: impl IntoIterator<Item = u32>, at_unix_ms: u64) -> Connections {
         if let Some(s) = self.traffic.as_ref().and_then(TrafficReader::poll) {
+            self.moved = Some(moved(&s, |ip| self.dest_cache.entry(ip).or_insert_with(|| self.geo.lookup(ip)).destination_id.clone()));
             self.last = Some(s);
         }
         let mut seen: Vec<Key> = Vec::new();
@@ -115,6 +124,18 @@ impl Network {
         let cache = &mut self.dest_cache;
         build(seen, self.last.as_ref(), |ip| cache.entry(ip).or_insert_with(|| geo.lookup(ip)).clone(), at_unix_ms)
     }
+}
+
+/// Bytes by process, and by process and destination (for the watches).
+fn moved(s: &Sample, mut destination: impl FnMut(IpAddr) -> String) -> Vec<Moved> {
+    let mut out: Vec<Moved> =
+        s.processes.iter().map(|(pid, (i, o))| Moved { pid: *pid, destination_id: None, bytes_in: *i, bytes_out: *o }).collect();
+    for c in s.connections.iter().filter(|c| c.bytes_in + c.bytes_out > 0) {
+        if let Some(ip) = c.remote_ip {
+            out.push(Moved { pid: c.pid, destination_id: Some(destination(ip)), bytes_in: c.bytes_in, bytes_out: c.bytes_out });
+        }
+    }
+    out
 }
 
 /// Pure part: merges duplicate sockets, attaches traffic and destinations.

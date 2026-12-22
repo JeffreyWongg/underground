@@ -7,6 +7,13 @@ pub mod collector;
 mod commands;
 mod config;
 pub mod guide;
+mod notify;
+
+/// What the notices thread is told about.
+enum ForGuide {
+    Event(collector::record::CityEvent),
+    Watch(Box<collector::watches::WatchFired>),
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -16,7 +23,7 @@ pub fn run() {
         .setup(|app| {
             // The collector runs on its own thread and pushes CONTRACTS.md events to the webview.
             let handle = app.handle().clone();
-            let (to_guide, events) = mpsc::channel::<collector::record::CityEvent>();
+            let (to_guide, events) = mpsc::channel::<ForGuide>();
             let collector = collector::spawn(move |out| {
                 let sent = match out {
                     collector::Output::Snapshot(s) => handle.emit("snapshot", s),
@@ -25,7 +32,12 @@ pub fn run() {
                     collector::Output::CityEvent(e) => {
                         // The city hears about it first, so a notice can point at it.
                         let sent = handle.emit("city_event", &e);
-                        let _ = to_guide.send(e);
+                        let _ = to_guide.send(ForGuide::Event(e));
+                        sent
+                    }
+                    collector::Output::WatchFired(f) => {
+                        let sent = handle.emit("watch_fired", &f);
+                        let _ = to_guide.send(ForGuide::Watch(f));
                         sent
                     }
                     collector::Output::FeatureOff(f) => handle.emit("feature_off", f),
@@ -34,16 +46,32 @@ pub fn run() {
                 sent.is_ok()
             });
             app.manage(collector.clone());
+            let saved = app.path().app_data_dir().map_err(|e| e.to_string()).and_then(|d| collector.watches().load(d.join("watches.json")));
+            if let Err(e) = saved {
+                eprintln!("[underground] watches: {e}");
+            }
 
             // Notices are worded on their own thread, so the collector never waits for them.
             let notices = Arc::new(Mutex::new(Notices::default()));
             app.manage(notices.clone());
             let handle = app.handle().clone();
             std::thread::Builder::new().name("notices".into()).spawn(move || {
-                for e in events {
-                    let notice = collector.read(|l| notices.lock().ok()?.on_event(&e, l)).flatten();
-                    if let Some(n) = notice {
+                while let Ok(first) = events.recv() {
+                    // A moment for a watch on the same event to arrive: it speaks instead.
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    let batch: Vec<ForGuide> = std::iter::once(first).chain(events.try_iter()).collect();
+                    for f in batch.iter().filter_map(|b| if let ForGuide::Watch(f) = b { Some(f) } else { None }) {
+                        let Some(n) = collector.read(|l| notices.lock().ok()?.on_watch(f, l)).flatten() else { continue };
+                        let in_front = handle.get_webview_window("main").is_some_and(|w| w.is_focused().unwrap_or(false));
+                        if !in_front {
+                            notify::send(&format!("{}-{}", f.watch_id, f.at_unix_ms), &f.watch.label, &n.text);
+                        }
                         let _ = handle.emit("notice", n);
+                    }
+                    for e in batch.iter().filter_map(|b| if let ForGuide::Event(e) = b { Some(e) } else { None }) {
+                        if let Some(n) = collector.read(|l| notices.lock().ok()?.on_event(e, l)).flatten() {
+                            let _ = handle.emit("notice", n);
+                        }
                     }
                 }
             })?;
@@ -61,7 +89,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::set_settings, commands::perf_mode, commands::perf_report])
+        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::set_settings, commands::create_watch, commands::list_watches, commands::remove_watch, commands::perf_mode, commands::perf_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

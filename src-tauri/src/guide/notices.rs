@@ -5,6 +5,9 @@
 //! happens, and never the same thing twice within `REPEAT_MS`. Muted notices are dropped, not
 //! saved up. Nothing is sent before the window is listening (`set_enabled`): the most serious
 //! notice from the first moments waits for it, since a nearly full disk is noticed at startup.
+//!
+//! Watches are different: the user asked for those, so they always come through, muted or not (the
+//! rule engine has its own cooldown). The city doesn't also mention an event a watch reported.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -14,6 +17,7 @@ use super::why::{self, StopId};
 use super::words;
 use crate::collector::Latest;
 use crate::collector::record::{CityEvent, EventKind};
+use crate::collector::watches::WatchFired;
 
 /// Between two notices, unless the new one is more serious.
 pub const GAP_MS: u64 = 3 * 60_000;
@@ -66,6 +70,9 @@ pub struct Notices {
     /// `None` until the window is listening and has said whether notices are on.
     enabled: Option<bool>,
     waiting: Option<Notice>,
+    waiting_watches: Vec<Notice>,
+    /// Recent events a watch already reported.
+    reported: VecDeque<String>,
     last: Option<(u64, Severity)>,
     said: HashMap<String, u64>,
     /// Recent build lengths by app and tool, since the app started.
@@ -76,17 +83,46 @@ pub struct Notices {
 }
 
 impl Notices {
-    /// The mute setting. Returns a notice that was waiting for the window, if any.
-    pub fn set_enabled(&mut self, on: bool) -> Option<Notice> {
+    /// The mute setting. Returns the notices that were waiting for the window.
+    pub fn set_enabled(&mut self, on: bool) -> Vec<Notice> {
         self.enabled = Some(on);
-        self.waiting.take().filter(|_| on)
+        let mut out: Vec<Notice> = self.waiting.take().filter(|_| on).into_iter().collect();
+        out.append(&mut self.waiting_watches);
+        out
+    }
+
+    /// Call when a watch fires, before `on_event` for the event that set it off. `None` only while
+    /// the window isn't listening yet; then it waits.
+    pub fn on_watch(&mut self, f: &WatchFired, l: &Latest) -> Option<Notice> {
+        let (text, focus, severity) = super::watching::notice(f, l);
+        if let Some(e) = &f.event {
+            self.reported.push_back(e.event_id.clone());
+            if self.reported.len() > 50 {
+                self.reported.pop_front();
+            }
+        }
+        self.next_id += 1;
+        let n = Notice {
+            notice_id: format!("n{}", self.next_id),
+            at_unix_ms: f.at_unix_ms,
+            source: "watch",
+            watch_id: Some(f.watch_id.clone()),
+            text,
+            focus,
+            severity,
+        };
+        if self.enabled.is_none() {
+            self.waiting_watches.push(n);
+            return None;
+        }
+        Some(n)
     }
 
     /// Call with every city event; returns the notice to send now, if it deserves one.
     pub fn on_event(&mut self, e: &CityEvent, l: &Latest) -> Option<Notice> {
         // Always drafted, even when muted: build lengths are learned here.
         let d = self.draft(e, l)?;
-        if self.enabled == Some(false) || !self.allowed(&d, e.at_unix_ms) {
+        if self.enabled == Some(false) || self.reported.contains(&e.event_id) || !self.allowed(&d, e.at_unix_ms) {
             return None;
         }
         self.last = Some((e.at_unix_ms, d.severity));
@@ -250,7 +286,7 @@ mod tests {
 
     fn on() -> Notices {
         let mut n = Notices::default();
-        assert!(n.set_enabled(true).is_none());
+        assert!(n.set_enabled(true).is_empty());
         n
     }
 
@@ -296,7 +332,7 @@ mod tests {
         let (mut n, l) = (Notices::default(), city());
         n.set_enabled(false);
         assert!(n.on_event(&pressure(T, "critical"), &l).is_none());
-        assert!(n.set_enabled(true).is_none(), "nothing saved up");
+        assert!(n.set_enabled(true).is_empty(), "nothing saved up");
         // And a muted one doesn't use up the rate limit.
         assert!(n.on_event(&pressure(T + 1000, "critical"), &l).is_some());
     }
@@ -307,11 +343,11 @@ mod tests {
         let disk = ev(T, EventKind::DiskLow { disk_free_bytes: 14 * GB });
         let mut n = Notices::default();
         assert!(n.on_event(&disk, &l).is_none());
-        assert_eq!(n.set_enabled(true).unwrap().text, "The disk is nearly full: 14.0 GB left.");
-        assert!(n.set_enabled(true).is_none(), "sent once");
+        assert_eq!(n.set_enabled(true)[0].text, "The disk is nearly full: 14.0 GB left.");
+        assert!(n.set_enabled(true).is_empty(), "sent once");
         let mut muted = Notices::default();
         muted.on_event(&disk, &l);
-        assert!(muted.set_enabled(false).is_none());
+        assert!(muted.set_enabled(false).is_empty());
     }
 
     #[test]
@@ -357,5 +393,41 @@ mod tests {
             build(&mut n, &l, T, 2.0, None);
         }
         assert!(build(&mut n, &l, T, 12.0, None).is_none());
+    }
+
+    fn fired(rule: serde_json::Value, pid: Option<u32>, value: Option<f64>, event: Option<CityEvent>) -> WatchFired {
+        use crate::collector::watches::{Matched, Watch};
+        let watch = Watch { watch_id: "w1".into(), label: "label".into(), rule: serde_json::from_value(rule).unwrap(), cooldown_s: 900, enabled: true };
+        WatchFired { watch_id: "w1".into(), at_unix_ms: T, matched: Matched { pid, value }, watch, event }
+    }
+
+    #[test]
+    fn watches_say_what_was_measured() {
+        let l = city();
+        let text = |rule, pid, v| on().on_watch(&fired(rule, pid, Some(v), None), &l).unwrap().text;
+        let up = serde_json::json!({ "metric": "upload_bytes_total", "value": 1.0, "window_s": 600 });
+        let f = on().on_watch(&fired(up, Some(10), Some(110.0 * 1024.0 * 1024.0), None), &l).unwrap();
+        assert_eq!(f.text, "Google Chrome has uploaded 110 MB in the last 10 minutes.");
+        assert_eq!((f.source, f.watch_id.as_deref()), ("watch", Some("w1")));
+        assert_eq!(f.focus, Some(Focus { target: "building", id: StopId::Pid(10) }));
+        assert_eq!(text(serde_json::json!({ "metric": "cpu_percent", "value": 1.0, "window_s": 300 }), Some(20), 85.0), "Terminal has averaged 85% CPU over the last 5 minutes.");
+        assert_eq!(text(serde_json::json!({ "metric": "cpu_percent", "value": 1.0, "window_s": 60 }), Some(20), 85.0), "Terminal has averaged 85% CPU over the last minute.");
+        assert_eq!(text(serde_json::json!({ "metric": "memory_bytes", "value": 1.0 }), Some(10), 9.0 * GB as f64), "Google Chrome is using 9.0 GB of memory.");
+        assert_eq!(text(serde_json::json!({ "metric": "battery_percent", "op": "<", "value": 20.0 }), None, 19.0), "The battery is at 19%.");
+    }
+
+    #[test]
+    fn watches_get_through_mute_and_the_city_doesnt_repeat_them() {
+        let (l, e) = (city(), crash(T, "Notes", None));
+        let f = fired(serde_json::json!({ "metric": "event", "event_type": "crash" }), None, None, Some(e.clone()));
+        let mut n = Notices::default();
+        n.set_enabled(false);
+        assert_eq!(n.on_watch(&f, &l).unwrap().text, "Notes crashed.");
+        let mut n = on();
+        assert!(n.on_watch(&f, &l).is_some());
+        assert!(n.on_event(&e, &l).is_none(), "already said");
+        let mut early = Notices::default();
+        assert!(early.on_watch(&f, &l).is_none());
+        assert_eq!(early.set_enabled(false).len(), 1, "waits for the window, muted or not");
     }
 }

@@ -25,6 +25,7 @@ pub mod spikes;
 pub mod terminals;
 pub mod traffic;
 pub mod vitals;
+pub mod watches;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, mpsc};
@@ -245,6 +246,8 @@ pub enum Output {
     CityEvent(CityEvent),
     FeatureOff(FeatureOff),
     Connections(network::Connections),
+    /// A watch the user set matched.
+    WatchFired(Box<watches::WatchFired>),
 }
 
 /// Vitals go out every this many ticks (5 ticks of 200 ms: about once a second).
@@ -265,9 +268,15 @@ fn memory_total_bytes() -> Option<u64> {
 pub struct Handle {
     resync: mpsc::Sender<()>,
     latest: Arc<Mutex<Latest>>,
+    watches: Arc<Mutex<watches::Engine>>,
 }
 
 impl Handle {
+    /// The watch rule engine, for the watch commands.
+    pub fn watches(&self) -> std::sync::MutexGuard<'_, watches::Engine> {
+        self.watches.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     pub fn resync(&self) {
         let _ = self.resync.send(());
     }
@@ -292,6 +301,8 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
     let (tx, rx) = mpsc::channel::<()>();
     let c = Collector::new();
     let latest = c.latest.clone();
+    let watches = Arc::new(Mutex::new(watches::Engine::default()));
+    let engine = watches.clone();
     std::thread::Builder::new()
         .name("collector".into())
         .spawn(move || {
@@ -320,6 +331,8 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                 }
             }
             let mut next = Instant::now() + TICK;
+            let mut last_vitals: Option<Vitals> = None;
+            let mut moved = None;
             loop {
                 std::thread::sleep(next.saturating_duration_since(Instant::now()));
                 next += TICK;
@@ -337,11 +350,15 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                 {
                     return;
                 }
+                let mut fired = Vec::new();
                 for e in c.take_events() {
+                    fired.extend(watch(&engine, &c, |w, l| w.on_event(&e, &l.records)));
                     if !emit(Output::CityEvent(e)) {
                         return;
                     }
                 }
+                let traffic: Option<Vec<watches::Moved>> = moved.take();
+                fired.extend(watch(&engine, &c, |w, l| w.tick(now_ms(), &l.records, last_vitals.as_ref(), traffic.as_deref())));
                 n += 1;
                 if n.is_multiple_of(VITALS_EVERY) {
                     let r = vitals::read();
@@ -352,6 +369,7 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                         if let Ok(mut l) = c.latest.lock() {
                             l.remember(&e);
                         }
+                        fired.extend(watch(&engine, &c, |w, l| w.on_event(&e, &l.records)));
                         if !emit(Output::CityEvent(e)) {
                             return;
                         }
@@ -374,6 +392,7 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                         disk_free_bytes: r.disk_free_bytes,
                         disk_total_bytes: r.disk_total_bytes,
                     };
+                    last_vitals = Some(v.clone());
                     if !emit(Output::Vitals(v)) {
                         return;
                     }
@@ -382,14 +401,32 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                     if let Ok(mut l) = c.latest.lock() {
                         l.connections = Some(conns.clone());
                     }
+                    moved = net.take_moved();
                     if !emit(Output::Connections(conns)) {
+                        return;
+                    }
+                }
+                for f in fired {
+                    if !emit(Output::WatchFired(Box::new(f))) {
                         return;
                     }
                 }
             }
         })
         .expect("spawn collector thread");
-    Handle { resync: tx, latest }
+    Handle { resync: tx, latest, watches }
+}
+
+/// Runs the watch engine against the newest records. Nothing fires if either lock is poisoned.
+fn watch(
+    engine: &Mutex<watches::Engine>,
+    c: &Collector,
+    f: impl FnOnce(&mut watches::Engine, &Latest) -> Vec<watches::WatchFired>,
+) -> Vec<watches::WatchFired> {
+    match (engine.lock(), c.latest.lock()) {
+        (Ok(mut w), Ok(l)) => f(&mut w, &l),
+        _ => Vec::new(),
+    }
 }
 
 fn latest_pids(c: &Collector) -> Vec<u32> {
@@ -535,7 +572,7 @@ mod tests {
                     last_tick = d.tick;
                 }
                 Ok(Output::Snapshot(_)) => resynced = true,
-                Ok(Output::Vitals(_) | Output::CityEvent(_) | Output::FeatureOff(_) | Output::Connections(_)) | Err(_) => {}
+                Ok(Output::Vitals(_) | Output::CityEvent(_) | Output::FeatureOff(_) | Output::Connections(_) | Output::WatchFired(_)) | Err(_) => {}
             }
         }
         assert!(resynced, "resync produced a snapshot");

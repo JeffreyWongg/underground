@@ -2,5 +2,6 @@
 //! Lane: guide.
 
 pub mod notices;
+pub mod watching;
 pub mod why;
 pub mod words;

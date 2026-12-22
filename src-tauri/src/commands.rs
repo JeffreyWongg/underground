@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::collector;
+use crate::collector::watches::{Rule, Watch};
 use crate::guide::notices::Notices;
 use crate::guide::why;
 
@@ -58,9 +59,29 @@ pub fn why_chain(collector: State<'_, collector::Handle>, target: String, id: se
 pub fn set_settings(app: AppHandle, state: State<'_, Arc<Mutex<Notices>>>, notices: Option<bool>) -> Result<serde_json::Value, String> {
     if let Some(on) = notices {
         let waiting = state.lock().map_err(|e| e.to_string())?.set_enabled(on);
-        if let Some(n) = waiting {
+        for n in waiting {
             app.emit("notice", n).map_err(|e| e.to_string())?;
         }
     }
+    Ok(serde_json::json!({ "ok": true }))
+}
+
+/// `create_watch`: stores the watch and starts checking it, or says why the rule won't work. macOS
+/// asks about notifications the first time, when it's clear what they're for.
+#[tauri::command(rename_all = "snake_case")]
+pub fn create_watch(collector: State<'_, collector::Handle>, label: String, rule: Rule, cooldown_s: u64) -> Result<Watch, String> {
+    let w = collector.watches().create(&label, rule, cooldown_s)?;
+    crate::notify::ask();
+    Ok(w)
+}
+
+#[tauri::command]
+pub fn list_watches(collector: State<'_, collector::Handle>) -> Vec<Watch> {
+    collector.watches().list()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn remove_watch(collector: State<'_, collector::Handle>, watch_id: String) -> Result<serde_json::Value, String> {
+    collector.watches().remove(&watch_id)?;
     Ok(serde_json::json!({ "ok": true }))
 }
