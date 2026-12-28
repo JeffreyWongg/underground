@@ -1,4 +1,4 @@
-// Where the handwritten labels go (the pure part): beside the drawing, each with a pointer to its
+// Where the labels go (the pure part): beside the drawing, each with a pointer to its
 // place, sorted so the pointers don't cross; or right over their places once the camera is close.
 
 export interface Anchor {
@@ -19,10 +19,15 @@ export interface Spot {
 /** Room per label in a column. */
 export const ROW = 46;
 
-/** `boardX`: where the drawing starts and ends on screen. Columns stand just outside it when there's room. */
-export function arrange(anchors: Anchor[], width: number, height: number, boardX: [number, number], labelW = 170): Spot[] {
-  const room = boardX[0] > -width * 0.25 && boardX[1] < width * 1.25 && boardX[1] - boardX[0] < width * 1.15;
-  const max = Math.floor((height - 40) / ROW);
+/** Room a label needs beside the drawing. */
+export const LABEL_W = 176;
+
+/** `boardX`: where the drawing starts and ends on screen. Columns stand just outside it, between
+ * `top` and `bottom` px of the edges (the corner notes are there). No room beside it, or the camera
+ * is close: labels sit on their places instead, never half over the drawing. */
+export function arrange(anchors: Anchor[], width: number, height: number, boardX: [number, number], top = 20, bottom = 20): Spot[] {
+  const room = boardX[0] >= LABEL_W - 20 && boardX[1] <= width - LABEL_W + 20;
+  const max = Math.floor((height - top - bottom) / ROW);
   if (!room || anchors.length > max * 2) return anchors.map((a) => ({ key: a.key, side: "over", x: a.x, y: a.y }));
   // Split by where they are, evenly enough that neither column overflows.
   const byX = [...anchors].sort((a, b) => a.x - b.x);
@@ -34,9 +39,9 @@ export function arrange(anchors: Anchor[], width: number, height: number, boardX
     const s = [...list].sort((a, b) => a.y - b.y);
     const ys = s.map((a) => a.y);
     // Push down until nothing overlaps, then back up off the bottom.
-    for (let i = 0; i < ys.length; i++) ys[i] = Math.max(ys[i], i ? ys[i - 1] + ROW : 30);
-    for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i === ys.length - 1 ? height - 34 : ys[i + 1] - ROW);
-    const x = side === "left" ? Math.max(labelW, Math.min(width * 0.24, boardX[0] - 14)) : Math.min(width - labelW, Math.max(width * 0.76, boardX[1] + 14));
+    for (let i = 0; i < ys.length; i++) ys[i] = Math.max(ys[i], i ? ys[i - 1] + ROW : top + ROW / 2);
+    for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i === ys.length - 1 ? height - bottom - ROW / 2 : ys[i + 1] - ROW);
+    const x = side === "left" ? boardX[0] - 14 : boardX[1] + 14;
     // Two pointers that cross get shorter when their labels trade places.
     for (let again = true, n = 0; again && n < 20; n++) {
       again = false;

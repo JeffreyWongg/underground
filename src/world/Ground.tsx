@@ -118,8 +118,8 @@ const boardFragment = /* glsl */ `
       vec2 mid = (uBoardAt.xy + uBoardAt.zw) * 0.5;
       float r = length(p - mid);
       float reach = uCrack * (length(uBoardAt.zw - uBoardAt.xy) * 0.5 + 10.0);
-      float k = max(crackLines(p / 4.5 + 3.1), crackLines(p / 11.0 - 5.7)) * (1.0 - smoothstep(reach * 0.7, reach, r));
-      col = mix(col, uInk, k * 0.85);
+      float k = max(crackLines(p / 4.5 + 3.1), 0.7 * crackLines(p / 7.0 - 5.7)) * (1.0 - smoothstep(reach * 0.7, reach, r));
+      col = mix(col, uInk, k * 0.6);
     }
 
     // Ripples: a pen ring spreading from a building. Disk reads and writes in its own way, a

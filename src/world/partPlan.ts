@@ -175,14 +175,14 @@ export function cablePath(f: Pick<Flow, "from" | "to" | "kind">, regions: Region
 /** The clouds stand in a row in front of the board, first come nearest the middle of the row. */
 export const CLOUD_GAP = 11;
 export function cloudSpot(slot: number, board: Rect): P2 {
-  const n = Math.max(1, Math.floor((board.x1 - board.x0) / CLOUD_GAP));
+  const n = Math.max(1, Math.floor((board.x1 - board.x0) * 0.85 / CLOUD_GAP));
   const row = Math.floor(slot / n);
   const k = slot % n;
   const off = k % 2 ? (k + 1) / 2 : -k / 2;
-  const mid = board.x0 + (board.x1 - board.x0) * 0.5;
+  const mid = board.x0 + (board.x1 - board.x0) * 0.56;
   let x = mid + off * CLOUD_GAP;
   // Off one end of the row: carry on at the other.
-  if (x < board.x0 + 3) x += n * CLOUD_GAP;
+  if (x < board.x0 + (board.x1 - board.x0) * 0.13) x += n * CLOUD_GAP;
   if (x > board.x1) x -= n * CLOUD_GAP;
   return [x + row * 5, board.z1 + 10 + row * 8];
 }
