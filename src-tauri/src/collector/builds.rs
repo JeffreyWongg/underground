@@ -11,7 +11,7 @@
 //! `exit_status` is always `null`: macOS only tells a process's parent how it exited, and we're
 //! not the parent (CONTRACTS.md allows `null` when unreadable).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use super::record::{CityEvent, EventKind, ProcessRecord};
 
@@ -59,15 +59,16 @@ struct Active {
 pub struct BuildDetector<F: FnMut(u32) -> Option<Vec<String>>> {
     read_args: F,
     active: HashMap<u32, Active>,
-    /// (pid, start time) already looked at, so each process is classified once.
-    seen: HashSet<(u32, Option<u64>)>,
+    /// (pid, start time) already looked at, and its name then. A process can turn into another
+    /// program (`npm` starts as `env`, a shell command as `zsh`), so a new name is looked at again.
+    seen: HashMap<(u32, Option<u64>), String>,
     next_id: u64,
     first: bool,
 }
 
 impl<F: FnMut(u32) -> Option<Vec<String>>> BuildDetector<F> {
     pub fn new(read_args: F) -> Self {
-        Self { read_args, active: HashMap::new(), seen: HashSet::new(), next_id: 0, first: true }
+        Self { read_args, active: HashMap::new(), seen: HashMap::new(), next_id: 0, first: true }
     }
 
     fn id(&mut self) -> String {
@@ -127,14 +128,17 @@ impl<F: FnMut(u32) -> Option<Vec<String>>> BuildDetector<F> {
             });
         }
         // A pid that left also leaves `seen`, so a reused pid is looked at again.
-        self.seen.retain(|(pid, _)| procs.contains_key(pid));
+        self.seen.retain(|(pid, _), _| procs.contains_key(pid));
 
         // Started: new processes, parents before children so nested tools count once.
         let mut fresh: Vec<&ProcessRecord> =
-            procs.values().filter(|p| !self.seen.contains(&(p.pid, p.started_at_unix_s))).collect();
+            procs.values().filter(|p| self.seen.get(&(p.pid, p.started_at_unix_s)) != Some(&p.name)).collect();
         fresh.sort_by_key(|p| (p.started_at_unix_s.unwrap_or(u64::MAX), p.pid));
         for p in fresh {
-            self.seen.insert((p.pid, p.started_at_unix_s));
+            self.seen.insert((p.pid, p.started_at_unix_s), p.name.clone());
+            if self.active.contains_key(&p.pid) {
+                continue; // a build that renamed itself
+            }
             let tool: Option<String> = if BY_NAME.contains(&p.name.as_str()) {
                 Some(p.name.clone())
             } else if JS_HOSTS.contains(&p.name.as_str()) {
@@ -313,6 +317,17 @@ mod tests {
         d.update(&map(vec![]), 0);
         let ev = d.update(&map(vec![rec(30, 10, "node", "/n/node"), rec(31, 10, "node", "/n/node"), rec(32, 10, "node", "/n/node")]), 500);
         assert_eq!(kinds(&ev), vec!["start npm 30"]);
+    }
+
+    #[test]
+    fn a_program_that_turns_into_another_is_looked_at_again() {
+        // `npm` is a script run through /usr/bin/env, which then becomes node.
+        let mut d = BuildDetector::new(|_| Some(s(&["node", "/opt/homebrew/bin/npm", "install"])));
+        d.update(&map(vec![]), 0);
+        assert!(d.update(&map(vec![rec(7, 1, "env", "/usr/bin/env")]), 200).is_empty());
+        assert_eq!(d.update(&map(vec![rec(7, 1, "node", "/opt/homebrew/bin/node")]), 400).len(), 1);
+        // Renaming itself mid-way doesn't start a second build.
+        assert!(d.update(&map(vec![rec(7, 1, "npm", "/opt/homebrew/bin/node")]), 600).is_empty());
     }
 
     #[test]
