@@ -3,6 +3,8 @@
 
 import type { CityStore } from "../app/cityStore";
 import type { Locate, Site } from "./camera";
+import { PARTS } from "./partPlan";
+import type { Part } from "./theme";
 import type { CityRenderer } from "./cityRenderer";
 import { crashSites } from "./Crashes";
 
@@ -11,7 +13,8 @@ export function makeLocate(renderer: CityRenderer, store: CityStore): Locate {
     const s = renderer.siteOf(pid);
     return s ? { x: s.x, z: s.z, height: s.height, size: Math.max(s.w, s.d) } : null;
   };
-  const wholeCity = (): Site => ({ x: 0, z: 0, height: 2, size: renderer.layout.cityRadius * 0.7 });
+  const mid = () => ({ x: (renderer.board.x0 + renderer.board.x1) / 2, z: (renderer.board.z0 + renderer.board.z1) / 2 });
+  const wholeCity = (): Site => ({ ...mid(), height: 2, size: renderer.layout.cityRadius * 0.7 });
 
   return (t) => {
     if (!renderer.ready) return null;
@@ -20,6 +23,10 @@ export function makeLocate(renderer: CityRenderer, store: CityStore): Locate {
         return typeof t.id === "number" ? building(t.id) : null;
       case "destination":
         return renderer.destinationSites.get(String(t.id)) ?? null;
+      case "part": {
+        const r = PARTS[t.id as Part];
+        return r ? { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, height: 3, size: r.x1 - r.x0 } : null;
+      }
       case "district": {
         const r = renderer.regions.find((q) => q.district === t.id);
         if (!r) return null;

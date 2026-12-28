@@ -23,13 +23,13 @@ export function HoverCard({ store, hover }: { store: CityStore; hover: Hover | n
   if (!hover || !p) return null;
   const left = Math.min(hover.x + 16, window.innerWidth - 280);
   const top = Math.min(hover.y + 16, window.innerHeight - 120);
-  const district = DISTRICT_LABEL[p.district].toLowerCase();
+  const district = DISTRICT_LABEL[p.district];
 
   return (
     <div className="panel hover-card" style={{ left, top }}>
       <div className="hover-name">{p.name}</div>
       <div className="hover-sub">
-        {district} district{p.group_id !== p.pid && store.processes.get(p.group_id) ? ` · part of ${store.processes.get(p.group_id)!.name}` : ""}
+        {district}{p.group_id !== p.pid && store.processes.get(p.group_id) ? ` · part of ${store.processes.get(p.group_id)!.name}` : ""}
       </div>
       {(p.memory_bytes != null || p.cpu_percent != null) && (
         <div className="hover-nums num">

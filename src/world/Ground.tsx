@@ -1,59 +1,70 @@
-// The ground: one dark slab (the die) floating in the void, finely ruled like the rows of cells on
-// a chip, with a tint of each district's hue where it works. Cracks, ripples and night are drawn
-// here too. District outlines float just above the wires.
+// The desk and the board on it. The desk is dotted notebook paper; the board is a lighter sheet
+// with a pencilled, tinted patch for every neighbourhood and part. Cracks and ripples are drawn
+// here too, in ink.
 
-import { useMemo, useRef, type RefObject } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DISTRICTS } from "../app/contracts";
 import type { CityStore } from "../app/cityStore";
-import { BLOCK, PLAZA_R } from "./layout";
 import type { CityRenderer } from "./cityRenderer";
-import { glowFor } from "./styles";
-import { DIE, DIE_H, DISTRICT_HUE, HAZE, theme } from "./theme";
-import { RIPPLES, RIPPLE_LIFE_S, RIPPLE_SPEED, type Ripples } from "./ripples";
 import type { Climate } from "./climate";
+import { BOARD, DOTS, HEAT, INK, INK_GLSL, PAPER, ink, inkMaterial, tone } from "./ink";
+import { PARTS, PART_LIST } from "./partPlan";
+import { RIPPLES, RIPPLE_LIFE_S, RIPPLE_SPEED, type Ripples } from "./ripples";
+import { BOARD_H, DISTRICT_HUE, PART_HUE } from "./theme";
 
 /** A number as a GLSL float literal. */
 const glf = (n: number) => n.toFixed(3);
 const D = DISTRICTS.length;
+const N = D + PART_LIST.length;
 
 const vertex = /* glsl */ `
   varying vec3 vWorld;
-  varying vec3 vN;
-  #include <fog_pars_vertex>
   void main() {
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorld = wp.xyz;
-    vN = normal;
-    vec4 mvPosition = viewMatrix * wp;
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
 
-const fragment = /* glsl */ `
-  uniform vec4 uReg[${D}]; // x0, z0, x1, z1
-  uniform vec3 uHue[${D}];
-  uniform float uAct[${D}];
-  uniform vec4 uDie;
-  uniform float uTime;
-  uniform vec3 uNight;
-  uniform vec3 uDieCol;
-  uniform vec3 uSlate;
-  uniform vec3 uFogTone;
+const deskFragment = /* glsl */ `
+  uniform vec3 uPaper;
+  uniform vec3 uDots;
+  uniform vec3 uInk;
+  uniform vec4 uBoardAt;
+  varying vec3 vWorld;
+  ${INK_GLSL}
+  void main() {
+    vec2 p = vWorld.xz;
+    float px = max(length(fwidth(p)), 1e-5);
+    float sp = 1.6 * exp2(max(0.0, ceil(log2(px * 16.0 / 1.6))));
+    float d = length((fract(p / sp) - 0.5) * sp);
+    float dotty = 1.0 - smoothstep(0.7 * uDpr * px * 0.7, 1.5 * uDpr * px * 0.7, d);
+    vec3 col = mix(uPaper, uDots, dotty * smoothstep(0.5, 0.1, px));
+    // The board's shadow: a strip of hatching to its east and south.
+    vec2 q = p - vec2(1.5, 1.1);
+    vec2 e = min(q - uBoardAt.xy, uBoardAt.zw - q);
+    col = mix(col, uInk, hatch(vec2(p.x, -p.y), 0.35) * 0.4 * step(0.0, min(e.x, e.y)));
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+const boardFragment = /* glsl */ `
+  uniform vec4 uPatch[${N}]; // x0, z0, x1, z1
+  uniform vec3 uHue[${N}];
+  uniform vec4 uBoardAt;
+  uniform vec3 uBoard;
+  uniform vec3 uInk;
   uniform vec3 uHeat;
+  uniform float uTime;
   uniform vec4 uRip[${RIPPLES}];
   uniform float uRipKind[${RIPPLES}];
   uniform float uCrack;
-  uniform float uDay;
   varying vec3 vWorld;
-  varying vec3 vN;
-  #include <fog_pars_fragment>
-
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 19.19)); }
-
+  ${INK_GLSL}
+  vec2 ihash2(vec2 p) { return vec2(ihash(p), ihash(p + 19.19)); }
   // Cracks in the board: the edges of a jittered cell pattern (distance to the second-nearest
   // point minus the nearest), kept on about half the cells so they read as fractures, not a grid.
   float crackLines(vec2 p) {
@@ -64,82 +75,55 @@ const fragment = /* glsl */ `
     for (int y = -1; y <= 1; y++)
       for (int x = -1; x <= 1; x++) {
         vec2 o = vec2(float(x), float(y));
-        vec2 q = o + hash2(g + o) * 0.9 - f;
+        vec2 q = o + ihash2(g + o) * 0.9 - f;
         float d = dot(q, q);
         if (d < d1) { d2 = d1; d1 = d; id1 = g + o; }
         else if (d < d2) { d2 = d; }
       }
     float e = sqrt(d2) - sqrt(d1);
-    float w = 0.035 + 0.03 * hash(id1 + 7.0);
+    float w = 0.035 + 0.03 * ihash(id1 + 7.0);
     float aa = fwidth(e) * 1.2;
-    return (1.0 - smoothstep(w - aa, w + aa, e)) * step(0.45, hash(id1 + 3.0));
+    return (1.0 - smoothstep(w - aa, w + aa, e)) * step(0.45, ihash(id1 + 3.0));
   }
 
-  // A thin line: distance d from its centre, half-width w, anti-aliased.
-  float line(float d, float w) {
-    float aa = fwidth(d) * 1.2;
-    return 1.0 - smoothstep(w - aa, w + aa, abs(d));
-  }
-
-
-  // Repeating hairlines every s units, fading out before they'd shimmer.
-  float rule(float v, float s, float w) {
-    float k = v / s;
-    float d = abs(fract(k + 0.5) - 0.5) * s;
-    float aa = fwidth(v);
-    return (1.0 - smoothstep(w, w + aa * 1.3, d)) * (1.0 - smoothstep(s * 0.25, s * 0.6, aa));
-  }
 
   void main() {
     vec2 p = vWorld.xz;
-    vec3 col = uDieCol;
-    float gLine = 0.0;
-    vec3 hue = uFogTone;
-    if (vN.y < 0.5) {
-      // The slab's cut side: layers, with a lit top edge.
-      float up = -vWorld.y / ${glf(DIE_H)};
-      col = uSlate * (0.5 - 0.3 * up) + uSlate * 0.5 * (1.0 - smoothstep(0.0, 0.06, up));
-      col += uSlate * 0.25 * rule(vWorld.y, 0.22, 0.01);
-    } else {
-      float act = 0.0;
-      for (int i = 0; i < ${D}; i++) {
-        vec4 q = uReg[i];
-        if (p.x >= q.x && p.x <= q.z && p.y >= q.y && p.y <= q.w) { hue = uHue[i]; act = uAct[i]; }
-      }
-      // Rows of cells inside the blocks; the streets between them are bare routing channel.
-      vec2 b = abs(fract(p / ${glf(BLOCK)}) - 0.5) * ${glf(BLOCK)}; // 2.5 at a street's centre line
-      float block = 1.0 - step(1.98, max(b.x, b.y));
-      float cells = rule(p.y, 0.2083, 0.005);
-      gLine = cells * block;
-      col = mix(uDieCol * 0.8, uDieCol * 1.15 + hue * 0.004, block);
-      col += (uSlate * 0.35 + hue * (0.02 + 0.07 * act)) * gLine;
-      // Under the processor.
-      if (max(abs(p.x), abs(p.y)) < ${glf(PLAZA_R)}) {
-        gLine = max(rule(p.x, 0.25, 0.012), rule(p.y, 0.25, 0.012));
-        col = uDieCol + uSlate * 0.5 * gLine;
-      }
-      // The die's rim.
-      vec2 e = min(p - uDie.xy, uDie.zw - p);
-      float rim = min(e.x, e.y);
-      col = mix(col, uSlate * 0.9, 1.0 - smoothstep(0.1, 0.1 + fwidth(rim) * 1.5, abs(rim - 0.5) ));
+    float px = max(length(fwidth(p)) * 0.7071, 1e-5);
+    float pen = uDpr * px;
+    vec3 col = uBoard;
+    vec2 wob = vec2(inoise(p * 0.55), inoise(p * 0.55 + 31.0)) - 0.5;
+    for (int i = 0; i < ${N}; i++) {
+      vec4 q = uPatch[i];
+      if (q.z <= q.x) continue;
+      // Pulled in from the border, so neighbours' outlines run side by side.
+      vec2 a = min(p + wob * 0.16 - q.xy, q.zw - p - wob * 0.16) - 0.35;
+      float e = min(a.x, a.y);
+      vec2 b = min(p - wob.yx * 0.22 - q.xy, q.zw - p + wob.yx * 0.22) - 0.35;
+      float e2 = min(b.x, b.y);
+      float inside = smoothstep(-pen, pen, e);
+      vec3 wash = mix(uBoard, uHue[i], 0.085 + 0.03 * inoise(p * 0.35));
+      col = mix(col, wash, inside);
+      float outline = 1.0 - smoothstep(0.8 * pen, 1.6 * pen, abs(e));
+      outline = max(outline, 0.55 * (1.0 - smoothstep(0.5 * pen, 1.2 * pen, abs(e2))));
+      col = mix(col, uHue[i], outline * 0.9);
     }
+    // A mounting hole in each corner, like the real thing.
+    vec2 c = min(p - uBoardAt.xy, uBoardAt.zw - p);
+    float hole = abs(length(c - 1.0) - 0.42);
+    col = mix(col, uInk, 1.0 - smoothstep(0.7 * pen, 1.5 * pen, hole));
 
-    // Night (battery nearly empty): the slab darkens; ripples added below don't.
-    col *= mix(0.55, 1.0, uDay);
-
-    // Disk nearly full: cracks spread out from the middle of the city as free space runs out.
-    // Dark fissures with a faint copper glow deep inside.
+    // Disk nearly full: cracks spread from the middle.
     if (uCrack > 0.001) {
-      float reach = uCrack * (length(uDie.zw - uDie.xy) * 0.5 + 20.0);
-      float mask = 1.0 - smoothstep(reach * 0.7, reach, length(p));
-      float wobble = 0.5 + 0.5 * sin(atan(p.y, p.x) * 7.0 + length(p) * 0.15);
-      float c = max(crackLines(p / 4.5 + 3.1), crackLines(p / 11.0 - 5.7) * wobble) * mask;
-      col = mix(col, uNight * 0.35, c * 0.9);
-      col += uHeat * 0.05 * c * c;
+      vec2 mid = (uBoardAt.xy + uBoardAt.zw) * 0.5;
+      float r = length(p - mid);
+      float reach = uCrack * (length(uBoardAt.zw - uBoardAt.xy) * 0.5 + 10.0);
+      float k = max(crackLines(p / 4.5 + 3.1), crackLines(p / 11.0 - 5.7)) * (1.0 - smoothstep(reach * 0.7, reach, r));
+      col = mix(col, uInk, k * 0.85);
     }
 
-    // Ripples (ripples.ts): disk reads (Signal) and writes (Heat) spread outward from a building;
-    // a birth sends one bright ring out; a death pulls a dim one in.
+    // Ripples: a pen ring spreading from a building. Disk reads and writes in its own way, a
+    // birth's ring going out, a death's closing in.
     for (int i = 0; i < ${RIPPLES}; i++) {
       vec4 rp = uRip[i];
       if (rp.w <= 0.0) continue;
@@ -148,218 +132,79 @@ const fragment = /* glsl */ `
       float speed = kind == 0 ? ${glf(RIPPLE_SPEED[0])} : kind == 1 ? ${glf(RIPPLE_SPEED[1])} : kind == 2 ? ${glf(RIPPLE_SPEED[2])} : ${glf(RIPPLE_SPEED[3])};
       float age = uTime - rp.z;
       if (age < 0.0 || age > life) continue;
-      float d = length(p - rp.xy);
+      float d = length(p - rp.xy) + wob.x * 0.25;
       float rad = kind == 3 ? max(0.0, 3.0 - age * speed) : age * speed;
-      float w = 0.3 + 0.35 * age;
-      float band = exp(-((d - rad) * (d - rad)) / (w * w));
-      float fade = (1.0 - age / life) * (1.0 - age / life);
-      vec3 c = kind == 1 ? uHeat : kind == 3 ? uFogTone : hue;
-      float k = kind == 3 ? 0.45 : kind == 2 ? 1.3 : 1.0;
-      col += c * band * fade * rp.w * k * (0.12 + 1.1 * gLine);
+      float fade = 1.0 - age / life;
+      float ring = 1.0 - smoothstep(0.8 * pen, 1.7 * pen, abs(d - rad));
+      col = mix(col, kind == 1 ? uHeat : uInk, ring * fade * rp.w * 0.8);
     }
-
-
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
-    #include <fog_fragment>
   }
 `;
 
-/** District outlines float this high: over the wires, at the feet of the buildings. */
-const OUTLINE_Y = 1.25;
-
-export function Ground({
-  store,
-  renderer,
-  ripples,
-  climate,
-  labelEls,
-}: {
-  store: CityStore;
-  renderer: CityRenderer;
-  ripples: Ripples;
-  climate: Climate;
-  /** The labels, in DISTRICTS order: plain page elements, kept over their district (crisp at any zoom). */
-  labelEls: RefObject<Array<HTMLElement | null>>;
-}) {
-  const activity = useRef(new Float32Array(D));
-  const rects = useRef(DISTRICTS.map(() => new THREE.Vector4()));
-  const die = useRef(new THREE.Vector4());
+export function Ground({ store, renderer, ripples, climate }: { store: CityStore; renderer: CityRenderer; ripples: Ripples; climate: Climate }) {
   const settled = useRef<unknown>(null);
+  const top = useRef<THREE.Mesh>(null);
   const slab = useRef<THREE.Mesh>(null);
-  const at = useMemo(() => new THREE.Vector3(), []);
-  const m4 = useMemo(() => new THREE.Matrix4(), []);
-
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: vertex,
-        fragmentShader: fragment,
-        fog: true,
-        toneMapped: false,
-        uniforms: THREE.UniformsUtils.merge([
-          THREE.UniformsLib.fog,
-          {
-            uReg: { value: DISTRICTS.map(() => new THREE.Vector4()) },
-            uHue: { value: DISTRICTS.map((d) => new THREE.Color(DISTRICT_HUE[d])) },
-            uAct: { value: new Array(D).fill(0) },
-            uDie: { value: new THREE.Vector4() },
-            uNight: { value: new THREE.Color(theme.night) },
-            uDieCol: { value: new THREE.Color(DIE) },
-            uSlate: { value: new THREE.Color(theme.concrete) },
-            uFogTone: { value: new THREE.Color(theme.fog) },
-            uHeat: { value: new THREE.Color(theme.heat) },
-            uTime: { value: 0 },
-            uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4()) },
-            uRipKind: { value: new Array(RIPPLES).fill(0) },
-            uCrack: { value: 0 },
-            uDay: { value: 1 },
-          },
-        ]),
+  const m = useMemo(() => {
+    const at = { value: new THREE.Vector4() };
+    const basic = { vertexShader: vertex, toneMapped: false };
+    return {
+      at,
+      desk: new THREE.ShaderMaterial({ ...basic, fragmentShader: deskFragment, uniforms: { uPaper: PAPER, uDots: DOTS, uInk: INK, uDpr: ink.uDpr, uBoardAt: at } }),
+      board: new THREE.ShaderMaterial({
+        ...basic,
+        fragmentShader: boardFragment,
+        uniforms: {
+          ...ink,
+          uBoard: BOARD,
+          uInk: INK,
+          uHeat: HEAT,
+          uBoardAt: at,
+          uPatch: { value: Array.from({ length: N }, () => new THREE.Vector4()) },
+          uHue: { value: [...DISTRICTS.map((d) => tone(DISTRICT_HUE[d]).value), ...PART_LIST.map((k) => tone(PART_HUE[k]).value)] },
+          uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4()) },
+          uRipKind: { value: new Array(RIPPLES).fill(0) },
+          uCrack: { value: 0 },
+        },
       }),
-    [],
-  );
-  const outlines = useMemo(() => {
-    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), D * 4);
-    m.frustumCulled = false;
-    m.raycast = () => {};
-    DISTRICTS.forEach((d, k) => {
-      for (let i = 0; i < 4; i++) m.setColorAt(k * 4 + i, new THREE.Color(DISTRICT_HUE[d]).multiplyScalar(0.55));
-    });
-    return m;
+      side: inkMaterial(INK, { wash: 0.5 }),
+    };
   }, []);
 
-  useFrame(({ camera, clock, size }, dt) => {
+  useFrame(({ clock }, dt) => {
     if (!renderer.regions.length) return;
     // A new city snaps into place; one that grows eases.
     const a = settled.current === renderer.layout ? 1 - Math.exp(-dt / 0.3) : 1;
     settled.current = renderer.layout;
-    const u = material.uniforms;
-    u.uTime.value = clock.elapsedTime;
+    const u = m.board.uniforms;
     u.uCrack.value = climate.crack;
-    u.uDay.value = climate.daylight;
     ripples.update(clock.elapsedTime, dt, store.processes.values(), (pid) => renderer.siteOf(pid));
     for (let i = 0; i < RIPPLES; i++) {
       (u.uRip.value[i] as THREE.Vector4).fromArray(ripples.data, i * 4);
       u.uRipKind.value[i] = ripples.kind[i];
     }
-
-    const cpu = new Float32Array(D);
-    for (const p of store.processes.values()) cpu[DISTRICTS.indexOf(p.district)] += p.cpu_percent ?? 0;
-    const q = renderer.die;
-    die.current.lerp(new THREE.Vector4(q.x0, q.z0, q.x1, q.z1), a);
-    (u.uDie.value as THREE.Vector4).copy(die.current);
-    const { x: x0, y: z0, z: x1, w: z1 } = die.current;
-    slab.current?.scale.set(x1 - x0, 1, z1 - z0);
-    slab.current?.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-
-    const thin = Math.max(0.035, camera.position.length() * 0.0009);
-    DISTRICTS.forEach((_, k) => {
-      activity.current[k] += (glowFor(cpu[k] / 4) - activity.current[k]) * (1 - Math.exp(-dt / 0.3));
-      u.uAct.value[k] = activity.current[k];
-      const r = renderer.regions[k];
-      const v = rects.current[k].lerp(new THREE.Vector4(r.x0, r.z0, r.x1, r.z1), a);
-      (u.uReg.value[k] as THREE.Vector4).copy(v);
-      // Pulled in a little, so neighbours' outlines run side by side.
-      const [l, t, rr, bb] = [v.x + 0.18, v.y + 0.18, v.z - 0.18, v.w - 0.18];
-      const bar = (i: number, x: number, z: number, w: number, d: number) => {
-        m4.makeScale(w, thin, d).setPosition(x, OUTLINE_Y, z);
-        outlines.setMatrixAt(k * 4 + i, m4);
-      };
-      bar(0, (l + rr) / 2, t, rr - l, thin);
-      bar(1, (l + rr) / 2, bb, rr - l, thin);
-      bar(2, l, (t + bb) / 2, thin, bb - t);
-      bar(3, rr, (t + bb) / 2, thin, bb - t);
-      // The label stands on the district's near edge, in front of its buildings.
-      const el = labelEls.current[k];
-      if (el) {
-        at.set((l + rr) / 2, OUTLINE_Y, bb).project(camera);
-        el.style.visibility = at.z < 1 && Math.abs(at.x) < 1.05 && Math.abs(at.y) < 1.05 ? "visible" : "hidden";
-        el.style.transform = `translate(${((at.x + 1) / 2) * size.width}px, ${((1 - at.y) / 2) * size.height}px) translate(-50%, -100%)`;
-      }
+    const q = renderer.board;
+    const at = m.at.value.lerp(new THREE.Vector4(q.x0, q.z0, q.x1, q.z1), a);
+    for (const mesh of [top.current, slab.current]) {
+      mesh?.scale.set(at.z - at.x, 1, at.w - at.y);
+      mesh?.position.set((at.x + at.z) / 2, 0, (at.y + at.w) / 2);
+    }
+    renderer.regions.forEach((r, k) => (u.uPatch.value[k] as THREE.Vector4).lerp(new THREE.Vector4(r.x0, r.z0, r.x1, r.z1), a));
+    PART_LIST.forEach((k, i) => {
+      const r = PARTS[k];
+      (u.uPatch.value[D + i] as THREE.Vector4).set(r.x0 - 0.35, r.z0 - 0.35, r.x1 + 0.35, r.z1 + 0.35);
     });
-    outlines.instanceMatrix.needsUpdate = true;
   });
 
+  const plane = useMemo(() => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), []);
+  const box = useMemo(() => new THREE.BoxGeometry(1, BOARD_H - 0.01, 1).translate(0, -BOARD_H / 2 - 0.005, 0), []);
   return (
     <group>
-      <mesh ref={slab} material={material}>
-        <primitive object={useMemo(() => new THREE.BoxGeometry(1, DIE_H, 1).translate(0, -DIE_H / 2, 0), [])} attach="geometry" />
-      </mesh>
-      <primitive object={outlines} />
+      <mesh geometry={plane} material={m.desk} position={[0, -BOARD_H, 0]} scale={[2400, 1, 2400]} />
+      <mesh ref={top} geometry={plane} material={m.board} />
+      <mesh ref={slab} geometry={box} material={m.side} />
     </group>
-  );
-}
-
-const skyVertex = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const skyFragment = /* glsl */ `
-  uniform vec3 uNight;
-  uniform vec3 uHorizon;
-  uniform vec3 uSun;
-  uniform vec3 uSunDir;
-  uniform float uDay;
-  uniform float uTime;
-  varying vec3 vDir;
-  float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-  void main() {
-    vec3 d = normalize(vDir);
-    float h = clamp(d.y, 0.0, 1.0);
-    // Day (full charge): the plain void. Night: it deepens.
-    vec3 horizon = mix(uNight * 0.9, uHorizon, uDay);
-    vec3 top = uNight * mix(0.55, 1.0, uDay);
-    vec3 col = mix(horizon, top, pow(h, 0.45));
-    // The sun, low in the west: unseen by day, a warm sunset as the battery drains, gone at night.
-    float sunset = clamp(1.0 - abs(uDay - 0.45) / 0.45, 0.0, 1.0);
-    float near = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0);
-    // A band on the horizon itself, so looking down on the city keeps the void behind it.
-    float band = exp(-abs(d.y) * mix(14.0, 7.0, sunset));
-    float glow = pow(near, mix(6.0, 3.0, sunset)) * band;
-    col += uSun * glow * 0.4 * sunset * smoothstep(0.0, 0.15, uDay);
-    // Stars come out as night falls.
-    vec3 cell = floor(d * 220.0);
-    float star = step(0.9965, hash(cell)) * smoothstep(0.08, 0.4, h);
-    float tw = 0.6 + 0.4 * sin(uTime * (1.0 + hash(cell + 1.0) * 2.0) + hash(cell) * 30.0);
-    col += vec3(0.75, 0.8, 0.9) * star * tw * (1.0 - smoothstep(0.0, 0.45, uDay)) * 0.8;
-    gl_FragColor = vec4(col, 1.0);
-    #include <colorspace_fragment>
-  }
-`;
-
-/** The sky: by day (full charge, or on the charger) the dark sky with city glow on the horizon;
- * as the battery drains the sun sets in the west and the stars come out. */
-export function Sky({ climate }: { climate: Climate }) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: skyVertex,
-        fragmentShader: skyFragment,
-        side: THREE.BackSide,
-        depthWrite: false,
-        toneMapped: false,
-        uniforms: {
-          uNight: { value: new THREE.Color(theme.night) },
-          uHorizon: { value: new THREE.Color(HAZE) },
-          uSun: { value: new THREE.Color(theme.heat) },
-          uSunDir: { value: new THREE.Vector3(-0.8, 0, -0.6) },
-          uDay: { value: 1 },
-          uTime: { value: 0 },
-        },
-      }),
-    [],
-  );
-  useFrame(({ clock }) => {
-    material.uniforms.uDay.value = climate.daylight;
-    material.uniforms.uTime.value = clock.elapsedTime;
-  });
-  return (
-    <mesh material={material} renderOrder={-1}>
-      <sphereGeometry args={[600, 32, 16]} />
-    </mesh>
   );
 }

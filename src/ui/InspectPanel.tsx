@@ -70,7 +70,7 @@ function BuildingPanel({ store, pid }: { store: CityStore; pid: number }) {
     <>
       <div className="inspect-name">{p.name}</div>
       <div className="inspect-sub">
-        {DISTRICT_LABEL[p.district].toLowerCase()} district{parent ? ` · part of ${parent.name}` : ""}
+        {DISTRICT_LABEL[p.district]}{parent ? ` · part of ${parent.name}` : ""}
       </div>
       {!live && <div className="inspect-note">This app has quit.</div>}
       {build && build.finishedAt == null && (

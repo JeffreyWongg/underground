@@ -2,51 +2,53 @@
 
 Every agent follows this for anything visual: the city, panels, HUD, the share screenshot, the launch clip.
 
-Status: direction picked by Jeffrey, 2026-12-28. **The bar is https://cpu.vuktacic.com/**; the `look` skill (`.claude/skills/look/SKILL.md`) says why it works and how to check ours against it. Values live in `src/world/theme.ts` and match this file.
+Status: direction picked by Jeffrey, 2026-12-28: a hand-drawn motherboard that's also a city (docs/specs/2026-12-28-drawn-board.md, drawings in docs/concepts/). It must look like nothing else. Values live in `src/world/theme.ts` and `src/app/global.css` and match this file.
 
 ## The feeling
 
-A living chip that is also a city. Nearly black and finely detailed when idle; only real activity glows, in the colour of the district it belongs to. Crisp and technical, never hazy. Quiet until something happens, then you notice immediately.
+An engineer's notebook that came alive. Your Mac's parts drawn as places, apps as neighbourhoods, and parcels moving along the cables between them, so you can see how it all works together. Friendly and clear at a glance, rich when you look closer. Never a dashboard, never neon.
 
 ## Colors
 
-| Role | Color | Use |
-|---|---|---|
-| Void | #07080B | Sky, background |
-| Die | #0B0E14 | The slab the city stands on |
-| Slate | #1B2130 | Idle structure: rails, building bodies, unlit wires |
-| Surface | #0C0D10 | Bars, the dock and panels; hairlines are #23262E |
-| Text | #ECEEF2, muted #9AA1AD | Words and numbers |
-| Heat | #FFB547 | A process under strain (a spike), heavy disk writes, a build site |
-| Alarm | #FF4D42 | Only the thing that needs attention right now. Used once at a time |
-| Beam | #9B7BFF | The cities on the horizon (companies the Mac talks to) |
+Everything has two values: day (ink on paper) and night (chalk on blueprint). They blend as the battery drains.
 
-**One hue per district.** Its buildings' lights, wires, outline, label, highways and table rows all use it, so colour always answers "whose is this?":
+| Role | Day | Night | Use |
+|---|---|---|---|
+| Paper | #F6F1E4 | #16243A | The desk behind everything; panels a touch lighter |
+| Board | #FDFAF1 | #1B2C49 | The board the city stands on |
+| Ink | #2B2A33 | #DFE8F2 | Every outline, pointers, text |
+| Lamp | #F5B82E | #FFD76A | Lit windows |
+| Heat | #E0701F | #FFB067 | A process under strain, a build site |
+| Alarm | #D62F2F | #FF7A70 | Only the thing that needs attention right now. Used once at a time |
 
-| System | Browsers | Developer | Creative | Communication | Media | Everything else |
+One pencil per neighbourhood, used for its buildings, cables, stacks in memory, label and table rows:
+
+| macOS | Browsers | Developer | Creative | Chat | Media | Everything else |
 |---|---|---|---|---|---|---|
-| #45D9C8 | #58A6FF | #7EE08A | #FF9A4A | #FF7EB6 | #F2D45C | #A3ADBD |
+| #6B7486 | #2F6FC2 | #D9980F | #E07B2A | #C9508A | #7A55C0 | #8A7A5C |
 
-Brightness is load: idle is a dark tint of the hue, busy is the full hue, and the busiest runs toward white.
+One per part: processor #D8503F, memory #55586A, storage #1F8F88, graphics #7F8A1E, battery #3C8F55, network #3B4A8C. Night values are in `theme.ts`.
+
+**Busy means more pencil:** idle is a pale wash; busier gets a stronger colour, denser hatching and lit windows. Nothing glows.
 
 ## Type
 
-- UI: Inter, Regular (400) and SemiBold (600).
-- Numbers: JetBrains Mono with tabular figures, so values don't jump as they update.
-- District labels are always up unless the user hides them: white, on a black plate, underlined in the district's hue. Building names appear only on hover, focus, or when a why chain or notice points at one.
+- On the drawing (labels, headings): Noteworthy, a handwriting font that comes with macOS, so nothing is shipped.
+- In panels: Inter, Regular (400) and SemiBold (600). Numbers: JetBrains Mono with tabular figures.
+- Each neighbourhood and part has a label beside the board with a hand-drawn pointer to it. Zoomed in, labels sit on their place instead. Building names appear only on hover, focus, or when a why chain or notice points at one.
 
 ## Shape and panels
 
-- The city sits on one rectangular die, districts are rectangles, and everything runs at right angles.
-- Fine beats big: detail comes from many thin lines, not from large shapes.
-- The frame is flat: a bar on top and the dock below, split by 1 px hairlines. They sit beside the city, never over it.
-- Panels that open over the view (inspect, watches, notices) are solid Surface with a hairline border and 4 px corners. They stay at the edges, never over the middle.
-- No drop shadows.
+- Ink outlines on everything, about a pixel and a half, slightly wobbly, drawn twice. Shade is hatching, always from the same side.
+- The board is rectangular, the parts are in the middle, and cables run at right angles.
+- Nothing on the drawing is there only to decorate. Say so when something isn't known; never draw it.
+- The frame is flat: a bar on top and the dock below, on paper, split by ink lines. They sit beside the city, never over it.
+- Panels that open over the view (inspect, watches, notices) are index cards with an ink border at the edges, never over the middle. No drop shadows.
 
 ## Motion
 
 - Everything eases; nothing snaps. Heights and glows ease over about half a second.
-- Births rise from the ground; deaths sink and fade. No explosions.
+- New things draw themselves in, ink first, then colour; things that go are rubbed out. No explosions.
 - Camera fly-to: one smooth curve, about 1.5 seconds, ending slightly above and to the side of the building.
 - Respect "Reduce motion" in macOS settings: no camera drift, shorter transitions.
 
@@ -58,7 +60,7 @@ Brightness is load: idle is a dark tint of the hue, busy is the full hue, and th
 
 ## Don't
 
-- No blur of any kind over the city (no lens blur, no heavy bloom), and nothing that glows without real activity behind it.
+- No blur, bloom or glow.
 - No colour outside the tables above, no rainbow scales for load, no gradients on panels, no glassmorphism blur stacks.
 - No more than one Alarm-coloured thing at a time.
 - No process names in the share screenshot unless labels are turned on.

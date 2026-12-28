@@ -1,6 +1,6 @@
 // Docker compounds (PLAN.md Part 2, "Docker container"): each running container is a walled
-// compound in the dev district, next to Docker's own buildings. On a circuit board this is a
-// shield can: a low perforated metal fence around a section of the board, its rim lit. Inside sit
+// compound in the dev district, next to Docker's own buildings. A
+// low fence with a gate; inside sit
 // stacked shipping containers and a gate light that blinks while the container runs.
 //
 // On a Mac, Docker Desktop runs containers in a Linux virtual machine, so their processes aren't
@@ -17,7 +17,8 @@ import type { Selection } from "../app/selection";
 import type { CityRenderer } from "./cityRenderer";
 import { LOT, type Lot } from "./layout";
 import { RippleKind } from "./ripples";
-import { DISTRICT_HUE, theme } from "./theme";
+import { INK, LAMP, inkMaterial, tone } from "./ink";
+import { DISTRICT_HUE } from "./theme";
 
 const RISE_S = 1.1;
 const SINK_S = 1.4;
@@ -63,87 +64,6 @@ function hashId(id: string): number {
   return ((h >>> 0) % 100000) / 100000;
 }
 
-// Shield-can metal: dark tin with a grid of perforations, its rim lit Signal.
-const tinVertex = /* glsl */ `
-  varying vec3 vWorld;
-  varying vec3 vNormalW;
-  varying float vY;
-  #include <fog_pars_vertex>
-  void main() {
-    vec4 w = modelMatrix * vec4(position, 1.0);
-    vWorld = w.xyz;
-    vNormalW = normalize(mat3(modelMatrix) * normal);
-    vY = position.y;
-    vec4 mvPosition = viewMatrix * w;
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }
-`;
-const tinFragment = /* glsl */ `
-  uniform vec3 uTin;
-  uniform vec3 uRim;
-  uniform float uHeight;
-  uniform float uFade;
-  varying vec3 vWorld;
-  varying vec3 vNormalW;
-  varying float vY;
-  #include <fog_pars_fragment>
-  void main() {
-    vec3 n = abs(vNormalW);
-    vec2 uv = n.x > 0.5 ? vWorld.zy : n.z > 0.5 ? vWorld.xy : vWorld.xz;
-    vec2 g = fract(uv / 0.07) - 0.5;
-    float hole = 1.0 - smoothstep(0.18, 0.26, length(g));
-    float y = vY * uHeight;
-    // Solid bands at the foot and under the rim, perforated between.
-    float band = step(0.08, y) * step(y, uHeight - 0.07);
-    vec3 col = uTin * (1.0 - 0.55 * hole * band) * (n.y > 0.5 ? 1.25 : 1.0);
-    float rim = smoothstep(uHeight - 0.035, uHeight - 0.005, y);
-    col = mix(col, uRim, rim);
-    gl_FragColor = vec4(col, uFade);
-    #include <fog_fragment>
-  }
-`;
-
-// Shipping container: corrugated steel, a lit strip along the doors' end.
-const boxVertex = /* glsl */ `
-  varying vec3 vLocal;
-  varying vec3 vNormalL;
-  #include <fog_pars_vertex>
-  void main() {
-    vLocal = position;
-    vNormalL = normal;
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }
-`;
-const boxFragment = /* glsl */ `
-  uniform vec3 uBody;
-  uniform vec3 uStrip;
-  uniform float uLit;
-  uniform float uFade;
-  varying vec3 vLocal;
-  varying vec3 vNormalL;
-  #include <fog_pars_fragment>
-  void main() {
-    vec3 n = abs(vNormalL);
-    // Ribs run up the long sides (local x is the container's length, -0.5..0.5).
-    float rib = n.z > 0.5 ? 0.5 + 0.5 * sin(vLocal.x * 120.0) : 0.5;
-    vec3 col = uBody * (0.8 + 0.35 * rib) * (n.y > 0.5 ? 1.3 : 1.0);
-    // Door ends: a frame, and a lit strip near the top.
-    if (n.x > 0.5) {
-      float frame = step(0.42, max(abs(vLocal.y), abs(vLocal.z)));
-      col *= 1.0 - 0.3 * frame;
-      float strip = step(0.28, vLocal.y) * step(vLocal.y, 0.4) * step(abs(vLocal.z), 0.38);
-      col = mix(col, uStrip, strip * uLit);
-    }
-    // A faint lit seam along the top of the long sides, so stacks read from far away.
-    if (n.z > 0.5) col = mix(col, uStrip * 0.5, step(0.44, vLocal.y) * uLit);
-    gl_FragColor = vec4(col, uFade);
-    #include <fog_fragment>
-  }
-`;
-
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const centredBox = new THREE.BoxGeometry(1, 1, 1);
 
@@ -158,35 +78,11 @@ function Compound({ container, renderer, onSelect }: { container: Container; ren
   const slots = useMemo(() => stackSlots(2 + Math.floor(seed * 4), seed), [seed]);
 
   const mats = useMemo(() => {
-    const tin = new THREE.ShaderMaterial({
-      vertexShader: tinVertex,
-      fragmentShader: tinFragment,
-      uniforms: {
-        ...THREE.UniformsLib.fog,
-        uTin: { value: new THREE.Color(theme.fog).multiplyScalar(0.24) },
-        uRim: { value: new THREE.Color(DISTRICT_HUE.dev).multiplyScalar(0.85) },
-        uHeight: { value: WALL_H },
-        uFade: { value: 1 },
-      },
-      transparent: true,
-      fog: true,
-    });
-    const box = new THREE.ShaderMaterial({
-      vertexShader: boxVertex,
-      fragmentShader: boxFragment,
-      uniforms: {
-        ...THREE.UniformsLib.fog,
-        uBody: { value: new THREE.Color(theme.concrete).lerp(new THREE.Color(theme.fog), 0.12 + seed * 0.1) },
-        uStrip: { value: new THREE.Color(DISTRICT_HUE.dev) },
-        uLit: { value: 1 },
-        uFade: { value: 1 },
-      },
-      transparent: true,
-      fog: true,
-    });
-    const pad = new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.concrete).multiplyScalar(0.7), transparent: true });
+    const tin = inkMaterial(tone(DISTRICT_HUE.dev), { load: 0.12 });
+    const box = inkMaterial(tone(DISTRICT_HUE.dev), { load: 0.7 });
+    const pad = inkMaterial(tone(DISTRICT_HUE.dev));
     return { tin, box, pad };
-  }, [seed]);
+  }, []);
   useEffect(() => () => {
     mats.tin.dispose();
     mats.box.dispose();
@@ -209,11 +105,7 @@ function Compound({ container, renderer, onSelect }: { container: Container; ren
       rang.current.down = true;
       renderer.ripple(lot.x, lot.z, RippleKind.Death);
     }
-    const fade = 1 - sink;
-    mats.tin.uniforms.uFade.value = fade;
-    mats.box.uniforms.uFade.value = fade;
-    mats.pad.opacity = fade;
-    if (root.current) root.current.position.y = -sink * 0.7;
+    if (root.current) root.current.position.y = -sink * 1.05;
     if (fence.current) fence.current.scale.y = Math.max(0.001, smooth(rise * 1.6));
     if (boxes.current)
       boxes.current.children.forEach((b, i) => {
@@ -224,8 +116,8 @@ function Compound({ container, renderer, onSelect }: { container: Container; ren
       });
     // Gate light: a slow breath while running, out once it's stopping.
     const on = container.downAt == null ? (reduceMotion ? 1 : 0.55 + 0.45 * Math.sin(state.clock.elapsedTime * 2.4 + seed * 6)) : 0;
-    if (lamp.current) lamp.current.color.set(DISTRICT_HUE.dev).multiplyScalar(0.25 + 1.1 * on * rise);
-    mats.box.uniforms.uLit.value = container.downAt == null ? 0.75 : 0.15;
+    if (lamp.current) lamp.current.color.lerpColors(INK.value, LAMP.value, on * rise);
+    mats.box.uniforms.uLoad.value = container.downAt == null ? 0.7 : 0;
   });
 
   if (!lot) return null;

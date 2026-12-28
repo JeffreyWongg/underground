@@ -3,6 +3,8 @@ import { City } from "../world/City";
 import { Dock } from "../ui/Dock";
 import { TopBar } from "../ui/TopBar";
 import { HoverCard, type Hover } from "../ui/HoverCard";
+import { CableCard } from "../ui/CableCard";
+import type { CableHit } from "../world/Cables";
 import { InspectPanel } from "../ui/InspectPanel";
 import { NoticeCard } from "../ui/NoticeCard";
 import { WatchesPanel } from "../ui/WatchesPanel";
@@ -75,6 +77,12 @@ export function App() {
   }, []);
 
   const [labels, setLabels] = useState(true);
+  const [cable, setCable] = useState<{ hit: CableHit; x: number; y: number } | null>(null);
+  const onCable = useCallback((hit: CableHit | null, x: number, y: number) => setCable(hit && { hit, x, y }), []);
+  // Paper by day, blueprint by night: the panels follow the drawing.
+  const onNight = useCallback((night: boolean) => {
+    document.documentElement.dataset.night = String(night);
+  }, []);
   const toggleWatches = useCallback(() => {
     setSelected(null);
     setWatching((w) => !w);
@@ -84,7 +92,7 @@ export function App() {
     <div className="frame">
       <TopBar store={store} labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
       <main className="stage">
-        <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} />
+        <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} onCable={onCable} onNight={onNight} />
         <p className="stage-key">Taller is more memory. Wider is more threads. Brighter is more CPU.</p>
         <NoticeCard key={`notice-${source}`} store={store} />
         <InspectPanel store={store} selected={selected} onClose={close} />
@@ -111,6 +119,7 @@ export function App() {
       </main>
       <Dock store={store} selected={selected} onSelect={setSelected} />
       <HoverCard store={store} hover={hover} />
+      <CableCard store={store} cable={cable} />
     </div>
   );
 }

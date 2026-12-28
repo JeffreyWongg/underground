@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK, CityLayout, LOT, countsOf, districtAt, placementOrder } from "./layout";
+import { BLOCK, CORE, CityLayout, LOT, countsOf, districtAt, placementOrder } from "./layout";
 import type { ProcessRecord } from "../app/contracts";
 import small from "./fixtures/snapshot-small.json";
 import large from "./fixtures/snapshot-large.json";
@@ -102,14 +102,15 @@ describe("CityLayout", () => {
     expect(order.map((p) => p.pid)).toEqual([4, 5]);
   });
 
-  it("cuts the die into rectangles that never overlap and leave the processor free", () => {
+  it("cuts the board into rectangles that never overlap and leave the core to the parts", () => {
     for (const snap of [small, large]) {
       const t = layoutAll(procsOf(snap)).territory;
       expect(t.regions).toHaveLength(7);
       const area = t.regions.reduce((a, r) => a + (r.x1 - r.x0) * (r.z1 - r.z0), 0);
-      expect(area).toBeCloseTo(2 * (t.east - t.west) * t.halfD, 5);
-      expect(districtAt(t, 0, 0)).toBeNull();
-      const aspect = (t.east - t.west) / 2 / t.halfD;
+      const core = 2 * t.coreW * (CORE.south - CORE.north);
+      expect(area + core).toBeCloseTo((t.east - t.west) * (t.south - t.north), 5);
+      for (const [x, z] of [[0, 0], [t.coreW - 1, CORE.south - 1], [1 - t.coreW, CORE.north + 1]]) expect(districtAt(t, x, z)).toBeNull();
+      const aspect = (t.east - t.west) / (t.south - t.north);
       expect(aspect).toBeGreaterThan(0.9);
       expect(aspect).toBeLessThan(2.4);
     }

@@ -1,18 +1,18 @@
 // Deterministic, stable city layout (PLAN.md Part 2, "Layout").
 //
-// One rectangular die on one street grid, planned like a chip. Downtown (system) is the middle
-// column, around the processor; the other six districts are rectangles stacked in a column on each
-// side. Sizes are worked out once, from the first snapshot. A district that outgrows its
-// rectangle keeps going outward (the side columns sideways, downtown up and down), so nothing is
-// ever moved. Every 4th grid row and column is a street, so lots come in 3x3 blocks, and district
-// borders always run down the middle of a street.
+// One rectangular board on one street grid, like a motherboard. The computer's parts stand in the
+// core, the middle of the board (partPlan.ts). Apps live around it: macOS's own processes north of
+// the core, the other six districts stacked in a column on each side. Sizes are worked out once,
+// from the first snapshot. A district that outgrows its rectangle keeps going outward (the sides
+// sideways, macOS north), so nothing is ever moved. Every 4th grid row and column is a street, so
+// lots come in 3x3 blocks, and district borders always run down the middle of a street.
 //
 // Buildings come in different sizes: a process's footprint spans 1x1 up to 3x3 lots inside one
 // city block (never across a street), from its thread count (wider = more threads; height stays
 // memory). Tiny and restricted processes are small kiosks on a single lot.
 //
 // A new block root takes the first place its footprint fits in its district's fill order (from
-// the processor outward). A child takes the nearest place it fits around its block's anchor. A
+// the core outward). A child takes the nearest place it fits around its block's anchor. A
 // process keeps its lot until it exits.
 
 import type { District } from "../app/contracts";
@@ -21,16 +21,17 @@ export const LOT = 1.25; // world units between lot centres
 export const STREET_EVERY = 4;
 /** A city block with its street: the grid the districts are cut from. */
 export const BLOCK = STREET_EVERY * LOT;
-export const PLAZA_R = BLOCK; // half the processor's square: the 2x2 blocks in the middle
+/** The core: where the computer's parts and the cables between them are. Its width is a minimum. */
+export const CORE = { halfW: 5 * BLOCK, north: -3 * BLOCK, south: 3 * BLOCK };
 const NEAR_RADIUS = 24; // cells searched around a block's anchor for its next building
 const LOTS_PER_BLOCK = 9;
 const HEADROOM = 1.15; // spare lots for growth before a district spills outward
-/** The die runs this far past the outermost district border. */
-export const DIE_MARGIN = 2.5;
+/** The board runs this far past the outermost district border. */
+export const BOARD_MARGIN = 2;
 
 /** The side columns, top (north) to bottom. */
-export const LEFT: District[] = ["browser", "media", "creative"];
-export const RIGHT: District[] = ["dev", "communication", "other"];
+export const LEFT: District[] = ["browser", "communication", "media"];
+export const RIGHT: District[] = ["dev", "creative", "other"];
 
 /** A district's rectangle, in world units. */
 export interface Region {
@@ -42,11 +43,13 @@ export interface Region {
 }
 
 export interface Territory {
-  /** The planned city's west and east borders and half its depth (without the die's margin). The
-   * processor is always at 0, 0. */
+  /** The planned city's borders (without the board's margin). The processor is always at 0, 0. */
   west: number;
   east: number;
-  halfD: number;
+  north: number;
+  south: number;
+  /** Half the core's width: the middle column. */
+  coreW: number;
   regions: Region[];
 }
 
@@ -67,49 +70,49 @@ function splitRows(need: number[], rows: number): number[] {
   return out;
 }
 
-/** Plans the die for a city, once: the depth that wastes least while staying near 3:2. */
+/** Plans the board for a city, once: the shape that wastes least while staying near 3:2. */
 export function territoryFor(counts: Counts): Territory {
-  const sys = blocksFor(counts.system ?? 0) + 4; // and the processor's 2x2
+  const sys = blocksFor(counts.system ?? 0);
   const needs = [LEFT, RIGHT].map((side) => side.map((d) => blocksFor(counts[d] ?? 0)));
-  let best: { score: number; rows: number; sysW: number; cols: Array<{ w: number; split: number[] }> } | null = null;
-  for (let rows = 4; rows <= 60; rows += 2) {
-    const sysW = Math.max(4, Math.ceil(sys / rows / 2) * 2); // even, so the processor is centred
+  const coreRows = (CORE.south - CORE.north) / BLOCK;
+  let best: { score: number; rows: number; midW: number; cols: Array<{ w: number; split: number[] }> } | null = null;
+  for (let midW = (2 * CORE.halfW) / BLOCK; midW <= 60; midW += 2) {
+    const rows = coreRows + Math.ceil(sys / midW);
     const cols = needs.map((need) => {
       const split = splitRows(need, rows);
       return { split, w: Math.max(1, ...need.map((n, i) => Math.ceil(n / split[i]))) };
     });
-    const width = sysW + cols[0].w + cols[1].w;
-    const used = sys + needs.flat().reduce((a, b) => a + b, 0);
+    const width = midW + cols[0].w + cols[1].w;
+    const used = midW * coreRows + sys + needs.flat().reduce((a, b) => a + b, 0);
     const score = (width * rows) / used + 1.5 * Math.abs(Math.log(width / rows / 1.5));
-    if (!best || score < best.score) best = { score, rows, sysW, cols };
+    if (!best || score < best.score) best = { score, rows, midW, cols };
   }
-  const { rows, sysW, cols } = best!;
-  const halfD = (rows / 2) * BLOCK;
-  const sx = (sysW / 2) * BLOCK;
-  const west = -sx - cols[0].w * BLOCK;
-  const east = sx + cols[1].w * BLOCK;
-  const regions: Region[] = [{ district: "system", x0: -sx, z0: -halfD, x1: sx, z1: halfD }];
+  const { rows, midW, cols } = best!;
+  const south = CORE.south;
+  const north = south - rows * BLOCK;
+  const coreW = (midW / 2) * BLOCK;
+  const west = -coreW - cols[0].w * BLOCK;
+  const east = coreW + cols[1].w * BLOCK;
+  const regions: Region[] = [{ district: "system", x0: -coreW, z0: north, x1: coreW, z1: CORE.north }];
   [LEFT, RIGHT].forEach((side, k) => {
-    let z = -halfD;
+    let z = north;
     side.forEach((district, i) => {
       const z1 = z + cols[k].split[i] * BLOCK;
-      regions.push(k === 0 ? { district, x0: west, z0: z, x1: -sx, z1 } : { district, x0: sx, z0: z, x1: east, z1 });
+      regions.push(k === 0 ? { district, x0: west, z0: z, x1: -coreW, z1 } : { district, x0: coreW, z0: z, x1: east, z1 });
       z = z1;
     });
   });
-  return { west, east, halfD, regions };
+  return { west, east, north, south, coreW, regions };
 }
 
-/** Which district owns a ground point, or null for the processor and land nobody owns. Districts
- * carry on past the die's edge (see the top). `margin` keeps buildings off the border. */
+/** Which district owns a ground point, or null for the core and land nobody owns. Districts carry
+ * on past the board's edge (see the top). `margin` keeps buildings off the border. */
 export function districtAt(t: Territory, x: number, z: number, margin = 0): District | null {
-  if (Math.max(Math.abs(x), Math.abs(z)) < PLAZA_R + margin) return null;
   for (const r of t.regions) {
-    const x0 = x < 0 && r.x0 === t.west ? -Infinity : r.x0;
-    const x1 = x > 0 && r.x1 === t.east ? Infinity : r.x1;
+    const x0 = r.district !== "system" && r.x0 === t.west ? -Infinity : r.x0;
+    const x1 = r.district !== "system" && r.x1 === t.east ? Infinity : r.x1;
     const z0 = r.district === "system" ? -Infinity : r.z0;
-    const z1 = r.district === "system" ? Infinity : r.z1;
-    if (x >= x0 + margin && x <= x1 - margin && z >= z0 + margin && z <= z1 - margin) return r.district;
+    if (x >= x0 + margin && x <= x1 - margin && z >= z0 + margin && z <= r.z1 - margin) return r.district;
   }
   return null;
 }
@@ -199,7 +202,7 @@ export class CityLayout {
   constructor(counts: Counts = {}) {
     this.territory = territoryFor(counts);
     const t = this.territory;
-    this.cityRadius = Math.hypot((t.east - t.west) / 2, t.halfD);
+    this.cityRadius = Math.hypot((t.east - t.west) / 2, (t.south - t.north) / 2);
     // The grid reaches well past the expected city so districts have room to grow.
     const maxCells = Math.ceil(Math.max(this.cityRadius * 1.8 + 24, 110) / LOT);
     this.gridEdge = maxCells * LOT;
@@ -211,12 +214,8 @@ export class CityLayout {
         const z = j * LOT;
         const d = districtAt(t, x, z, LOT * 0.5);
         if (!d) continue;
-        // Downtown fills in rectangles around the processor; the sides fill outward from it,
-        // mildly favouring the middle of their stretch.
-        const sort =
-          d === "system"
-            ? Math.max(Math.abs(x) / t.regions[0].x1, Math.abs(z) / t.halfD) * t.halfD + Math.atan2(z, x) * 1e-3
-            : Math.abs(x) + Math.abs(z - mids.get(d)!) * 0.35;
+        // Everyone fills outward from the core, mildly favouring the middle of their stretch.
+        const sort = d === "system" ? CORE.north - z + Math.abs(x) * 0.2 : Math.abs(x) + Math.abs(z - mids.get(d)!) * 0.35;
         const c: Cell = { i, j, x, z, sort };
         this.owner.set(key(i, j), d);
         let list = this.cells.get(d);

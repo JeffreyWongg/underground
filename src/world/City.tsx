@@ -3,26 +3,25 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { EffectComposer, SMAA } from "@react-three/postprocessing";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { CityStore } from "../app/cityStore";
 import type { Selection } from "../app/selection";
 import { CityRenderer } from "./cityRenderer";
-import { Ground, Sky } from "./Ground";
-import { PLAZA_R } from "./layout";
-import { Processor } from "./Processor";
+import { Ground } from "./Ground";
+import { Parts } from "./Parts";
+import { Cables, type CableHit } from "./Cables";
+import { InkEffect } from "./InkEffect";
+import { LabelRig, Labels, emptyEls } from "./Labels";
 import { PerfProbe } from "./PerfProbe";
 import { ConstructionSites } from "./ConstructionSites";
 import { Crashes, crashSites } from "./Crashes";
 import { Compounds } from "./Compounds";
-import { Wires } from "./Wires";
-import { Roads } from "./Roads";
 import { Ripples } from "./ripples";
 import { SpikeBeacons } from "./SpikeBeacons";
-import { DISTRICT_HUE, DISTRICT_LABEL, HAZE } from "./theme";
-import { DISTRICTS } from "../app/contracts";
 import { Climate } from "./climate";
+import { PAPER } from "./ink";
 import { ClimateDriver, Water } from "./Weather";
 import { CameraDirector, cameraBus } from "./camera";
 import { makeLocate } from "./locate";
@@ -33,8 +32,12 @@ export interface CityProps {
   /** Something was clicked (null: empty ground, to close the panel). */
   onSelect?: (s: Selection | null) => void;
   selected?: Selection | null;
-  /** District labels on or off. */
+  /** Labels on or off. */
   labels?: boolean;
+  /** The pointer is over a cable or a company's cloud. */
+  onCable?: (hit: CableHit | null, x: number, y: number) => void;
+  /** The page should switch between paper (day) and blueprint (night). */
+  onNight?: (night: boolean) => void;
 }
 
 /** A pointer that moved more than this between press and release was a drag (orbit), not a click. */
@@ -81,10 +84,11 @@ function Buildings({ renderer, onHover, onSelect }: { renderer: CityRenderer; on
   return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} onClick={click} onDoubleClick={dblclick} />;
 }
 
-/** Opening shot: drift down over the city, then a slow orbit until the user takes over. */
+/** Opening shot: tip down from above as the drawing is inked in, then stay put: the drawing holds
+ * still and what's on it moves. */
 function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CityStore }) {
   const controls = useRef<OrbitControlsImpl>(null);
-  const { camera, scene } = useThree();
+  const { camera } = useThree();
   const t = useRef(0);
   const from = useRef(new THREE.Vector3());
   const to = useRef(new THREE.Vector3());
@@ -125,7 +129,6 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       if (r) {
         camera.position.copy(r.position);
         c.target.copy(r.target);
-        c.autoRotate = false;
         c.minDistance = 4;
         userTookOver.current = true; // the opening shot is over
         c.update();
@@ -149,7 +152,6 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
         const k = 1 - Math.exp(-dt / 0.5);
         controls.current.target.lerp(new THREE.Vector3(site.x, Math.max(0.8, site.height * 0.5), site.z), k);
         camera.position.lerp(new THREE.Vector3(site.x + 6.5, Math.max(6, site.height + 5), site.z + 8), k);
-        controls.current.autoRotate = false;
         controls.current.minDistance = 4;
         controls.current.update();
         return;
@@ -157,22 +159,32 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
     }
     if (!renderer.ready || userTookOver.current) return;
     if (!started.current) {
-      // Frame the whole city: distance grows with the ring the layout picked.
-      const r = renderer.layout.cityRadius;
-      // A three-quarter view with the whole die in frame, turned slightly so it has depth.
-      to.current.set(0.3, 0.95, 1).normalize().multiplyScalar(r * 1.72 + 5);
-      const fog = scene.fog as THREE.Fog | null;
-      if (fog) {
-        fog.near = r * 3.2;
-        fog.far = r * 9;
+      // From the south-east, close enough that the whole board and the clouds in front just fit.
+      const b = renderer.board;
+      const mid = new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2 + 4);
+      const dir = new THREE.Vector3(0.5, 0.82, 1).normalize();
+      const cam = camera as THREE.PerspectiveCamera;
+      const probe = cam.clone();
+      const pts = [b.x0, b.x1].flatMap((x) => [b.z0, b.z1 + 11].flatMap((z) => [0, z === b.z0 ? 7 : 0].map((y) => new THREE.Vector3(x, y, z))));
+      let dist = 40;
+      for (; dist < 900; dist *= 1.03) {
+        probe.position.copy(mid).addScaledVector(dir, dist);
+        probe.lookAt(mid);
+        probe.updateMatrixWorld();
+        if (pts.every((p) => ((p) => Math.abs(p.x) < 0.66 && Math.abs(p.y) < 0.93)(p.clone().project(probe)))) break;
       }
-      from.current.set(0, r * 3.6, r * 2.2);
+      to.current.copy(mid).addScaledVector(dir, dist);
+      from.current.copy(mid).addScaledVector(new THREE.Vector3(0.5, 1.5, 1).normalize(), dist * 1.12);
       camera.position.copy(reduceMotion ? to.current : from.current);
-      if (controls.current) controls.current.maxDistance = r * 6;
+      if (controls.current) {
+        controls.current.target.copy(mid);
+        controls.current.maxDistance = dist * 2.2;
+        controls.current.update();
+      }
       started.current = true;
     }
     if (reduceMotion || t.current >= 1) return;
-    t.current = Math.min(1, t.current + dt / 4);
+    t.current = Math.min(1, t.current + dt / 3.2);
     const k = t.current * t.current * (3 - 2 * t.current); // smoothstep
     camera.position.lerpVectors(from.current, to.current, k);
     controls.current?.update();
@@ -185,76 +197,64 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       target={[0, 0, 0]}
       enableDamping
       dampingFactor={0.06}
-      autoRotate={!reduceMotion}
-      autoRotateSpeed={0.18}
-      minDistance={12}
-      maxPolarAngle={Math.PI * 0.46}
+      minDistance={14}
+      maxPolarAngle={Math.PI * 0.42}
       onStart={() => {
         userTookOver.current = true;
         director.cancel(); // the user grabbed the camera back
-        if (controls.current) controls.current.autoRotate = false;
       }}
     />
   );
 }
 
-export function City({ store, onHover, onSelect, selected, labels = true }: CityProps) {
+export function City({ store, onHover, onSelect, selected, labels = true, onCable, onNight }: CityProps) {
   const ripples = useMemo(() => new Ripples(), []);
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
   const climate = useMemo(() => new Climate(), [store]);
   useEffect(() => renderer.setSelected(selected?.kind === "building" ? selected.pid : null), [renderer, selected]);
   // Clicking empty ground closes the panel, unless the pointer was dragging the camera.
   const down = useRef({ x: 0, y: 0 });
-  const labelEls = useRef<Array<HTMLElement | null>>([]);
+  const els = useRef(emptyEls());
+  const pick = (hit: CableHit) => {
+    if (hit.kind === "cloud") return cameraBus.fly([{ target: "destination", id: hit.summary.ids[0] }]);
+    // A cable opens the process moving the most along it.
+    if (hit.flow.topPid != null) {
+      onSelect?.({ kind: "building", pid: hit.flow.topPid });
+      cameraBus.fly([{ target: "building", id: hit.flow.topPid }]);
+    }
+  };
   return (
     <>
     <Canvas
-      camera={{ fov: 38, near: 0.5, far: 1500 }}
+      camera={{ fov: 24, near: 4, far: 1200 }}
       dpr={[1, 2]}
-      gl={{ antialias: true }}
+      gl={{ antialias: false }}
+      flat
       onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY })}
       onPointerMissed={(e) => {
         if (Math.hypot(e.clientX - down.current.x, e.clientY - down.current.y) <= CLICK_SLOP_PX) onSelect?.(null);
       }}
     >
-      <color attach="background" args={[HAZE]} />
-      <fog attach="fog" args={[HAZE, 120, 420]} />
-      <ClimateDriver store={store} climate={climate} quick={!!reduceMotion} />
-      <Sky climate={climate} />
-      <Ground store={store} renderer={renderer} ripples={ripples} climate={climate} labelEls={labelEls} />
+      <color attach="background" args={[PAPER.value]} />
+      <ClimateDriver store={store} climate={climate} quick={!!reduceMotion} onNight={onNight} />
+      <Ground store={store} renderer={renderer} ripples={ripples} climate={climate} />
       <Water climate={climate} renderer={renderer} />
-      <Processor store={store} climate={climate} size={PLAZA_R * 1.3} />
-      <Wires store={store} renderer={renderer} reduceMotion={!!reduceMotion} />
+      <Parts store={store} reduceMotion={!!reduceMotion} />
+      <Cables store={store} renderer={renderer} reduceMotion={!!reduceMotion} onHover={(h, x, y) => onCable?.(h, x, y)} onPick={pick} />
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
       <Crashes store={store} renderer={renderer} onSelect={onSelect} />
       <Compounds store={store} renderer={renderer} onSelect={onSelect} />
       <SpikeBeacons renderer={renderer} reduceMotion={!!reduceMotion} />
-      <Roads store={store} renderer={renderer} reduceMotion={!!reduceMotion} onFly={(t) => cameraBus.fly([t])} />
       <Buildings renderer={renderer} onHover={onHover} onSelect={onSelect} />
       <CameraRig renderer={renderer} store={store} />
-      <EffectComposer>
-        {/* Only the very brightest things bleed, and only a little: the picture stays crisp. */}
-        <Bloom intensity={0.35} luminanceThreshold={0.75} luminanceSmoothing={0.2} mipmapBlur radius={0.5} />
+      <LabelRig renderer={renderer} els={els} />
+      <EffectComposer multisampling={0}>
+        <InkEffect ready={() => renderer.ready} reduceMotion={!!reduceMotion} />
+        <SMAA />
       </EffectComposer>
     </Canvas>
-    {labels && (
-      <div className="district-labels">
-        {DISTRICTS.map((d, k) => (
-          <button
-            key={d}
-            className="district-label"
-            style={{ borderColor: DISTRICT_HUE[d] }}
-            ref={(el) => {
-              labelEls.current[k] = el;
-            }}
-            onClick={() => cameraBus.fly([{ target: "district", id: d }])}
-          >
-            {DISTRICT_LABEL[d]}
-          </button>
-        ))}
-      </div>
-    )}
+    {labels && <Labels store={store} renderer={renderer} els={els} />}
     </>
   );
 }

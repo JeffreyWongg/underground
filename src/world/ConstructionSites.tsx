@@ -8,7 +8,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Build, CityStore } from "../app/cityStore";
 import type { CityRenderer } from "./cityRenderer";
-import { theme } from "./theme";
+import { ALARM, HEAT, INK, LAMP, inkFlat, inkMaterial } from "./ink";
 
 /** A site stays up at least this long, so a 0.4 s `npm install` still reads. */
 const MIN_SITE_S = 2.5;
@@ -23,13 +23,11 @@ const latticeVertex = /* glsl */ `
   uniform vec3 uSize;
   varying vec3 vPos;
   varying vec3 vNormal;
-  #include <fog_pars_vertex>
   void main() {
     vPos = position * uSize;
     vNormal = normal;
     vec4 mvPosition = modelViewMatrix * vec4(vPos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
   }
 `;
 const latticeFragment = /* glsl */ `
@@ -40,7 +38,6 @@ const latticeFragment = /* glsl */ `
   uniform float uNet;
   varying vec3 vPos;
   varying vec3 vNormal;
-  #include <fog_pars_fragment>
   float line(float v, float w) {
     float d = abs(v - floor(v + 0.5));
     float fw = fwidth(v);
@@ -60,27 +57,26 @@ const latticeFragment = /* glsl */ `
     l = max(l, 1.0 - smoothstep(0.012, 0.03, edge));
     float alpha = max(l, uNet) * uOpacity;
     if (alpha < 0.02) discard;
-    gl_FragColor = vec4(uColor * (0.55 + 0.6 * l), alpha);
-    #include <fog_fragment>
+    gl_FragColor = vec4(uColor, alpha);
+    #include <colorspace_fragment>
   }
 `;
 
-function latticeMaterial(size: THREE.Vector3, color: string, bay: number, net: number) {
+function latticeMaterial(size: THREE.Vector3, color: { value: THREE.Color }, bay: number, net: number) {
   return new THREE.ShaderMaterial({
     vertexShader: latticeVertex,
     fragmentShader: latticeFragment,
     uniforms: {
-      ...THREE.UniformsLib.fog,
       uSize: { value: size },
-      uColor: { value: new THREE.Color(color) },
+      uColor: color,
       uOpacity: { value: 1 },
       uBay: { value: bay },
       uNet: { value: net },
     },
+    toneMapped: false,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    fog: true,
   });
 }
 
@@ -121,12 +117,12 @@ function Site({ build, renderer }: { build: Build; renderer: CityRenderer }) {
   const jibSize = useMemo(() => new THREE.Vector3(2.1, 0.12, 0.12), []);
   const mats = useMemo(
     () => ({
-      scaff: latticeMaterial(scaffSize, theme.heat, 0.3, 0.05),
-      mast: latticeMaterial(mastSize, theme.heat, 0.16, 0),
-      jib: latticeMaterial(jibSize, theme.heat, 0.16, 0),
-      solid: new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.concrete).multiplyScalar(1.6), fog: true }),
-      steel: new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.heat).multiplyScalar(0.7), fog: true }),
-      alarm: new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.alarm).multiplyScalar(1.6), toneMapped: false, side: THREE.DoubleSide }),
+      scaff: latticeMaterial(scaffSize, HEAT, 0.3, 0.1),
+      mast: latticeMaterial(mastSize, HEAT, 0.16, 0),
+      jib: latticeMaterial(jibSize, HEAT, 0.16, 0),
+      solid: inkMaterial(HEAT, { load: 0.6 }),
+      steel: inkFlat(INK),
+      alarm: inkFlat(ALARM),
     }),
     [scaffSize, mastSize, jibSize],
   );
@@ -166,7 +162,7 @@ function Site({ build, renderer }: { build: Build; renderer: CityRenderer }) {
       cable.current.scale.set(0.012, drop, 0.012);
     }
     // Warning light: a slow blink at the top of the mast.
-    if (light.current) light.current.color.setRGB(1, 0.71, 0.28).multiplyScalar(Math.sin(state.clock.elapsedTime * 3 + seed * 7) > 0.2 ? 3 : 0.4);
+    if (light.current) light.current.color.copy(Math.sin(state.clock.elapsedTime * 3 + seed * 7) > 0.2 ? LAMP.value : INK.value);
 
     if (flag.current) {
       const age = build.finishedAt == null ? 0 : t - build.finishedAt;

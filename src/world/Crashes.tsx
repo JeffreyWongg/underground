@@ -10,7 +10,8 @@ import * as THREE from "three";
 import { CRASH_KEEP_S, type Crash, type CityStore } from "../app/cityStore";
 import type { Selection } from "../app/selection";
 import type { CityRenderer, CrashSite } from "./cityRenderer";
-import { theme } from "./theme";
+import { ALARM, HEAT, INK, PAPER, inkMaterial, tone } from "./ink";
+import { DISTRICT_HUE } from "./theme";
 
 export const FALL_S = 1.5;
 /** How long a chunk flies from where it broke off to where it lands. */
@@ -42,57 +43,30 @@ export function crashPhase(c: Crash, t: number) {
   return { age, fall, sink, gone: age >= CRASH_KEEP_S };
 }
 
-// Faces shaded by their normal (the scene has no lights), per-instance colour, fog.
-const shadedVertex = /* glsl */ `
-  attribute vec3 aColor;
-  varying vec3 vColor;
-  varying vec3 vNormal;
-  #include <fog_pars_vertex>
-  void main() {
-    vColor = aColor;
-    vNormal = normalize(mat3(modelMatrix * instanceMatrix) * normal);
-    vec4 mvPosition = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }
-`;
-const shadedFragment = /* glsl */ `
-  varying vec3 vColor;
-  varying vec3 vNormal;
-  #include <fog_pars_fragment>
-  void main() {
-    vec3 n = normalize(vNormal);
-    float shade = 0.62 + 0.38 * max(0.0, dot(n, normalize(vec3(0.35, 1.0, 0.55))));
-    gl_FragColor = vec4(vColor * shade, 1.0);
-    #include <fog_fragment>
-  }
-`;
-
-// Dust: soft round puffs that grow and thin out.
+// Dust: drawn puffs, a pen circle filled with paper, that grow and thin out.
 const dustVertex = /* glsl */ `
   attribute float aSize;
   attribute float aAlpha;
   varying float vAlpha;
   uniform float uScale;
-  #include <fog_pars_vertex>
   void main() {
     vAlpha = aAlpha;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_PointSize = aSize * uScale / -mvPosition.z;
     gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
   }
 `;
 const dustFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uInk;
   varying float vAlpha;
-  #include <fog_pars_fragment>
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
-    float a = (1.0 - smoothstep(0.2, 1.0, dot(p, p))) * vAlpha;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(uColor, a);
-    #include <fog_fragment>
+    float r = length(p);
+    float a = (1.0 - smoothstep(0.9, 0.96, r)) * min(1.0, vAlpha * 2.2);
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(mix(uColor, uInk, smoothstep(0.8, 0.88, r)), a);
+    #include <colorspace_fragment>
   }
 `;
 
@@ -150,49 +124,6 @@ function makeChunks(site: CrashSite, seed: number): Chunk[] {
   return out;
 }
 
-// The falling tower: concrete faces with rows of windows (world-sized, so they don't squash as it
-// drops), lit Alarm at first and going dark as it comes down.
-const towerVertex = /* glsl */ `
-  varying vec3 vWorld;
-  varying vec3 vNormal;
-  #include <fog_pars_vertex>
-  void main() {
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vWorld = wp.xyz;
-    vNormal = normalize(mat3(modelMatrix) * normal);
-    vec4 mvPosition = viewMatrix * wp;
-    gl_Position = projectionMatrix * mvPosition;
-    #include <fog_vertex>
-  }
-`;
-const towerFragment = /* glsl */ `
-  uniform vec3 uConcrete;
-  uniform vec3 uLit;
-  uniform float uOn;
-  uniform float uDrop;
-  varying vec3 vWorld;
-  varying vec3 vNormal;
-  #include <fog_pars_fragment>
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.743); }
-  void main() {
-    vec3 n = normalize(vNormal);
-    float shade = n.y > 0.5 ? 1.2 : (abs(n.x) > 0.5 ? 0.95 : 0.72);
-    vec3 col = uConcrete * shade;
-    if (n.y < 0.5) {
-      // Floors slide down with the collapse, so the facade reads as falling, not shrinking.
-      vec2 uv = vec2(abs(n.x) > 0.5 ? vWorld.z : vWorld.x, vWorld.y + uDrop);
-      vec2 c = uv * vec2(5.0, 4.0);
-      vec2 f = fract(c);
-      float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.75);
-      float lit = step(1.0 - uOn, hash(floor(c)));
-      col = mix(col, uLit, win * lit);
-      col *= 1.0 - 0.25 * win * (1.0 - lit);
-    }
-    gl_FragColor = vec4(col, 1.0);
-    #include <fog_fragment>
-  }
-`;
-
 function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDone: () => void }) {
   const seed = (crash.pid ?? 1) * 0.618 + crash.at;
   const chunks = useMemo(() => makeChunks(site, seed), [site, seed]);
@@ -200,41 +131,20 @@ function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDo
   const ring = useRef<THREE.Mesh>(null);
   const root = useRef<THREE.Group>(null);
 
-  const concrete = useMemo(() => new THREE.Color(theme.concrete).multiplyScalar(1.9), []);
-  const heat = useMemo(() => new THREE.Color(theme.heat), []);
   const { mesh: chunkMesh, colors } = useMemo(() => {
     const colors = new THREE.InstancedBufferAttribute(new Float32Array(CHUNKS * 3), 3);
     const g = chunkGeometry.clone();
-    g.setAttribute("aColor", colors);
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: shadedVertex,
-      fragmentShader: shadedFragment,
-      uniforms: { ...THREE.UniformsLib.fog },
-      fog: true,
-    });
-    const mesh = new THREE.InstancedMesh(g, mat, CHUNKS);
+    g.setAttribute("aHue", colors);
+    g.setAttribute("aLoad", new THREE.InstancedBufferAttribute(new Float32Array(CHUNKS * 2).fill(0.3).map((v, i) => (i % 2 ? 0 : v)), 2));
+    const mesh = new THREE.InstancedMesh(g, inkMaterial(INK, { kind: "piece" }), CHUNKS);
     mesh.frustumCulled = false;
     mesh.userData.crashEventId = crash.eventId;
     return { mesh, colors };
   }, [crash.eventId]);
-  const towerMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: towerVertex,
-        fragmentShader: towerFragment,
-        uniforms: {
-          ...THREE.UniformsLib.fog,
-          uConcrete: { value: concrete.clone().multiplyScalar(0.75) },
-          uLit: { value: new THREE.Color(theme.alarm).multiplyScalar(1.4) },
-          uOn: { value: 0.5 },
-          uDrop: { value: 0 },
-        },
-        fog: true,
-      }),
-    [concrete],
-  );
+  const hue = useMemo(() => tone(DISTRICT_HUE[site.district]), [site.district]);
+  const towerMat = useMemo(() => inkMaterial(ALARM, { load: 0.9 }), []);
   const ringMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.alarm).multiplyScalar(1.6), transparent: true, depthWrite: false, toneMapped: false }),
+    () => new THREE.MeshBasicMaterial({ color: ALARM.value.clone(), transparent: true, depthWrite: false, toneMapped: false }),
     [],
   );
 
@@ -246,10 +156,10 @@ function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDo
     const mat = new THREE.ShaderMaterial({
       vertexShader: dustVertex,
       fragmentShader: dustFragment,
-      uniforms: { ...THREE.UniformsLib.fog, uColor: { value: new THREE.Color(theme.fog).multiplyScalar(0.75) }, uScale: { value: 300 } },
+      uniforms: { uColor: PAPER, uInk: INK, uScale: { value: 300 } },
       transparent: true,
       depthWrite: false,
-      fog: true,
+      toneMapped: false,
     });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;
@@ -297,9 +207,6 @@ function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDo
       tower.current.position.set(site.x + Math.sin(age * 53) * shake, 0, site.z + Math.cos(age * 47) * shake);
       tower.current.scale.set(site.w, Math.max(0.001, site.height * left), site.d);
       tower.current.rotation.set(Math.sin(seed) * 0.06 * ph.fall, 0, Math.cos(seed) * 0.06 * ph.fall);
-      towerMat.uniforms.uDrop.value = site.height * (1 - left);
-      // Windows flicker Alarm, then go out floor by floor.
-      towerMat.uniforms.uOn.value = Math.max(0, 0.55 - ph.fall * 0.7) * (0.7 + 0.3 * Math.sin(age * 31));
     }
 
     // Chunks: hidden inside the tower until the collapse reaches them, then a short arc to the pile.
@@ -315,9 +222,9 @@ function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDo
       q.setFromEuler(e);
       m.compose(p, q, visible ? ch.size : ZERO);
       m.toArray(arr, i * 16);
-      // Embers glow Heat and cool to concrete; the first moments flash brighter.
+      // Embers are Heat at first and cool to the building's own colour.
       const heatLeft = ch.ember * Math.max(0, 1 - age / EMBER_S) * (0.75 + 0.25 * Math.sin(state.clock.elapsedTime * 2.3 + i));
-      c.copy(concrete).multiplyScalar(i < SLABS ? 0.8 : 1).lerp(heat, Math.min(0.85, heatLeft)).multiplyScalar(1 + heatLeft * 1.4);
+      c.copy(hue.value).lerp(HEAT.value, Math.min(1, heatLeft * 1.6));
       colors.setXYZ(i, c.r, c.g, c.b);
     }
     chunkMesh.instanceMatrix.needsUpdate = true;
@@ -345,6 +252,7 @@ function Collapse({ crash, site, onDone }: { crash: Crash; site: CrashSite; onDo
 
     // Alarm ring around the lot, pulsing while fresh.
     if (ring.current) {
+      ringMat.color.copy(ALARM.value);
       const fresh = Math.max(0, 1 - age / RING_S);
       const r = Math.max(site.w, site.d) * 0.62 + 0.35;
       ring.current.scale.setScalar(r * (1 + 0.04 * Math.sin(age * 4)));

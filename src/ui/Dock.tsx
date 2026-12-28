@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { CityStore } from "../app/cityStore";
 import { DISTRICTS, type District } from "../app/contracts";
 import type { Selection } from "../app/selection";
-import { DISTRICT_HUE, DISTRICT_LABEL } from "../world/theme";
+import { DISTRICT_LABEL } from "../world/theme";
 import { cameraBus } from "../world/camera";
 import { formatBytes } from "./format";
 import { useEvery } from "./useEvery";
@@ -31,14 +31,14 @@ export function Dock({ store, selected, onSelect }: { store: CityStore; selected
 
   return (
     <footer className="dock">
-      <Pane title="Districts" note={["processes", "CPU", "memory"]} cols="districts">
+      <Pane title="Neighbourhoods" note={["processes", "CPU", "memory"]} cols="districts">
         {DISTRICTS.map((d) => {
           const t = totals.get(d)!;
           return (
             <Row key={d} district={d} onClick={() => cameraBus.fly([{ target: "district", id: d }])}>
               <span>{DISTRICT_LABEL[d]}</span>
               <span className="num">{t.n}</span>
-              <Load percent={t.cpu} of={400} hue={DISTRICT_HUE[d]} />
+              <Load percent={t.cpu} of={400} hue={`var(--hue-${d})`} />
               <span className="num">{formatBytes(t.mem)}</span>
             </Row>
           );
@@ -48,7 +48,7 @@ export function Dock({ store, selected, onSelect }: { store: CityStore; selected
         {busiest.map((p) => (
           <Row key={p.pid} district={p.district} on={selected?.kind === "building" && selected.pid === p.pid} onClick={() => open(p.pid)}>
             <span>{p.name}</span>
-            <Load percent={p.cpu_percent ?? 0} of={100} hue={DISTRICT_HUE[p.district]} />
+            <Load percent={p.cpu_percent ?? 0} of={100} hue={`var(--hue-${p.district})`} />
           </Row>
         ))}
       </Pane>
@@ -84,7 +84,7 @@ function Pane({ title, note, cols, children }: { title: string; note: string[]; 
 }
 
 function Row({ district, on, onClick, children }: { district: District | null; on?: boolean; onClick?: () => void; children: ReactNode }) {
-  const style = { borderLeftColor: district ? DISTRICT_HUE[district] : "var(--muted)" };
+  const style = { borderLeftColor: district ? `var(--hue-${district})` : "var(--muted)" };
   return onClick ? (
     <button className={`pane-row${on ? " on" : ""}`} style={style} onClick={onClick}>
       {children}

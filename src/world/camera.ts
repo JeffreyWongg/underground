@@ -4,9 +4,10 @@
 
 import * as THREE from "three";
 
-/** What the camera can go to (CONTRACTS.md: the same targets as a why-chain stop). */
+/** What the camera can go to (CONTRACTS.md: the same targets as a why-chain stop,
+ * plus the board's parts). */
 export interface FocusTarget {
-  target: "building" | "destination" | "event" | "district";
+  target: "building" | "destination" | "event" | "district" | "part";
   id: number | string;
 }
 
@@ -38,7 +39,8 @@ export function framing(site: Site, cameraFrom: THREE.Vector3): { position: THRE
   const n = Math.hypot(dx, dz);
   dx /= n;
   dz /= n;
-  const dist = Math.min(90, Math.max(10, site.size * 2.6 + site.height * 1.3));
+  // Long lens (see City.tsx), so it stands well back.
+  const dist = Math.min(140, Math.max(15, site.size * 3.8 + site.height * 2));
   const position = new THREE.Vector3(site.x + dx * dist * 0.82, target.y + dist * 0.58, site.z + dz * dist * 0.82);
   return { position, target };
 }
