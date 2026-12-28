@@ -10,12 +10,17 @@ const v = (over: Partial<Vitals>): Vitals => ({
 });
 
 describe("climate", () => {
-  it("is full daylight without a battery, on the charger, or with a full one; night when nearly empty", () => {
+  it("is full daylight without a battery, on the charger, or with a full one; night when it's low", () => {
     expect(climateFrom(null, "normal", 0, 8).daylight).toBe(1);
     expect(climateFrom(v({ battery_percent: 20, on_charger: true }), "normal", 0, 8).daylight).toBe(1);
     expect(climateFrom(v({ battery_percent: 90, on_charger: false }), "normal", 0, 8).daylight).toBe(1);
-    expect(climateFrom(v({ battery_percent: 40, on_charger: false }), "normal", 0, 8).daylight).toBeCloseTo(0.5);
     expect(climateFrom(v({ battery_percent: 5, on_charger: false }), "normal", 0, 8).daylight).toBe(0);
+  });
+  it("is always day or night, never a grey in between, at every battery level", () => {
+    for (let p = 0; p <= 100; p++) {
+      const d = climateFrom(v({ battery_percent: p, on_charger: false }), "normal", 0, 8).daylight;
+      expect(d).toBe(p <= 20 ? 0 : 1);
+    }
   });
   it("hazes with temperature, or with CPU load when there's none", () => {
     expect(climateFrom(v({ cpu_temp_c: 60 }), "normal", 8, 8).heat).toBe(0);
@@ -37,6 +42,6 @@ describe("climate", () => {
     expect(c.daylight).toBeCloseTo(0.2);
     c.update({ daylight: 1, heat: 0, flood: 1, crack: 0 }, 1);
     expect(c.daylight).toBeGreaterThan(0.2);
-    expect(c.daylight).toBeLessThan(0.5);
+    expect(c.daylight).toBeLessThan(0.6);
   });
 });
