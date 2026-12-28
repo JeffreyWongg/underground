@@ -14,7 +14,8 @@ import type { CityRenderer } from "./cityRenderer";
 import { arrange, type Anchor } from "./labelPlan";
 import { PARTS, PART_LIST, coreLoads } from "./partPlan";
 import { DISTRICT_LABEL, PART_LABEL, type Part } from "./theme";
-import { formatBytes, formatRate } from "../ui/format";
+import { formatBytes, formatCpu, formatRate } from "../ui/format";
+import { useEvery } from "../ui/useEvery";
 
 interface Item {
   key: string;
@@ -94,8 +95,10 @@ export interface LabelEls {
   dots: Map<string, SVGCircleElement>;
   clouds: Map<string, HTMLElement>;
   markers: Map<number, HTMLElement>;
+  /** The name tag of the building that's open or being shown. */
+  picked: Map<number, HTMLElement>;
 }
-export const emptyEls = (): LabelEls => ({ labels: new Map(), lines: new Map(), dots: new Map(), clouds: new Map(), markers: new Map() });
+export const emptyEls = (): LabelEls => ({ labels: new Map(), lines: new Map(), dots: new Map(), clouds: new Map(), markers: new Map(), picked: new Map() });
 
 /** Inside the canvas: keeps the page elements where the camera sees their places. */
 export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefObject<LabelEls> }) {
@@ -147,7 +150,7 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
         }
       }
     }
-    for (const [pid, el] of e.markers) {
+    for (const [pid, el] of [...e.markers, ...e.picked]) {
       const at = renderer.siteOf(pid);
       const p = at && project(at.x, at.height + renderer.crownHeight(pid) + 0.6, at.z);
       el.style.visibility = p?.seen ? "visible" : "hidden";
@@ -164,7 +167,7 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
 }
 
 /** Over the canvas: the labels themselves. */
-export function Labels({ store, renderer, els, busiest, onOpen }: { store: CityStore; renderer: CityRenderer; els: RefObject<LabelEls>; busiest: Busiest; onOpen: (pid: number) => void }) {
+export function Labels({ store, renderer, els, busiest, onOpen, picked }: { store: CityStore; renderer: CityRenderer; els: RefObject<LabelEls>; busiest: Busiest; onOpen: (pid: number) => void; picked: number | null }) {
   const [items, setItems] = useState<Item[]>([]);
   const [clouds, setClouds] = useState<Array<{ key: string; name: string }>>([]);
   const [marked, setMarked] = useState<Array<{ pid: number; district: string }>>([]);
@@ -202,7 +205,8 @@ export function Labels({ store, renderer, els, busiest, onOpen }: { store: CityS
           <span>{i.sub}</span>
         </button>
       ))}
-      {marked.map((m, i) => (
+      {picked != null && <PickedTag key={picked} store={store} pid={picked} at={ref<number, HTMLElement>(els.current.picked, picked)} />}
+      {marked.map((m, i) => m.pid !== picked && (
         <button key={m.pid} className="marker on-drawing" style={{ borderColor: `var(--hue-${m.district})` }} aria-label={`Busiest, number ${i + 1}`} ref={ref<number, HTMLElement>(els.current.markers, m.pid)} onClick={() => onOpen(m.pid)}>
           {i + 1}
         </button>
@@ -212,6 +216,21 @@ export function Labels({ store, renderer, els, busiest, onOpen }: { store: CityS
           {c.name}
         </span>
       ))}
+    </div>
+  );
+}
+
+/** Names the open building right above its roof, with the two numbers that shape it. */
+function PickedTag({ store, pid, at }: { store: CityStore; pid: number; at: (el: HTMLElement | null) => void }) {
+  useEvery(500);
+  const p = store.processes.get(pid);
+  if (!p) return null;
+  return (
+    <div className="picked" ref={at}>
+      <b>{p.name}</b>
+      <span>
+        {formatBytes(p.memory_bytes)}, {formatCpu(p.cpu_percent)}
+      </span>
     </div>
   );
 }

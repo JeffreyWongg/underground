@@ -689,3 +689,34 @@ button:focus-visible {
 [data-close="true"] .note.just-now {
   right: 14px;
 }
+/* The open building's name, with a stem down to its roof. */
+.picked {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px 11px 5px;
+  margin-top: -13px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--surface);
+  background: var(--ink);
+  border-radius: 5px 9px 6px 10px / 9px 5px 10px 6px;
+}
+.picked b {
+  font-size: 14px;
+}
+.picked::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 2px;
+  height: 13px;
+  background: var(--ink);
+}

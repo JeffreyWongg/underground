@@ -258,7 +258,7 @@ export function City({ store, onHover, onSelect, selected, labels = true, onCabl
         <SMAA />
       </EffectComposer>
     </Canvas>
-    {labels && <Labels store={store} renderer={renderer} els={els} busiest={busiest} onOpen={open} />}
+    {labels && <Labels store={store} renderer={renderer} els={els} busiest={busiest} onOpen={open} picked={selected?.kind === "building" ? selected.pid : null} />}
     </>
   );
 }
