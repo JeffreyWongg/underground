@@ -5,6 +5,7 @@ import { TopBar } from "../ui/TopBar";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { CableCard } from "../ui/CableCard";
 import type { CableHit } from "../world/Cables";
+import { cameraBus } from "../world/camera";
 import { InspectPanel } from "../ui/InspectPanel";
 import { NoticeCard } from "../ui/NoticeCard";
 import { WatchesPanel } from "../ui/WatchesPanel";
@@ -79,6 +80,8 @@ export function App() {
   const [labels, setLabels] = useState(true);
   const [cable, setCable] = useState<{ hit: CableHit; x: number; y: number } | null>(null);
   const onCable = useCallback((hit: CableHit | null, x: number, y: number) => setCable(hit && { hit, x, y }), []);
+  // The card points at a spot on screen, so it goes when the camera flies off.
+  useEffect(() => cameraBus.subscribe(() => setCable(null)), []);
   // Paper by day, blueprint by night: the panels follow the drawing.
   const onNight = useCallback((night: boolean) => {
     document.documentElement.dataset.night = String(night);

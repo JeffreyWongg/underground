@@ -13,7 +13,7 @@ export function flowText(f: Flow, nameOf: (pid: number) => string | undefined): 
   const still = f.level === 0;
   switch (f.kind) {
     case "cpu":
-      return { title: `${who} to the processor`, sub: still ? "Hardly any work right now." : `Using ${(f.amount / 100).toFixed(1)} cores. ${mostly}` };
+      return { title: `${who} to the processor`, sub: still ? "Hardly any work right now." : `Using ${f.amount < 10 ? "under 0.1" : (f.amount / 100).toFixed(1)} cores. ${mostly}` };
     case "disk":
       return { title: f.back ? `Storage to ${who}` : `${who} to storage`, sub: still ? "Nothing being read or written." : `${f.back ? "Reading" : "Writing"} ${formatRate(f.amount)}. ${mostly}` };
     case "network":

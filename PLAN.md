@@ -39,7 +39,7 @@ Prior art to name in the launch: psDoom (late 1990s), where processes were Doom 
 ## The experience
 
 1. **Open the app.** The camera drifts down over a night city. Buildings rise district by district as the first snapshot arrives.
-2. **Watch it live.** Glows rise and fall with CPU. Cars stream along the highways. Run `npm install` and a construction site appears in the dev district. Fill your memory and water creeps into the streets. Unplug the charger and the sun starts to set.
+2. **Watch it live.** Buildings colour in as they get busy. Parcels run along the cables. Run `npm install` and a construction site appears in the dev district. Fill your memory and water creeps into the streets. Unplug the charger and the sun starts to set.
 3. **Click anything.** A building, a road, a construction site or a flood: a panel explains what it is with live numbers.
 4. **Ask why.** "Why?" in the panel steps the camera through what caused it: the app that started it, what happened just before, what it's doing now. Each stop has one plain sentence.
 5. **Let it watch.** Short notices when something notable happens, and watches you set from a small form, with a macOS notification if the app is in the background.
@@ -83,7 +83,7 @@ Watches are evaluated by the rule engine in Rust every tick. Why chains and noti
 | Collector | Rust | libproc, IOKit, FSEvents |
 | History | SQLite (via a Rust crate) | 24 h ring, downsampled |
 | Frontend | React + TypeScript + Vite + react-three-fiber | Instanced meshes everywhere |
-| Effects | `@react-three/postprocessing` | Bloom, fog, water |
+| Effects | `@react-three/postprocessing` | Ink outlines, antialiasing |
 | Guide | Rust rules and templates | No LLM, no network |
 | Tests | `cargo test`, Vitest | Plus measured performance runs (Part 6) |
 
@@ -127,29 +127,33 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 
 | System fact | Visual |
 |---|---|
-| The city's ground | A chip die: one dark rectangular slab, finely ruled, with streets as routing channels |
-| Threads, and who started what | Wires in the streets: one per thread (up to 12), from a process to the process that started it, or to the processor when macOS started it; they brighten and carry pulses with its CPU |
-| The processor | Landmark at the centre: the chip package with one tower per core (performance cores tall, efficiency cores shorter), each lit by its own load |
+| The city's ground | A motherboard drawn in ink on paper, with a tinted, outlined patch for each neighbourhood and part |
+| The processor | In the middle: one tower per core (performance cores tall, efficiency cores shorter), each coloured in by its own load |
+| Memory in use | Racks filled with one stack per neighbourhood, sized by what it holds |
+| Disk | Four warehouses that colour in as it fills |
+| Graphics | Rows of small halls, coloured in by power (there's no load figure) |
+| Battery level | Paper by day; as the charge drops it turns to a night blueprint; on charger, day comes back |
+| What flows where | Cables from each neighbourhood to the processor (CPU), storage (reads, writes) and network port, and from the battery to the chips (watts); parcels move only when something is measured. Never which core a process runs on, or memory traffic: macOS doesn't say |
 | Process | Building, put together from a base, a shaft and a rooftop that keeps its real size |
 | Memory (footprint, the figure Activity Monitor shows) | Height, log scale |
 | Thread count | Footprint: 1x1 up to 3x3 lots in a block (wider = more threads); tiny and restricted processes are small kiosks |
-| CPU % | Glow, from a dark tint of the district's hue to nearly white |
-| District | A rectangle on the die with its own hue (DESIGN-RULES.md), architecture, window style and three rooftop designs (browser = glass towers with spires and setbacks, system = old downtown with art-deco tops and water tanks, dev = workshops with vents and gantries, creative = studios with skylights, communication = towers with masts and dishes, media = halls with domes and glowing billboards) |
+| CPU % | How coloured in it is: a pale wash when idle; strong colour, dense hatching and lit windows when busy |
+| District | A neighbourhood on the board with its own hue (DESIGN-RULES.md), architecture, window style and three rooftop designs (browser = glass towers with spires and setbacks, system = old downtown with art-deco tops and water tanks, dev = workshops with vents and gantries, creative = studios with skylights, communication = towers with masts and dishes, media = halls with domes and glowing billboards) |
 | Parent and children | Clustered buildings on one block |
 | Terminal window | Small house; its shell processes are lit rooms |
 | Docker container | Walled compound with its processes inside |
 | Build running | Construction site: scaffolding and a working crane; finishes with the scaffolding coming down (or a red flag if it failed) |
 | Crash | Building collapses into dust; rubble stays for a while and is clickable |
-| Spike | Building pulses and its rooftop light turns Alarm |
-| Disk I/O | Pulses through the ground; heavy writes shake it |
+| Spike | Building coloured in and beating, with an exclamation mark hopping above it (Alarm for the newest) |
+| Disk I/O | Pen rings spreading from the building; heavy writes shake it |
 | Memory pressure | Water rising in the streets (none / puddles / flooding) |
 | Disk almost full | Cracks spreading in the ground |
-| Network | Highways from each district to destination cities on the horizon (one per organisation, placed by bearing); cars are traffic, density from bytes/s |
-| Temperature | The processor's light turns from white to Heat |
+| Network | A port at the board's front edge, with a cable to a cloud per company; more parcels for more bytes/s |
+| Temperature | On the processor's label |
 | Battery | Daylight: the sun sets as charge drops; on charger, dawn comes back |
 | Process start / exit | Building rises from the ground / sinks and fades |
 
-**Layout:** one continuous city, stable and deterministic. Downtown (system) surrounds the processor in the middle of the die; the other districts are rectangles in a column on each side, sized by how many lots they need, and grow outward if they fill up. Blocks inside them are assigned deterministically (by start time), and new processes take the first place their footprint fits. Nothing jumps between frames. Everything eases.
+**Layout:** one continuous city, stable and deterministic. The Mac's parts stand in the middle of the board with macOS's processes behind them; the other districts are rectangles in a column on each side, sized by how many lots they need, and grow outward if they fill up. Blocks inside them are assigned deterministically (by start time), and new processes take the first place their footprint fits. Nothing jumps between frames. Everything eases.
 
 **Performance:** instanced meshes per building style, cars and particles; deltas write straight into typed arrays; no React re-render per tick. Target 60 fps with 500+ processes and busy roads on Jeffrey's Mac (measure it).
 
@@ -220,7 +224,7 @@ Every number in the launch comes from here, logged in BUILD.md: fps (500 and 1,0
 
 | Time | What happens |
 |---|---|
-| 0:00 | Calm night city, camera drifting over districts, cars on the highways |
+| 0:00 | The board is drawn in ink, then coloured; parcels moving on the cables |
 | 0:03 | `npm install` in a terminal: a crane goes up in the dev district, roads to the registry light up |
 | 0:06 | Open a pile of tabs: the browser towers shoot up, water starts filling the streets |
 | 0:09 | A notice slides in: "Memory's getting tight. Chrome is using 9 GB." |

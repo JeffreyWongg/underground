@@ -1,4 +1,4 @@
-# The drawn board (proposal, waiting for Jeffrey)
+# The drawn board (approved by Jeffrey and built, 2026-12-28)
 
 Jeffrey, 2026-12-28: don't copy vcpu's style, make it unique; maybe hand-drawn like Excalidraw; show the real parts of the computer; combine a city with a detailed diagram so you can see how everything flows and works together.
 
@@ -40,3 +40,5 @@ Still real 3D you can orbit and fly through. Collector, Why?, notices, watches, 
 3. Flows with parcels.
 4. Labels and pointers, dock restyled, draw-in and rub-out.
 5. Events in ink; measure fps in the app.
+
+Built differently from the plan: memory has no cable (its stacks show who holds it), cables stay visible but thin and still when nothing moves, buildings rise and sink rather than being drawn and rubbed out, and labels use Noteworthy, which comes with macOS. fps in the app window is still to be measured.

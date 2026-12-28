@@ -48,7 +48,7 @@ One per part: processor #D8503F, memory #55586A, storage #1F8F88, graphics #7F8A
 ## Motion
 
 - Everything eases; nothing snaps. Heights and glows ease over about half a second.
-- New things draw themselves in, ink first, then colour; things that go are rubbed out. No explosions.
+- The opening inks the drawing in from corner to corner, then colours it. New buildings rise with a pen ring; ones that go sink. No explosions.
 - Camera fly-to: one smooth curve, about 1.5 seconds, ending slightly above and to the side of the building.
 - Respect "Reduce motion" in macOS settings: no camera drift, shorter transitions.
 
