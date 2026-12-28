@@ -6,3 +6,6 @@ pub mod scenes;
 pub mod watching;
 pub mod why;
 pub mod words;
+
+#[cfg(test)]
+mod scenes_test;
