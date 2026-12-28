@@ -37,6 +37,18 @@ export function arrange(anchors: Anchor[], width: number, height: number, boardX
     for (let i = 0; i < ys.length; i++) ys[i] = Math.max(ys[i], i ? ys[i - 1] + ROW : 30);
     for (let i = ys.length - 1; i >= 0; i--) ys[i] = Math.min(ys[i], i === ys.length - 1 ? height - 34 : ys[i + 1] - ROW);
     const x = side === "left" ? Math.max(labelW, Math.min(width * 0.24, boardX[0] - 14)) : Math.min(width - labelW, Math.max(width * 0.76, boardX[1] + 14));
+    // Two pointers that cross get shorter when their labels trade places.
+    for (let again = true, n = 0; again && n < 20; n++) {
+      again = false;
+      for (let i = 0; i < s.length; i++)
+        for (let j = i + 1; j < s.length; j++) {
+          const len = (a: Anchor, y: number) => Math.hypot(a.x - x, a.y - y);
+          if (len(s[i], ys[j]) + len(s[j], ys[i]) < len(s[i], ys[i]) + len(s[j], ys[j]) - 0.5) {
+            [s[i], s[j]] = [s[j], s[i]];
+            again = true;
+          }
+        }
+    }
     return s.map((a, i) => ({ key: a.key, side, x, y: ys[i] }));
   };
   return [...column(byX.slice(0, cut), "left"), ...column(byX.slice(cut), "right")];

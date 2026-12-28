@@ -32,6 +32,7 @@ const fragment = /* glsl */ `
     float h = max(1.0, floor(width + 0.5));
     vec2 uv = (floor(at * resolution) + 0.5) * texelSize;
     vec2 t = texelSize * h;
+    uv = clamp(uv, t + 0.5 * texelSize, 1.0 - t - 0.5 * texelSize); // nothing to compare with past the edge
     float c = readDepth(uv);
     float x = readDepth(uv + vec2(t.x, 0.0)) + readDepth(uv - vec2(t.x, 0.0)) - 2.0 * c;
     float y = readDepth(uv + vec2(0.0, t.y)) + readDepth(uv - vec2(0.0, t.y)) - 2.0 * c;

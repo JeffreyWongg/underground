@@ -702,3 +702,14 @@ button.pane-row:hover,
   color: var(--part-network);
   white-space: nowrap;
 }
+/* On the drawing itself, a label is a scrap of paper. */
+.label-note[data-side="over"] {
+  padding: 1px 8px 3px;
+  background: var(--surface);
+  border: 1.2px solid var(--ink);
+  border-radius: 4px 8px 5px 9px / 8px 4px 9px 5px;
+  text-shadow: none;
+}
+.stage-key {
+  text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper);
+}

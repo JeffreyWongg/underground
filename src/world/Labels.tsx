@@ -32,7 +32,7 @@ export function partText(part: Part, store: CityStore): string {
       if (!c) return `${((sum(store, "cpu_percent") || 0) / 100).toFixed(1)} cores' worth of work`;
       const all = [...c.performance, ...c.efficiency];
       const hard = all.filter((l) => l > 0.6).length;
-      return `${all.length} cores, ${hard ? `${hard} working hard` : "taking it easy"}`;
+      return `${all.length} cores, ${hard ? `${hard} working hard` : "taking it easy"}${v?.cpu_temp_c != null ? `, ${Math.round(v.cpu_temp_c)} °C` : ""}`;
     }
     case "memory":
       return v?.memory_used_bytes != null && v.memory_total_bytes ? `${formatBytes(v.memory_used_bytes)} of ${Math.round(v.memory_total_bytes / 1024 ** 3)} GB used` : `${formatBytes(sum(store, "memory_bytes"))} held by apps`;

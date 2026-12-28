@@ -162,7 +162,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       // From the south-east, close enough that the whole board and the clouds in front just fit.
       const b = renderer.board;
       const mid = new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2 + 4);
-      const dir = new THREE.Vector3(0.5, 0.82, 1).normalize();
+      const dir = new THREE.Vector3(0.3, 0.86, 1).normalize();
       const cam = camera as THREE.PerspectiveCamera;
       const probe = cam.clone();
       const pts = [b.x0, b.x1].flatMap((x) => [b.z0, b.z1 + 11].flatMap((z) => [0, z === b.z0 ? 7 : 0].map((y) => new THREE.Vector3(x, y, z))));
@@ -171,10 +171,10 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
         probe.position.copy(mid).addScaledVector(dir, dist);
         probe.lookAt(mid);
         probe.updateMatrixWorld();
-        if (pts.every((p) => ((p) => Math.abs(p.x) < 0.66 && Math.abs(p.y) < 0.93)(p.clone().project(probe)))) break;
+        if (pts.every((p) => ((p) => Math.abs(p.x) < 0.7 && Math.abs(p.y) < 0.93)(p.clone().project(probe)))) break;
       }
       to.current.copy(mid).addScaledVector(dir, dist);
-      from.current.copy(mid).addScaledVector(new THREE.Vector3(0.5, 1.5, 1).normalize(), dist * 1.12);
+      from.current.copy(mid).addScaledVector(new THREE.Vector3(0.3, 1.6, 1).normalize(), dist * 1.12);
       camera.position.copy(reduceMotion ? to.current : from.current);
       if (controls.current) {
         controls.current.target.copy(mid);

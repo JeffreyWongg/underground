@@ -93,7 +93,7 @@ export function App() {
       <TopBar store={store} labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
       <main className="stage">
         <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} onCable={onCable} onNight={onNight} />
-        <p className="stage-key">Taller is more memory. Wider is more threads. Brighter is more CPU.</p>
+        <p className="stage-key">Taller is more memory. Wider is more threads. More coloured in is more CPU.</p>
         <NoticeCard key={`notice-${source}`} store={store} />
         <InspectPanel store={store} selected={selected} onClose={close} />
         {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}

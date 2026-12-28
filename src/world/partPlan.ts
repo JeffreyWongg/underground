@@ -179,7 +179,7 @@ export function cloudSpot(slot: number, board: Rect): P2 {
   const row = Math.floor(slot / n);
   const k = slot % n;
   const off = k % 2 ? (k + 1) / 2 : -k / 2;
-  const mid = board.x0 + (board.x1 - board.x0) * 0.36;
+  const mid = board.x0 + (board.x1 - board.x0) * 0.5;
   let x = mid + off * CLOUD_GAP;
   // Off one end of the row: carry on at the other.
   if (x < board.x0 + 3) x += n * CLOUD_GAP;

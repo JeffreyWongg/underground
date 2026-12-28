@@ -40,8 +40,8 @@ export function framing(site: Site, cameraFrom: THREE.Vector3): { position: THRE
   dx /= n;
   dz /= n;
   // Long lens (see City.tsx), so it stands well back.
-  const dist = Math.min(140, Math.max(15, site.size * 3.8 + site.height * 2));
-  const position = new THREE.Vector3(site.x + dx * dist * 0.82, target.y + dist * 0.58, site.z + dz * dist * 0.82);
+  const dist = Math.min(140, Math.max(30, site.size * 3.8 + site.height * 2));
+  const position = new THREE.Vector3(site.x + dx * dist * 0.6, target.y + dist * 0.8, site.z + dz * dist * 0.6);
   return { position, target };
 }
 

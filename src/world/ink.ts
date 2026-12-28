@@ -188,7 +188,7 @@ const fragment = /* glsl */ `
     float shade = smoothstep(-0.1, 0.9, n.x) * (1.0 - step(0.7, a.y));
     float top = step(0.7, n.y);
     float busy = smoothstep(0.05, 0.95, load);
-    float wash = uWash * (0.10 + 0.12 * shade + 0.03 * top) + 0.62 * busy * (0.75 + 0.25 * shade);
+    float wash = uWash * (0.24 + 0.16 * shade + 0.04 * top) + 0.55 * busy * (0.75 + 0.25 * shade);
     #ifdef BUILDING
     wash += 0.35 * vHover;
     #endif
