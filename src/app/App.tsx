@@ -103,7 +103,8 @@ export function App() {
         <Heading store={store} />
         <Switches labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
         <BusiestNote store={store} busiest={busiest} selected={selected} onSelect={setSelected} />
-        <JustNow store={store} onSelect={setSelected} />
+        {/* An open panel needs its corner. */}
+        {!selected && !watching && <JustNow store={store} onSelect={setSelected} />}
         <NoticeCard key={`notice-${source}`} store={store} />
         <InspectPanel store={store} selected={selected} onClose={close} />
         {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}
