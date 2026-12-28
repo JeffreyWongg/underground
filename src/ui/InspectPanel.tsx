@@ -16,10 +16,14 @@ const REFRESH_MS = 250;
 const DETAILS_EVERY_MS = 2000;
 const nowS = () => performance.now() / 1000;
 
-function Row({ label, value }: { label: string; value: string }) {
+/** `shows`: which part of the building this number decides. */
+function Row({ label, value, shows }: { label: string; value: string; shows?: string }) {
   return (
     <div className="inspect-row">
-      <span className="label">{label}</span>
+      <span className="label">
+        {label}
+        {shows && <span className="quiet"> sets its {shows}</span>}
+      </span>
       <span className="num">{value}</span>
     </div>
   );
@@ -91,9 +95,9 @@ function BuildingPanel({ store, pid }: { store: CityStore; pid: number }) {
       )}
       {live && <WhyChain store={store} target="building" id={pid} />}
       <div className="inspect-rows">
-        <Row label="Memory" value={formatBytes(p.memory_bytes)} />
-        <Row label="CPU" value={formatCpu(p.cpu_percent)} />
-        <Row label="Threads" value={p.threads == null ? "unknown" : String(p.threads)} />
+        <Row label="Memory" shows="height" value={formatBytes(p.memory_bytes)} />
+        <Row label="CPU" shows="colour" value={formatCpu(p.cpu_percent)} />
+        <Row label="Threads" shows="width" value={p.threads == null ? "unknown" : String(p.threads)} />
         <Row label="Disk reads" value={formatRate(p.disk_read_bytes_per_s)} />
         <Row label="Disk writes" value={formatRate(p.disk_write_bytes_per_s)} />
         {started != null && <Row label="Running for" value={formatDuration(Date.now() / 1000 - started)} />}
