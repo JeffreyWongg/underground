@@ -1,4 +1,4 @@
-// Handwritten labels with pointers (labelPlan.ts says where). Page elements over the canvas, so
+// Labels with pointers (labelPlan.ts says where). Page elements over the canvas, so
 // they're sharp at any zoom; their words are re-read twice a second and their places every frame
 // the camera moves.
 

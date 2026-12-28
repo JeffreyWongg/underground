@@ -33,8 +33,7 @@ One per part: processor #D8503F, memory #55586A, storage #1F8F88, graphics #7F8A
 
 ## Type
 
-- On the drawing (labels, headings): Noteworthy, a handwriting font that comes with macOS, so nothing is shipped.
-- In panels: Inter, Regular (400) and SemiBold (600). Numbers: JetBrains Mono with tabular figures.
+- One typeface everywhere, on the drawing and in every panel: Avenir Next, which comes with macOS, so nothing is shipped. Regular for text, SemiBold and Bold for names. Numbers use its tabular figures so columns line up. No second font, no monospace, no handwriting or doodle fonts (Jeffrey, 2026-12-28).
 - Each neighbourhood and part has a label beside the board with a hand-drawn pointer to it. Zoomed in, labels sit on their place instead. Building names appear only on hover, focus, or when a why chain or notice points at one.
 
 ## Shape and panels

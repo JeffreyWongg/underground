@@ -32,7 +32,7 @@ Our subject is a whole Mac drawn as a city, and we take no code, assets or scree
 | See it flow | Cables and parcels, only for what's measured (`flowsOf` in `partPlan.ts`, `Cables.tsx`) |
 | Busy stands out | Stronger colour, denser hatching, lit windows (`ink.ts`), never a glow |
 | Drawn by hand | Outlines from the depth buffer, wobbled and drawn twice (`InkEffect.tsx`); sample whole pixels only, or flat ground looks marbled |
-| Words beside the picture | Handwritten labels with pointers (`labelPlan.ts`, `Labels.tsx`); tables in the dock |
+| Words beside the picture | Labels with pointers, in the one typeface (Avenir Next) (`labelPlan.ts`, `Labels.tsx`); tables in the dock |
 
 ## Before you call a visual change done
 

@@ -1,8 +1,3 @@
-@import "@fontsource/inter/400.css";
-@import "@fontsource/inter/600.css";
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/700.css";
-
 /* Values from DESIGN-RULES.md; the same as src/world/theme.ts. Paper by day, blueprint by night. */
 :root {
   --paper: #f6f1e4;
@@ -16,7 +11,8 @@
   --signal: #2f6fc2;
   --heat: #b4500c;
   --alarm: #c42424;
-  --hand: Noteworthy, "Chalkboard SE", "Bradley Hand", cursive;
+  /* One typeface for everything. It comes with macOS, so nothing is shipped. */
+  --type: "Avenir Next", Avenir, system-ui, sans-serif;
   color-scheme: light;
   --hue-system: #6B7486;
   --hue-browser: #2F6FC2;
@@ -65,14 +61,13 @@ body,
   height: 100%;
   background: var(--paper);
   overflow: hidden;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--type);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
 
 .num {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -110,7 +105,7 @@ body,
 }
 .mark {
   margin: 0;
-  font: 700 21px var(--hand);
+  font: 700 21px var(--type);
 }
 .bar-stats {
   display: flex;
@@ -219,7 +214,7 @@ button.pane-row:hover,
 }
 .pane-head h2 {
   margin: 0;
-  font: 700 16px var(--hand);
+  font: 700 16px var(--type);
   color: var(--text);
   text-align: left;
 }
@@ -411,7 +406,6 @@ button.pane-row:hover,
 }
 .inspect-path {
   margin-top: 12px;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
   color: var(--fog);
   overflow-wrap: anywhere;
@@ -455,7 +449,6 @@ button.pane-row:hover,
   color: var(--fog);
   font: inherit;
   font-size: 11px;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
   cursor: pointer;
 }
 .why-again:hover {
@@ -563,9 +556,6 @@ button.pane-row:hover,
   font-family: inherit;
   font-size: 13px;
 }
-.watch-form input.num {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-}
 .watch-form input:focus-visible,
 .watch-form select:focus-visible {
   outline: 1px solid var(--signal);
@@ -627,7 +617,7 @@ button.pane-row:hover,
   margin-top: 14px;
 }
 
-/* Handwritten labels and their pointers, over the drawing. */
+/* Labels and their pointers, over the drawing. */
 .labels {
   position: absolute;
   inset: 0;
@@ -671,7 +661,7 @@ button.pane-row:hover,
   border: none;
   background: none;
   color: var(--ink);
-  font: 400 13px/1.15 var(--hand);
+  font: 400 13px/1.15 var(--type);
   white-space: nowrap;
   text-align: left;
   pointer-events: auto;
@@ -698,7 +688,7 @@ button.pane-row:hover,
   left: 0;
   top: 0;
   visibility: hidden;
-  font: 700 14px var(--hand);
+  font: 700 14px var(--type);
   color: var(--part-network);
   white-space: nowrap;
 }
