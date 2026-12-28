@@ -53,6 +53,18 @@ pub struct ProcReader {
     exe_cache: HashMap<(u32, Option<u64>, String), String>,
 }
 
+/// What to call a process: its file's name. Some tools keep every version in a file or folder
+/// named after its number (`.../claude/versions/2.1.356`); those go by the folder above.
+fn name_from_path(exe: &str) -> Option<&str> {
+    let is_version = |s: &str| s.contains('.') && s.trim_start_matches('v').chars().all(|c| c.is_ascii_digit() || c == '.');
+    let mut parts = exe.rsplit('/').filter(|s| !s.is_empty());
+    let file = parts.next()?;
+    if !is_version(file) {
+        return Some(file);
+    }
+    Some(parts.find(|s| !is_version(s) && !matches!(*s, "versions" | "bin" | "current")).unwrap_or(file))
+}
+
 fn c_name(buf: &[std::ffi::c_char]) -> String {
     let bytes: Vec<u8> = buf.iter().take_while(|c| **c != 0).map(|c| *c as u8).collect();
     String::from_utf8_lossy(&bytes).into_owned()
@@ -183,12 +195,7 @@ impl ProcReader {
                 .entry((pid, started, b.short_name.clone()))
                 .or_insert_with(|| exe_path(pid))
                 .clone();
-            let name = exe
-                .rsplit('/')
-                .next()
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .unwrap_or_else(|| b.short_name.clone());
+            let name = name_from_path(&exe).map(str::to_string).unwrap_or_else(|| b.short_name.clone());
 
             // A process that refused the full BSD call refuses these too (measured: 211 of 212),
             // so don't spend two more syscalls on it every tick.
@@ -230,5 +237,18 @@ impl ProcReader {
         self.prev = next_prev;
         self.exe_cache.retain(|(pid, started, _), _| self.prev.get(pid).is_some_and(|p| p.started == *started));
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_version_number_is_not_a_name() {
+        assert_eq!(name_from_path("/Users/demo/.local/share/claude/versions/2.1.356"), Some("claude"));
+        assert_eq!(name_from_path("/Applications/Notes.app/Contents/MacOS/Notes"), Some("Notes"));
+        assert_eq!(name_from_path("/usr/local/bin/python3.12"), Some("python3.12"));
+        assert_eq!(name_from_path(""), None);
     }
 }
