@@ -81,8 +81,9 @@ const boardFragment = /* glsl */ `
         else if (d < d2) { d2 = d; }
       }
     float e = sqrt(d2) - sqrt(d1);
-    float w = 0.035 + 0.03 * ihash(id1 + 7.0);
     float aa = fwidth(e) * 1.2;
+    // A pen line: never wider than a few pixels, however close the camera is.
+    float w = min(0.035 + 0.03 * ihash(id1 + 7.0), aa * 1.6 * uDpr);
     return (1.0 - smoothstep(w - aa, w + aa, e)) * step(0.45, ihash(id1 + 3.0));
   }
 

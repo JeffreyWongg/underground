@@ -57,7 +57,8 @@ const waterFragment = /* glsl */ `
     // Puddles first (patches that grow), then the whole city under water.
     float n = inoise(p * 0.18) * 0.6 + inoise(p * 0.55) * 0.4;
     float at = 1.02 - uFlood * 1.35;
-    float cover = max(smoothstep(at, at + 0.03, n), smoothstep(0.55, 0.95, uFlood));
+    float soft = max(fwidth(n), 1e-5); // about a pixel, so the edge is a pen line at any distance
+    float cover = max(smoothstep(at, at + soft * 1.5, n), smoothstep(0.55, 0.95, uFlood));
     vec2 e = min(p - uBoardAt.xy, uBoardAt.zw - p);
     cover *= step(0.0, min(e.x, e.y));
     if (cover < 0.01) discard;
@@ -66,7 +67,7 @@ const waterFragment = /* glsl */ `
     float row = p.y + 0.16 * sin(p.x * 3.0 + uTime * 1.1 + floor(p.y / 1.1) * 2.1);
     float wave = strokes(row, 1.1, px, 1.2) * step(0.55, inoise(vec2(p.x * 0.7 + uTime * 0.12, floor(p.y / 1.1) * 3.7)));
     // The puddle's own edge.
-    float rim = (1.0 - smoothstep(0.0, 0.035, abs(n - at - 0.02))) * (1.0 - smoothstep(0.55, 0.8, uFlood));
+    float rim = (1.0 - smoothstep(uDpr * 0.8, uDpr * 1.8, abs(n - at) / soft)) * (1.0 - smoothstep(0.55, 0.8, uFlood));
     vec3 col = mix(mix(uWater, uBoard, 0.45), uWater, max(wave, rim));
     gl_FragColor = vec4(col, cover * mix(0.72, 0.95, max(wave, rim)));
     #include <colorspace_fragment>
