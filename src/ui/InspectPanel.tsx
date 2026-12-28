@@ -22,7 +22,7 @@ function Row({ label, value, shows }: { label: string; value: string; shows?: st
     <div className="inspect-row">
       <span className="label">
         {label}
-        {shows && <span className="quiet"> sets its {shows}</span>}
+        {shows && <span className="quiet"> ({shows})</span>}
       </span>
       <span className="num">{value}</span>
     </div>
