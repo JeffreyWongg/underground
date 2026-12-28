@@ -2,6 +2,7 @@
 // Plain mutable data, not React state: the 3D scene reads it every frame,
 // and only the HUD re-renders (a few times a second) through `subscribe`.
 
+import { CityLog, eventText } from "./cityLog";
 import type { CityEvent, Connections, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals, Notice } from "./contracts";
 
 /** A build the city is showing as a construction site (from `build_started` / `build_finished`). */
@@ -73,6 +74,8 @@ const EVENT_SUBJECTS_KEEP = 500;
 
 export class CityStore {
   readonly processes = new Map<number, ProcessRecord>();
+  /** What just happened, for the dock. */
+  readonly log = new CityLog();
   /** Bumps on every change; the scene compares it to know when to re-read. */
   version = 0;
   lastTick = -1;
@@ -120,8 +123,15 @@ export class CityStore {
   /** Returns false on a tick gap, so the caller can `resync`. */
   applyDelta(d: Delta): boolean {
     const gap = this.lastTick >= 0 && d.tick !== this.lastTick + 1;
-    for (const pid of d.exited) this.processes.delete(pid);
-    for (const p of d.spawned) this.processes.set(p.pid, { ...p });
+    for (const pid of d.exited) {
+      const p = this.processes.get(pid);
+      if (p) this.log.quit(p);
+      this.processes.delete(pid);
+    }
+    for (const p of d.spawned) {
+      if (!this.processes.has(p.pid)) this.log.started(p);
+      this.processes.set(p.pid, { ...p });
+    }
     for (const u of d.updated) {
       const p = this.processes.get(u.pid);
       if (p) Object.assign(p, u);
@@ -134,6 +144,10 @@ export class CityStore {
   }
 
   applyCityEvent(e: CityEvent) {
+    const pid = typeof e.pid === "number" ? e.pid : null;
+    const who = pid != null ? this.processes.get(pid) : undefined;
+    const line = eventText(e, () => who?.name);
+    if (line) this.log.add({ ...line, district: who?.district ?? (e.type.startsWith("container") ? "dev" : null), pid });
     this.eventSubjects.set(e.event_id, {
       type: e.type,
       pid: typeof e.pid === "number" ? e.pid : null,

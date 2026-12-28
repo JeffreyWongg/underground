@@ -1,11 +1,10 @@
 // Weather (PLAN.md Part 2): drives the climate from the store every frame, and draws what isn't
-// part of the sky or the ground: water in the streets for memory pressure, and a heat shimmer
-// over the whole view for temperature. The night tint of the haze follows daylight.
+// part of the sky or the ground: water in the streets for memory pressure.
+// Temperature shows on the processor itself (Processor.tsx). The night tint of the haze follows daylight.
 
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { BlendFunction, Effect } from "postprocessing";
 import type { CityStore } from "../app/cityStore";
 import type { CityRenderer } from "./cityRenderer";
 import { Climate, climateFrom } from "./climate";
@@ -121,48 +120,4 @@ export function Water({ climate, renderer }: { climate: Climate; renderer: CityR
     material.uniforms.uTime.value = clock.elapsedTime;
   });
   return <primitive object={mesh} />;
-}
-
-// Heat shimmer: the picture wavers a little, more low in the view where the city is, and warms.
-const shimmerFragment = /* glsl */ `
-  uniform float uHeat;
-  uniform float uMove;
-  uniform vec3 uWarm;
-  void mainUv(inout vec2 uv) {
-    float k = uHeat * uMove * smoothstep(0.85, 0.25, uv.y);
-    uv.x += sin(uv.y * 95.0 + time * 6.0 + sin(uv.x * 23.0 + time * 1.7) * 2.0) * 0.0016 * k;
-    uv.y += sin(uv.x * 70.0 - time * 4.5) * 0.0011 * k;
-  }
-  void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-    // Warmth only low in the view, where the city is; the sky keeps its colour.
-    vec3 c = inputColor.rgb;
-    float low = smoothstep(0.9, 0.35, uv.y);
-    c = mix(c, c * vec3(1.06, 1.0, 0.92) + uWarm * 0.012, uHeat * 0.45 * low);
-    outputColor = vec4(c, inputColor.a);
-  }
-`;
-
-export class HeatShimmer extends Effect {
-  constructor() {
-    super("HeatShimmer", shimmerFragment, {
-      blendFunction: BlendFunction.NORMAL,
-      uniforms: new Map<string, THREE.Uniform>([
-        ["uHeat", new THREE.Uniform(0)],
-        ["uMove", new THREE.Uniform(1)],
-        ["uWarm", new THREE.Uniform(new THREE.Color(theme.heat))],
-      ]),
-    });
-  }
-}
-
-/** The shimmer as an effect pass; put it inside the EffectComposer. */
-export function HeatEffect({ climate, reduceMotion }: { climate: Climate; reduceMotion: boolean }) {
-  const effect = useMemo(() => new HeatShimmer(), []);
-  useEffect(() => () => effect.dispose(), [effect]);
-  useFrame(() => {
-    effect.uniforms.get("uHeat")!.value = climate.heat;
-    // Reduce Motion: the warmth stays, the wavering goes.
-    effect.uniforms.get("uMove")!.value = reduceMotion ? 0 : 1;
-  });
-  return <primitive object={effect} dispose={null} />;
 }

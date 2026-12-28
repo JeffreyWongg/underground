@@ -115,7 +115,7 @@ const fragment = /* glsl */ `
       if (max(abs(n.x), abs(n.z)) > 0.99) {
         float side = 0.5 - abs(abs(n.x) > 0.5 ? vLocal.z : vLocal.x);
         float line = 1.0 - smoothstep(0.0, fwidth(side) * 1.4, side);
-        col = mix(col, uHue * (0.16 + 0.7 * vGlow) * (1.0 - 0.7 * vDim), line);
+        col = mix(col, uHue * (0.10 + 0.9 * vGlow) * (1.0 - 0.7 * vDim), line);
       }
       // Darker where the wall meets the ground.
       col *= mix(0.6, 1.0, smoothstep(0.0, 0.5, vWorld.y));
@@ -125,7 +125,7 @@ const fragment = /* glsl */ `
       float in_ = 0.5 - edge;
       float rim = 1.0 - smoothstep(0.0, max(0.035, fwidth(in_) * 1.4), in_);
       col *= 1.25;
-      col = mix(col, glowCol * (0.22 + 1.0 * vGlow) * (1.0 - 0.7 * vDim), rim);
+      col = mix(col, glowCol * (0.13 + 1.1 * vGlow) * (1.0 - 0.7 * vDim), rim);
       // A spiking building's whole roof is its warning light.
       col = mix(col, spikeCol * (0.6 + 3.4 * beat), step(0.01, vSpike) * mix(0.35, 1.0, rim));
     }

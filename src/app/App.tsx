@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { City } from "../world/City";
-import { Hud } from "../ui/Hud";
+import { Dock } from "../ui/Dock";
+import { TopBar } from "../ui/TopBar";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { InspectPanel } from "../ui/InspectPanel";
 import { NoticeCard } from "../ui/NoticeCard";
@@ -60,6 +61,7 @@ export function App() {
   }, [selected]);
   // Dev: window.__select({ kind: "building", pid }) opens the panel from a test script.
   useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __source: typeof setSource }).__source = setSource;
     if (import.meta.env.DEV) (window as unknown as { __select: typeof setSelected }).__select = setSelected;
   }, []);
   // Dev: window.__notice({...}) shows a notice as if Rust had sent it.
@@ -72,35 +74,43 @@ export function App() {
     setHover((h) => (pid == null ? null : h && h.pid === pid && Math.abs(h.x - x) < 2 && Math.abs(h.y - y) < 2 ? h : { pid, x, y }));
   }, []);
 
+  const [labels, setLabels] = useState(true);
+  const toggleWatches = useCallback(() => {
+    setSelected(null);
+    setWatching((w) => !w);
+  }, []);
+
   return (
-    <>
-      <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} />
-      <Hud
-        store={store}
-        onWatches={() => {
-          setSelected(null);
-          setWatching((w) => !w);
-        }}
-      />
+    <div className="frame">
+      <TopBar store={store} labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
+      <main className="stage">
+        <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} />
+        <p className="stage-key">Taller is more memory. Wider is more threads. Brighter is more CPU.</p>
+        <NoticeCard key={`notice-${source}`} store={store} />
+        <InspectPanel store={store} selected={selected} onClose={close} />
+        {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}
+        {import.meta.env.DEV && (
+          <div className="fixtures">
+            <select
+              aria-label="Data source (development)"
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value as Source);
+                e.target.blur();
+              }}
+            >
+              {canGoLive() && <option value="live">This Mac</option>}
+              {(Object.keys(FIXTURES) as FixtureName[]).map((name) => (
+                <option key={name} value={name}>
+                  {FIXTURES[name].label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </main>
+      <Dock store={store} selected={selected} onSelect={setSelected} />
       <HoverCard store={store} hover={hover} />
-      <NoticeCard key={`notice-${source}`} store={store} />
-      <InspectPanel store={store} selected={selected} onClose={close} />
-      {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}
-      {import.meta.env.DEV && (
-        <div className="panel fixtures">
-          <span className="label">Source</span>
-          {canGoLive() && (
-            <button className={source === "live" ? "on" : ""} onClick={() => setSource("live")}>
-              This Mac
-            </button>
-          )}
-          {(Object.keys(FIXTURES) as FixtureName[]).map((name) => (
-            <button key={name} className={name === source ? "on" : ""} onClick={() => setSource(name)}>
-              {FIXTURES[name].label}
-            </button>
-          ))}
-        </div>
-      )}
-    </>
+    </div>
   );
 }

@@ -23,7 +23,7 @@ import { SpikeBeacons } from "./SpikeBeacons";
 import { DISTRICT_HUE, DISTRICT_LABEL, HAZE } from "./theme";
 import { DISTRICTS } from "../app/contracts";
 import { Climate } from "./climate";
-import { ClimateDriver, HeatEffect, Water } from "./Weather";
+import { ClimateDriver, Water } from "./Weather";
 import { CameraDirector, cameraBus } from "./camera";
 import { makeLocate } from "./locate";
 
@@ -223,7 +223,7 @@ export function City({ store, onHover, onSelect, selected, labels = true }: City
       <Sky climate={climate} />
       <Ground store={store} renderer={renderer} ripples={ripples} climate={climate} labelEls={labelEls} />
       <Water climate={climate} renderer={renderer} />
-      <Processor store={store} size={PLAZA_R * 1.3} />
+      <Processor store={store} climate={climate} size={PLAZA_R * 1.3} />
       <Wires store={store} renderer={renderer} reduceMotion={!!reduceMotion} />
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
@@ -236,7 +236,6 @@ export function City({ store, onHover, onSelect, selected, labels = true }: City
       <EffectComposer>
         {/* Only the very brightest things bleed, and only a little: the picture stays crisp. */}
         <Bloom intensity={0.35} luminanceThreshold={0.75} luminanceSmoothing={0.2} mipmapBlur radius={0.5} />
-        <HeatEffect climate={climate} reduceMotion={!!reduceMotion} />
       </EffectComposer>
     </Canvas>
     {labels && (

@@ -58,9 +58,9 @@ const fragment = /* glsl */ `
     if (vState.g < 0.02) discard;
     float g = vState.r;
     // Idle: slate with a little of its district's hue. Working: the hue, and near white at the top.
-    vec3 idle = uSlate * 0.75 + vHue * 0.10;
+    vec3 idle = uSlate * 0.7 + vHue * 0.065;
     vec3 lit = mix(vHue, vec3(1.0), 0.45 * smoothstep(0.75, 1.0, g));
-    vec3 col = mix(idle, lit, smoothstep(0.02, 0.75, g) * 0.9);
+    vec3 col = mix(idle, lit, smoothstep(0.02, 0.6, g));
     // Pulses run along busy wires, faster with load.
     float x = fract(vAlong / 9.0 - uTime * uMove * (0.12 + 0.35 * g) + vNet * 0.37);
     float pulse = smoothstep(0.86, 0.98, x) * (1.0 - smoothstep(0.98, 1.0, x));

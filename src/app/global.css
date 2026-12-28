@@ -1,16 +1,20 @@
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/700.css";
 
 /* Values from DESIGN-RULES.md */
 :root {
-  --night: #0b0d12;
-  --concrete: #1a1e27;
-  --fog: #8b93a3;
-  --signal: #4fd1ff;
+  --night: #07080b;
+  --surface: #0c0d10;
+  --raised: #16181d;
+  --line: #23262e;
+  --muted: #9aa1ad;
+  --fog: var(--muted);
+  --signal: #58a6ff;
   --heat: #ffb547;
-  --alarm: #ff5a4f;
-  --text: #e6e9ef;
+  --alarm: #ff4d42;
+  --text: #eceef2;
 }
 
 html,
@@ -31,62 +35,231 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-.panel {
-  position: fixed;
-  background: rgba(26, 30, 39, 0.82);
-  border: 1px solid rgba(139, 147, 163, 0.18);
-  border-radius: 6px;
+/* The frame: a bar, the city, the dock. Hairlines between, nothing over the city. */
+.frame {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.stage-key {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
 }
 
-.hud {
-  top: 16px;
-  left: 16px;
-  padding: 14px 16px 12px;
-  min-width: 300px;
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  overflow: hidden;
 }
-.hud-title {
-  font-weight: 600;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--fog);
-  margin-bottom: 10px;
+.mark {
+  margin: 0;
+  font: 700 17px "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: -0.03em;
 }
-.hud-stats {
+.bar-stats {
   display: flex;
   gap: 20px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
 }
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.stat .num {
-  font-size: 18px;
-}
-.label,
-.stat .label {
-  font-size: 11px;
-  color: var(--fog);
-}
-.hud-pressure {
-  margin-top: 10px;
+.bar-stat .num {
   font-size: 13px;
+  color: var(--text);
+}
+.bar-pressure {
   font-weight: 600;
 }
-.hud-pressure.warn {
+.bar-pressure.warn {
   color: var(--heat);
 }
-.hud-pressure.critical {
+.bar-pressure.critical {
   color: var(--alarm);
 }
-.hud-legend {
-  margin-top: 10px;
+.bar-nav {
+  display: flex;
+  gap: 6px;
+}
+.bar-nav button {
+  font: inherit;
+  font-size: 12px;
+  height: 28px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.bar-nav button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--raised);
+  border-color: #3a3f4a;
+}
+.bar-nav button:hover {
+  color: var(--text);
+}
+button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.dock {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.35fr) minmax(190px, 1fr) minmax(220px, 1.2fr) minmax(170px, 0.75fr);
+  gap: 1px;
+  background: var(--line);
+  border-top: 1px solid var(--line);
+}
+.pane {
+  background: var(--surface);
+  padding: 6px 14px 10px;
+  min-width: 0;
+  height: 196px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.pane-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 22px;
+  padding: 0 0 0 8px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  text-align: left;
+  background: none;
+  border: none;
+  border-left: 2px solid transparent;
+}
+button.pane-row {
+  cursor: pointer;
+}
+button.pane-row:hover,
+.pane-row.on {
+  background: var(--raised);
+}
+.pane-row > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pane-row .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.pane-head {
+  height: 26px;
+  padding-left: 0;
+  border: none;
+  color: var(--muted);
   font-size: 11px;
-  color: var(--fog);
+  text-align: right;
+}
+.pane-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+.districts .pane-row {
+  grid-template-columns: minmax(0, 1fr) 62px 104px 64px;
+}
+.busiest .pane-row {
+  grid-template-columns: minmax(0, 1fr) 104px;
+}
+.dim {
+  color: var(--muted);
+}
+.strong {
+  font-weight: 600;
+}
+.load {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+.load-bar {
+  height: 3px;
+  background: var(--raised);
+}
+.load-bar > span {
+  display: block;
+  height: 100%;
+  transition: width 0.4s ease-out;
+}
+.mac .pane-row {
+  padding-left: 0;
+}
+.cores {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 34px;
+  margin: 2px 0 6px;
+}
+.core {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  background: var(--raised);
+}
+.core.efficiency {
+  height: 66%;
+}
+.core > span {
+  width: 100%;
+  background: var(--text);
+  transition: height 0.4s ease-out;
+}
+.dock-empty {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-bar > span,
+  .core > span {
+    transition: none;
+  }
+}
+
+/* Panels that open over the city: solid, at the edges. */
+.panel {
+  position: absolute;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
 
 .hover-card {
+  position: fixed;
+  z-index: 5;
   padding: 10px 12px;
   pointer-events: none;
   max-width: 260px;
@@ -111,40 +284,29 @@ body,
 }
 
 .fixtures {
-  bottom: 16px;
-  left: 16px;
-  padding: 6px;
-  display: flex;
-  gap: 4px;
-  align-items: center;
+  position: absolute;
+  left: 12px;
+  top: 12px;
 }
-.fixtures .label {
-  padding: 0 8px;
-}
-.fixtures button {
+.fixtures select {
   font: inherit;
   font-size: 12px;
-  color: var(--fog);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 5px 10px;
-  cursor: pointer;
-}
-.fixtures button:hover {
-  color: var(--text);
-}
-.fixtures button.on {
-  color: var(--text);
-  border-color: rgba(139, 147, 163, 0.3);
+  height: 28px;
+  padding: 0 6px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color-scheme: dark;
 }
 
 /* Inspect panel: slides in from the right, never over the middle of the city. */
 .inspect {
-  top: 16px;
-  right: 16px;
+  top: 12px;
+  right: 12px;
   width: 300px;
-  max-height: calc(100vh - 120px);
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
   overflow-y: auto;
   padding: 14px 16px 14px;
   animation: inspect-in 0.22s ease-out;
@@ -221,17 +383,17 @@ body,
   margin-top: 12px;
   width: 100%;
   padding: 7px 0;
-  border-radius: 6px;
-  border: 1px solid rgba(79, 209, 255, 0.45);
-  background: rgba(79, 209, 255, 0.08);
-  color: var(--signal);
+  border-radius: 4px;
+  border: 1px solid #3a3f4a;
+  background: var(--raised);
+  color: var(--text);
   font: inherit;
   font-weight: 600;
   font-size: 13px;
   cursor: pointer;
 }
 .why-button:hover:not(:disabled) {
-  background: rgba(79, 209, 255, 0.16);
+  border-color: #5a606d;
 }
 .why-button:disabled {
   opacity: 0.6;
@@ -240,7 +402,7 @@ body,
 .why {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid rgba(139, 147, 163, 0.18);
+  border-top: 1px solid var(--line);
 }
 .why-head {
   display: flex;
@@ -281,26 +443,13 @@ body,
   color: inherit;
 }
 
-.hud-notices {
-  margin-top: 8px;
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--fog);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.hud-notices:hover {
-  color: var(--text);
-}
-
-/* A notice: bottom left, clear of the middle of the city and the dev source bar. */
+/* A notice: bottom left, clear of the middle of the city. */
 .notice {
-  left: 16px;
-  bottom: 72px;
+  left: 12px;
+  bottom: 12px;
   width: 300px;
-  max-height: calc(100vh - 260px);
+  max-height: calc(100% - 60px);
+  box-sizing: border-box;
   overflow-y: auto;
   padding: 12px 14px;
   border-left: 2px solid var(--signal);
@@ -348,12 +497,6 @@ body,
   color: var(--text);
 }
 
-.hud-links {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 /* Watches: the form and the list, in the inspect panel's place. */
 .watch-form {
   margin-top: 12px;
@@ -373,8 +516,8 @@ body,
   min-width: 0;
   height: 30px;
   padding: 0 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(139, 147, 163, 0.3);
+  border-radius: 4px;
+  border: 1px solid var(--line);
   background: var(--night);
   color: var(--text);
   color-scheme: dark;
@@ -413,7 +556,7 @@ body,
   list-style: none;
   margin: 14px 0 0;
   padding: 0;
-  border-top: 1px solid rgba(139, 147, 163, 0.18);
+  border-top: 1px solid var(--line);
 }
 .watch-list li {
   display: flex;
@@ -426,7 +569,7 @@ body,
   overflow-wrap: anywhere;
 }
 .watch-list li + li {
-  border-top: 1px solid rgba(139, 147, 163, 0.1);
+  border-top: 1px solid var(--line);
 }
 .watch-list button {
   flex: none;

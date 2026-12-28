@@ -145,7 +145,7 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 | Memory pressure | Water rising in the streets (none / puddles / flooding) |
 | Disk almost full | Cracks spreading in the ground |
 | Network | Highways from each district to destination cities on the horizon (one per organisation, placed by bearing); cars are traffic, density from bytes/s |
-| Temperature and fans | Weather: heat shimmer and a warmer light |
+| Temperature | The processor's light turns from white to Heat |
 | Battery | Daylight: the sun sets as charge drops; on charger, dawn comes back |
 | Process start / exit | Building rises from the ground / sinks and fades |
 

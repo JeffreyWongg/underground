@@ -1,6 +1,6 @@
 // The processor landmark at the centre of the city: the chip package with one tower per
 // core. Performance cores are larger, efficiency cores smaller; each core's top glows with its
-// load, in white: the processor belongs to every district.
+// load, in white (the processor belongs to every district), turning warm as the chip heats up.
 //
 // Live, each tower shows its own core's real load from `vitals.cpu_cores`, and the number of
 // towers of each kind comes from there too. Fixtures carry no vitals, so there the cores share the
@@ -10,6 +10,7 @@ import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
+import type { Climate } from "./climate";
 import { theme } from "./theme";
 
 export interface CoreLayout {
@@ -31,6 +32,7 @@ export function standInCoreLoads(totalPercent: number, cores: CoreLayout, t: num
 }
 
 const TEXT = new THREE.Color(theme.text);
+const HEAT = new THREE.Color(theme.heat);
 const CONCRETE = new THREE.Color(theme.concrete);
 
 /** Real per-core loads (0..1) in tower order (performance cores, then efficiency), or null. */
@@ -42,8 +44,9 @@ export function realCoreLoads(vitals: CityStore["vitals"]): { layout: CoreLayout
   return { layout: { performance: perf.length, efficiency: eff.length }, loads: [...perf, ...eff] };
 }
 
-export function Processor({ store, size }: { store: CityStore; size: number }) {
+export function Processor({ store, climate, size }: { store: CityStore; climate: Climate; size: number }) {
   const [cores, setCores] = useState<CoreLayout>(DEFAULT_CORES);
+  const light = useMemo(() => new THREE.Color(), []);
   const loads = useRef<number[]>([]);
   const caps = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
   const bodyMats = useMemo(() => Array.from({ length: cores.performance + cores.efficiency }, coreMaterial), [cores.performance, cores.efficiency]);
@@ -85,15 +88,20 @@ export function Processor({ store, size }: { store: CityStore; size: number }) {
     if (real && (real.layout.performance !== cores.performance || real.layout.efficiency !== cores.efficiency)) setCores(real.layout);
     const target = real ? real.loads : standInCoreLoads(total, cores, state.clock.elapsedTime);
     const a = 1 - Math.exp(-dt / 0.25);
+    // White when cool, turning to Heat as the chip gets hot.
+    light.copy(TEXT).lerp(HEAT, climate.heat);
     towers.forEach((_, k) => {
       const l = (loads.current[k] = (loads.current[k] ?? 0) + ((target[k] ?? 0) - (loads.current[k] ?? 0)) * a);
       const cap = caps.current[k];
       if (cap) {
         // Bright enough to bloom when busy; a dim ember when idle.
-        cap.color.copy(TEXT).multiplyScalar(0.12 + 0.95 * l);
+        cap.color.copy(light).multiplyScalar(0.12 + 0.95 * l);
       }
       const body = bodyMats[k];
-      if (body) body.uniforms.uLoad.value = l;
+      if (body) {
+        body.uniforms.uLoad.value = l;
+        (body.uniforms.uLight.value as THREE.Color).copy(light);
+      }
     });
   });
 
