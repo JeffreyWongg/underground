@@ -13,6 +13,8 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 ## Screenshots
 (path, what it shows, which milestone)
 - docs/screenshots/m1-city-calm.png: the calm city, seven labelled districts, from fixtures (M1, not real data yet)
+- docs/screenshots/board-day.png, board-network.png, board-processor.png, board-night-flood.png: the current look, the drawn board (fixtures). Older screenshots below show looks we've dropped.
+- Clip idea: the opening, where the board is inked in from corner to corner and then coloured.
 - docs/screenshots/m1-city-tab-storm.png: tab storm mid-way, new browser tabs glowing amber (M1, fixtures)
 - docs/screenshots/m1-city-large.png: 1,000 processes (M1, fixtures)
 - docs/screenshots/m1-city-hover.png: hover card on a building (M1, fixtures)
