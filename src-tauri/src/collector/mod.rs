@@ -146,6 +146,8 @@ impl Collector {
         let current = build_records(&self.reader.read());
         let now = now_ms();
         let mut events = self.builds.update(&current, now);
+        // Before the crash reports: a program and its report can show up gone and written in the same tick.
+        self.note_exits(&current, now);
         if let Some(w) = self.crashes.as_mut() {
             let reports = w.poll();
             events.extend(reports.into_iter().map(|r| self.crash_event(r, &current, now)));
@@ -160,12 +162,6 @@ impl Collector {
             }
         }
         if let Ok(mut l) = self.latest.lock() {
-            for (pid, r) in &l.records {
-                if !current.contains_key(pid) {
-                    self.exits.insert(*pid, (r.name.clone(), now));
-                }
-            }
-            self.exits.retain(|_, (_, at)| now.saturating_sub(*at) <= CRASH_MATCH_MS);
             l.records = current.clone();
             for e in &events {
                 l.remember(e);
@@ -173,6 +169,16 @@ impl Collector {
         }
         self.events.extend(events);
         current
+    }
+
+    /// Remembers who left since the last tick, for `CRASH_MATCH_MS`.
+    fn note_exits(&mut self, current: &HashMap<u32, ProcessRecord>, now: u64) {
+        if let Ok(l) = self.latest.lock() {
+            for (pid, r) in l.records.iter().filter(|(pid, _)| !current.contains_key(pid)) {
+                self.exits.insert(*pid, (r.name.clone(), now));
+            }
+        }
+        self.exits.retain(|_, (_, at)| now.saturating_sub(*at) <= CRASH_MATCH_MS);
     }
 
     fn crash_event(&mut self, r: CrashReport, current: &HashMap<u32, ProcessRecord>, now: u64) -> CityEvent {
@@ -598,6 +604,36 @@ mod tests {
         assert_eq!(json["type"], "crash");
         assert_eq!(json["process_name"], "Mail");
         assert_eq!(json["report_path"], "/r.ips");
+    }
+
+    #[test]
+    fn a_crash_reported_in_the_tick_the_program_leaves_still_matches() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("underground-crash-tick-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut c = Collector::new();
+        c.crashes = Some(CrashWatcher::start(&dir).unwrap());
+        // Seen on the last tick, gone on this one (no real process has this pid).
+        let mut gone = build_records(&[raw(7_000_001, 1, "/usr/bin/x")]);
+        gone.get_mut(&7_000_001).unwrap().name = "x".into();
+        let mut f = std::fs::File::create(dir.join("x.ips")).unwrap();
+        write!(f, "{{\"bug_type\":\"309\"}}\n{{\"pid\":7000001,\"procName\":\"x\"}}").unwrap();
+        let mut found = None;
+        for _ in 0..50 {
+            c.latest.lock().unwrap().records = gone.clone();
+            c.exits.clear();
+            c.read();
+            found = c.take_events().into_iter().find_map(|e| match e.kind {
+                EventKind::Crash { pid, .. } => Some(pid),
+                _ => None,
+            });
+            if found.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found, Some(Some(7_000_001)));
     }
 
     #[test]
