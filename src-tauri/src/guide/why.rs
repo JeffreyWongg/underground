@@ -206,10 +206,10 @@ fn top_destination(l: &Latest, pid: u32) -> Option<Stop> {
 
 fn event_sentence(e: &CityEvent, now_ms: u64) -> String {
     match &e.kind {
-        EventKind::BuildStarted { tool, .. } => format!("A {tool} build started {} ago", ago(now_ms, e.at_unix_ms)),
+        EventKind::BuildStarted { tool, .. } => format!("{} started {} ago", words::capital(&words::a_build(tool)), ago(now_ms, e.at_unix_ms)),
         EventKind::BuildFinished { tool, duration_s, exit_status, .. } => match exit_status {
-            Some(s) if *s != 0 => format!("A {tool} build failed (exit status {s}) after {}", words::duration(*duration_s)),
-            _ => format!("A {tool} build finished after {}", words::duration(*duration_s)),
+            Some(s) if *s != 0 => format!("{} failed (exit status {s}) after {}", words::capital(&words::a_build(tool)), words::duration(*duration_s)),
+            _ => format!("{} finished after {}", words::capital(&words::a_build(tool)), words::duration(*duration_s)),
         },
         EventKind::Crash { process_name, .. } => format!("{process_name} crashed {} ago", ago(now_ms, e.at_unix_ms)),
         EventKind::Spike { metric, value, sustained_s, .. } => spike_text(metric, *value, *sustained_s),
@@ -247,9 +247,9 @@ fn building_chain(l: &Latest, pid: u32, now_ms: u64, skip: Option<&str>) -> Vec<
         && !shown(e)
     {
         let text = if build_pid == pid {
-            format!("This is a {tool} build, started {} ago", ago(now_ms, e.at_unix_ms))
+            format!("This is {}, started {} ago", words::a_build(tool), ago(now_ms, e.at_unix_ms))
         } else {
-            format!("Part of a {tool} build that started {} ago", ago(now_ms, e.at_unix_ms))
+            format!("Part of {} that started {} ago", words::a_build(tool), ago(now_ms, e.at_unix_ms))
         };
         stops.push(event(e, text));
         has_cause = true;

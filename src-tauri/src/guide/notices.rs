@@ -217,7 +217,7 @@ impl Notices {
                 }
                 Some(Draft {
                     key: format!("slow {app} {tool}"),
-                    text: format!("That {tool} build took {}. They usually take about {}.", words::duration(*duration_s), words::duration(usual)),
+                    text: format!("That {} took {}. They usually take about {}.", words::build(tool), words::duration(*duration_s), words::duration(usual)),
                     // The build's own building is gone; the app it ran in is still there.
                     focus: l.records.contains_key(&app).then_some(Focus { target: "building", id: StopId::Pid(app) }),
                     severity: Severity::Info,

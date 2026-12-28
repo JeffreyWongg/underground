@@ -47,9 +47,39 @@ pub fn duration(s: f64) -> String {
     plural(h / 24, "day")
 }
 
+/// A build tool's run in words: "cargo build", "npm install", "vite build".
+pub fn build(tool: &str) -> String {
+    match tool {
+        "npm" | "pnpm" | "yarn" | "bun" => format!("{tool} install"),
+        t if t.ends_with("build") => t.to_string(),
+        t => format!("{t} build"),
+    }
+}
+
+/// The same with its article: "a cargo build", "an npm install".
+pub fn a_build(tool: &str) -> String {
+    let an = matches!(tool, "npm" | "xcodebuild");
+    format!("{} {}", if an { "an" } else { "a" }, build(tool))
+}
+
+/// Starts a sentence with it.
+pub fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builds_and_installs_read_naturally() {
+        assert_eq!(a_build("cargo"), "a cargo build");
+        assert_eq!(a_build("npm"), "an npm install");
+        assert_eq!(a_build("vite build"), "a vite build");
+        assert_eq!(a_build("xcodebuild"), "an xcodebuild");
+        assert_eq!(capital(&a_build("npm")), "An npm install");
+    }
 
     #[test]
     fn reads_like_the_panel() {

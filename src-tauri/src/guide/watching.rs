@@ -55,8 +55,8 @@ fn destination(id: &str, l: &Latest) -> String {
 
 fn event_text(k: &EventKind, l: &Latest) -> String {
     match k {
-        EventKind::BuildStarted { tool, .. } => format!("A {tool} build started."),
-        EventKind::BuildFinished { tool, duration_s, .. } => format!("A {tool} build finished after {}.", words::duration(*duration_s)),
+        EventKind::BuildStarted { tool, .. } => format!("{} started.", words::capital(&words::a_build(tool))),
+        EventKind::BuildFinished { tool, duration_s, .. } => format!("{} finished after {}.", words::capital(&words::a_build(tool)), words::duration(*duration_s)),
         EventKind::Crash { process_name, .. } => format!("{process_name} crashed."),
         EventKind::ContainerUp { container_name, .. } => format!("The container {container_name} started."),
         EventKind::ContainerDown { container_name, .. } => format!("The container {container_name} stopped."),
