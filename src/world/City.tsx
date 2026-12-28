@@ -160,7 +160,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       // Frame the whole city: distance grows with the ring the layout picked.
       const r = renderer.layout.cityRadius;
       // A three-quarter view with the whole die in frame, turned slightly so it has depth.
-      to.current.set(0.3, 0.95, 1).normalize().multiplyScalar(r * 2.1 + 6);
+      to.current.set(0.3, 0.95, 1).normalize().multiplyScalar(r * 1.72 + 5);
       const fog = scene.fog as THREE.Fog | null;
       if (fog) {
         fog.near = r * 3.2;

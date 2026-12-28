@@ -147,7 +147,7 @@ export class CityStore {
     const pid = typeof e.pid === "number" ? e.pid : null;
     const who = pid != null ? this.processes.get(pid) : undefined;
     const line = eventText(e, () => who?.name);
-    if (line) this.log.add({ ...line, district: who?.district ?? (e.type.startsWith("container") ? "dev" : null), pid });
+    if (line) this.log.add({ ...line, district: who?.district ?? (e.type.startsWith("container") ? "dev" : e.type === "crash" ? this.log.districtOf(String(e.process_name)) : null), pid });
     this.eventSubjects.set(e.event_id, {
       type: e.type,
       pid: typeof e.pid === "number" ? e.pid : null,

@@ -132,7 +132,12 @@ const fragment = /* glsl */ `
     #endif
 
     col = mix(col, uConcrete * 0.8, vDim * 0.6);
-    col += uFogTone * vHover * 0.35;
+    // Hovered or selected: a wash of its own hue and bright edges, so it still looks like itself.
+    #ifndef CROWN
+    float edgeD = 0.5 - (n.y > 0.5 ? max(abs(vLocal.x), abs(vLocal.z)) : abs(n.x) > 0.5 ? abs(vLocal.z) : abs(vLocal.x));
+    col = mix(col, vec3(0.9), vHover * (1.0 - smoothstep(0.0, fwidth(edgeD) * 2.0, edgeD)));
+    #endif
+    col += uHue * vHover * 0.10;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
     #include <fog_fragment>

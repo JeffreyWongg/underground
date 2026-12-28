@@ -135,7 +135,7 @@ const fragment = /* glsl */ `
       float wobble = 0.5 + 0.5 * sin(atan(p.y, p.x) * 7.0 + length(p) * 0.15);
       float c = max(crackLines(p / 4.5 + 3.1), crackLines(p / 11.0 - 5.7) * wobble) * mask;
       col = mix(col, uNight * 0.35, c * 0.9);
-      col += uHeat * 0.18 * c * c;
+      col += uHeat * 0.05 * c * c;
     }
 
     // Ripples (ripples.ts): disk reads (Signal) and writes (Heat) spread outward from a building;
@@ -317,7 +317,8 @@ const skyFragment = /* glsl */ `
     // The sun, low in the west: unseen by day, a warm sunset as the battery drains, gone at night.
     float sunset = clamp(1.0 - abs(uDay - 0.45) / 0.45, 0.0, 1.0);
     float near = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0);
-    float band = exp(-h * mix(14.0, 7.0, sunset));
+    // A band on the horizon itself, so looking down on the city keeps the void behind it.
+    float band = exp(-abs(d.y) * mix(14.0, 7.0, sunset));
     float glow = pow(near, mix(6.0, 3.0, sunset)) * band;
     col += uSun * glow * 0.4 * sunset * smoothstep(0.0, 0.15, uDay);
     // Stars come out as night falls.

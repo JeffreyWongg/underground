@@ -507,6 +507,7 @@ button.pane-row:hover,
 .watch-form label {
   display: grid;
   grid-template-columns: 72px 1fr;
+  font-size: 13px;
   align-items: center;
 }
 .watch-form input,

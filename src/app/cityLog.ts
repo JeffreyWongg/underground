@@ -74,7 +74,8 @@ export class CityLog {
     this.add({ text: `${p.name} quit`, district: p.district, pid: null, serious: false });
   }
 
-  clear() {
-    this.lines.length = 0;
+  /** Whose district a process that just quit was in (crash reports arrive after the exit). */
+  districtOf(name: string): District | null {
+    return this.lines.find((l) => l.text === `${name} quit`)?.district ?? null;
   }
 }
