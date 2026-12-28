@@ -1,0 +1,137 @@
+// What's written in the corners of the drawing. The city fills the window; the name and one
+// sentence about the whole Mac sit top left, the switches top right, the busiest processes bottom
+// left (numbered like their markers on the drawing) and what just happened bottom right. Numbers
+// about one neighbourhood or part are on its own label instead (world/Labels.tsx).
+
+import type { CityStore } from "../app/cityStore";
+import type { Busiest } from "../app/busiest";
+import type { District } from "../app/contracts";
+import type { Selection } from "../app/selection";
+import { setNoticesOn, useNoticesOn } from "../app/settings";
+import { cameraBus } from "../world/camera";
+import { formatBytes } from "./format";
+import { useEvery } from "./useEvery";
+
+const LINES = 5;
+
+export function Heading({ store }: { store: CityStore }) {
+  useEvery(500);
+  let cpu = 0;
+  for (const p of store.processes.values()) cpu += p.cpu_percent ?? 0;
+  const v = store.vitals;
+  const cores = v?.cpu_cores?.length;
+  const busy = (cpu / 100).toFixed(1);
+  const memory = v?.memory_used_bytes != null && v.memory_total_bytes ? ` and ${formatBytes(v.memory_used_bytes)} of ${Math.round(v.memory_total_bytes / 1024 ** 3)} GB of memory` : "";
+  const pressure = store.memoryPressure;
+  return (
+    <header className="heading">
+      <h1>underground</h1>
+      <p>
+        {store.processes.size.toLocaleString()} processes are using {busy}
+        {cores ? ` of ${cores}` : ""} cores{memory}.
+        {pressure !== "normal" && <strong className={pressure}> {pressure === "warn" ? "Memory is getting tight." : "Memory is nearly full."}</strong>}
+      </p>
+      <p className="quiet">Taller means more memory, wider more threads, more coloured in more CPU.</p>
+    </header>
+  );
+}
+
+export function Switches({ labels, onLabels, watching, onWatches }: { labels: boolean; onLabels: () => void; watching: boolean; onWatches: () => void }) {
+  const noticesOn = useNoticesOn();
+  return (
+    <nav className="switches">
+      <button aria-pressed={labels} onClick={onLabels}>
+        Labels
+      </button>
+      <button aria-pressed={noticesOn} onClick={() => setNoticesOn(!noticesOn)}>
+        Notices
+      </button>
+      <button aria-pressed={watching} onClick={onWatches}>
+        Watches
+      </button>
+    </nav>
+  );
+}
+
+const ink = (d: District | null) => (d ? `var(--hue-${d})` : "var(--ink)");
+
+export function BusiestNote({ store, busiest, selected, onSelect }: { store: CityStore; busiest: Busiest; selected: Selection | null; onSelect: (s: Selection) => void }) {
+  useEvery(500);
+  return (
+    <section className="note busiest">
+      <h2>Busiest</h2>
+      <ol>
+        {busiest.list.map(({ pid, cpu }, i) => {
+          const p = store.processes.get(pid);
+          if (!p) return null;
+          return (
+            <li key={pid}>
+              <button
+                className={selected?.kind === "building" && selected.pid === pid ? "on" : ""}
+                onClick={() => {
+                  onSelect({ kind: "building", pid });
+                  cameraBus.fly([{ target: "building", id: pid }]);
+                }}
+              >
+                <span className="marker" style={{ borderColor: ink(p.district) }}>
+                  {i + 1}
+                </span>
+                <span className="name">{p.name}</span>
+                <span className="num">{cpu < 10 ? cpu.toFixed(1) : Math.round(cpu)}%</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function JustNow({ store, onSelect }: { store: CityStore; onSelect: (s: Selection) => void }) {
+  useEvery(500);
+  const now = performance.now() / 1000;
+  const lines = store.log.lines.slice(0, LINES);
+  if (!lines.length) return null;
+  return (
+    <section className="note just-now">
+      <h2>Just now</h2>
+      <ul>
+        {lines.map((l) => {
+          const live = l.pid != null && store.processes.has(l.pid);
+          const inside = (
+            <>
+              <span className="name" style={{ fontWeight: l.serious ? 600 : undefined }}>
+                {l.text}
+                {l.times > 1 && ` ${l.times} times`}
+              </span>
+              <span className="num quiet">{ago(now - l.at)}</span>
+            </>
+          );
+          return (
+            <li key={l.id}>
+              {live ? (
+                <button
+                  onClick={() => {
+                    onSelect({ kind: "building", pid: l.pid! });
+                    cameraBus.fly([{ target: "building", id: l.pid! }]);
+                  }}
+                >
+                  {inside}
+                </button>
+              ) : (
+                <div>{inside}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function ago(s: number): string {
+  if (s < 5) return "now";
+  if (s < 60) return `${Math.floor(s)} s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  return `${Math.floor(s / 3600)} h ago`;
+}

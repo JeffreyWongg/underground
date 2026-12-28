@@ -7,6 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
 import { DISTRICTS } from "../app/contracts";
+import type { Busiest } from "../app/busiest";
 import type { FocusTarget } from "./camera";
 import { cameraBus } from "./camera";
 import type { CityRenderer } from "./cityRenderer";
@@ -63,7 +64,13 @@ function sum(store: CityStore, k: "cpu_percent" | "memory_bytes" | "disk_read_by
 
 function itemsOf(store: CityStore): Item[] {
   const n = new Map<string, number>();
-  for (const p of store.processes.values()) n.set(p.district, (n.get(p.district) ?? 0) + 1);
+  const cpu = new Map<string, number>();
+  const mem = new Map<string, number>();
+  for (const p of store.processes.values()) {
+    n.set(p.district, (n.get(p.district) ?? 0) + 1);
+    cpu.set(p.district, (cpu.get(p.district) ?? 0) + (p.cpu_percent ?? 0));
+    mem.set(p.district, (mem.get(p.district) ?? 0) + (p.memory_bytes ?? 0));
+  }
   const building = new Map<string, string>();
   for (const b of store.builds.values()) {
     const d = store.processes.get(b.pid)?.district;
@@ -73,7 +80,7 @@ function itemsOf(store: CityStore): Item[] {
     ...DISTRICTS.filter((d) => n.has(d)).map((d) => ({
       key: d as string,
       title: DISTRICT_LABEL[d],
-      sub: building.has(d) ? `${building.get(d)} is building` : `${n.get(d)} process${n.get(d) === 1 ? "" : "es"}`,
+      sub: building.has(d) ? `${building.get(d)} is building` : `${n.get(d)} running, ${Math.round(cpu.get(d)!)}% CPU, ${formatBytes(mem.get(d)!)}`,
       color: `var(--hue-${d})`,
       fly: { target: "district", id: d } as FocusTarget,
     })),
@@ -86,8 +93,9 @@ export interface LabelEls {
   lines: Map<string, SVGPathElement>;
   dots: Map<string, SVGCircleElement>;
   clouds: Map<string, HTMLElement>;
+  markers: Map<number, HTMLElement>;
 }
-export const emptyEls = (): LabelEls => ({ labels: new Map(), lines: new Map(), dots: new Map(), clouds: new Map() });
+export const emptyEls = (): LabelEls => ({ labels: new Map(), lines: new Map(), dots: new Map(), clouds: new Map(), markers: new Map() });
 
 /** Inside the canvas: keeps the page elements where the camera sees their places. */
 export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefObject<LabelEls> }) {
@@ -112,7 +120,7 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
       }
     }
     const byKey = new Map(anchors.map((a) => [a.key, a]));
-    for (const s of arrange(anchors, size.width, size.height, boardX)) {
+    for (const s of arrange(anchors, size.width, size.height, boardX, 118, 186)) {
       const el = e.labels.get(s.key)!;
       const a = byKey.get(s.key)!;
       const line = e.lines.get(s.key);
@@ -135,6 +143,12 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
         }
       }
     }
+    for (const [pid, el] of e.markers) {
+      const at = renderer.siteOf(pid);
+      const p = at && project(at.x, at.height + renderer.crownHeight(pid) + 0.6, at.z);
+      el.style.visibility = p?.seen ? "visible" : "hidden";
+      if (p) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
     for (const [key, el] of e.clouds) {
       const c = renderer.clouds.find((q) => q.key === key);
       const p = c && project(c.at[0], 0.6, c.at[1]);
@@ -146,25 +160,28 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
 }
 
 /** Over the canvas: the labels themselves. */
-export function Labels({ store, renderer, els }: { store: CityStore; renderer: CityRenderer; els: RefObject<LabelEls> }) {
+export function Labels({ store, renderer, els, busiest, onOpen }: { store: CityStore; renderer: CityRenderer; els: RefObject<LabelEls>; busiest: Busiest; onOpen: (pid: number) => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [clouds, setClouds] = useState<Array<{ key: string; name: string }>>([]);
+  const [marked, setMarked] = useState<Array<{ pid: number; district: string }>>([]);
   const last = useRef("");
   useEffect(() => {
     const read = () => {
       const next = itemsOf(store);
       const nc = renderer.clouds.map((c) => ({ key: c.key, name: shortName(c.summary.org ?? c.key) }));
-      const sig = JSON.stringify([next, nc]);
+      const nm = busiest.list.map(({ pid }) => ({ pid, district: store.processes.get(pid)?.district ?? "other" }));
+      const sig = JSON.stringify([next, nc, nm]);
       if (sig === last.current) return;
       last.current = sig;
       setItems(next);
       setClouds(nc);
+      setMarked(nm);
     };
     read();
     const id = window.setInterval(read, 500);
     return () => clearInterval(id);
-  }, [store, renderer]);
-  const ref = <T,>(map: Map<string, T>, key: string) => (el: T | null) => void (el ? map.set(key, el) : map.delete(key));
+  }, [store, renderer, busiest]);
+  const ref = <K, T>(map: Map<K, T>, key: K) => (el: T | null) => void (el ? map.set(key, el) : map.delete(key));
   return (
     <div className="labels">
       <svg aria-hidden="true">
@@ -176,13 +193,18 @@ export function Labels({ store, renderer, els }: { store: CityStore; renderer: C
         ))}
       </svg>
       {items.map((i) => (
-        <button key={i.key} className="label-note" ref={ref<HTMLElement>(els.current.labels, i.key)} onClick={() => cameraBus.fly([i.fly])}>
+        <button key={i.key} className="label-note" ref={ref<string, HTMLElement>(els.current.labels, i.key)} onClick={() => cameraBus.fly([i.fly])}>
           <b style={{ color: i.color }}>{i.title}</b>
           <span>{i.sub}</span>
         </button>
       ))}
+      {marked.map((m, i) => (
+        <button key={m.pid} className="marker on-drawing" style={{ borderColor: `var(--hue-${m.district})` }} aria-label={`Busiest, number ${i + 1}`} ref={ref<number, HTMLElement>(els.current.markers, m.pid)} onClick={() => onOpen(m.pid)}>
+          {i + 1}
+        </button>
+      ))}
       {clouds.map((c) => (
-        <span key={c.key} className="label-cloud" ref={ref<HTMLElement>(els.current.clouds, c.key)}>
+        <span key={c.key} className="label-cloud" ref={ref<string, HTMLElement>(els.current.clouds, c.key)}>
           {c.name}
         </span>
       ))}

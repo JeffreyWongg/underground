@@ -7,6 +7,7 @@ import { EffectComposer, SMAA } from "@react-three/postprocessing";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { CityStore } from "../app/cityStore";
+import type { Busiest } from "../app/busiest";
 import type { Selection } from "../app/selection";
 import { CityRenderer } from "./cityRenderer";
 import { Ground } from "./Ground";
@@ -38,6 +39,8 @@ export interface CityProps {
   onCable?: (hit: CableHit | null, x: number, y: number) => void;
   /** The page should switch between paper (day) and blueprint (night). */
   onNight?: (night: boolean) => void;
+  /** Which buildings get numbered markers. */
+  busiest: Busiest;
 }
 
 /** A pointer that moved more than this between press and release was a drag (orbit), not a click. */
@@ -207,7 +210,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   );
 }
 
-export function City({ store, onHover, onSelect, selected, labels = true, onCable, onNight }: CityProps) {
+export function City({ store, onHover, onSelect, selected, labels = true, onCable, onNight, busiest }: CityProps) {
   const ripples = useMemo(() => new Ripples(), []);
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
   const climate = useMemo(() => new Climate(), [store]);
@@ -215,13 +218,14 @@ export function City({ store, onHover, onSelect, selected, labels = true, onCabl
   // Clicking empty ground closes the panel, unless the pointer was dragging the camera.
   const down = useRef({ x: 0, y: 0 });
   const els = useRef(emptyEls());
+  const open = (pid: number) => {
+    onSelect?.({ kind: "building", pid });
+    cameraBus.fly([{ target: "building", id: pid }]);
+  };
   const pick = (hit: CableHit) => {
     if (hit.kind === "cloud") return cameraBus.fly([{ target: "destination", id: hit.summary.ids[0] }]);
     // A cable opens the process moving the most along it.
-    if (hit.flow.topPid != null) {
-      onSelect?.({ kind: "building", pid: hit.flow.topPid });
-      cameraBus.fly([{ target: "building", id: hit.flow.topPid }]);
-    }
+    if (hit.flow.topPid != null) open(hit.flow.topPid);
   };
   return (
     <>
@@ -254,7 +258,7 @@ export function City({ store, onHover, onSelect, selected, labels = true, onCabl
         <SMAA />
       </EffectComposer>
     </Canvas>
-    {labels && <Labels store={store} renderer={renderer} els={els} />}
+    {labels && <Labels store={store} renderer={renderer} els={els} busiest={busiest} onOpen={open} />}
     </>
   );
 }

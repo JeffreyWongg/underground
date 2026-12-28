@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { City } from "../world/City";
-import { Dock } from "../ui/Dock";
-import { TopBar } from "../ui/TopBar";
+import { BusiestNote, Heading, JustNow, Switches } from "../ui/Sheet";
+import { Busiest } from "./busiest";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { CableCard } from "../ui/CableCard";
 import type { CableHit } from "../world/Cables";
@@ -28,6 +28,12 @@ export function App() {
   // A fresh store per source: switching is a full resync, like a new snapshot.
   const store = useMemo(() => new CityStore(), [source]);
   useEffect(() => (source === "live" ? connectLive(store) : playFixture(store, source)), [store, source]);
+
+  const busiest = useMemo(() => new Busiest(), [store]);
+  useEffect(() => {
+    const id = window.setInterval(() => busiest.update(store.processes, 0.5), 500);
+    return () => clearInterval(id);
+  }, [store, busiest]);
 
   // Dev: UNDERGROUND_PERF=1 runs the performance measurements (M1 step 6) and prints them.
   const storeRef = useRef(store);
@@ -92,11 +98,12 @@ export function App() {
   }, []);
 
   return (
-    <div className="frame">
-      <TopBar store={store} labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
-      <main className="stage">
-        <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} onCable={onCable} onNight={onNight} />
-        <p className="stage-key">Taller is more memory. Wider is more threads. More coloured in is more CPU.</p>
+      <main className="sheet">
+        <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} onCable={onCable} onNight={onNight} busiest={busiest} />
+        <Heading store={store} />
+        <Switches labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
+        <BusiestNote store={store} busiest={busiest} selected={selected} onSelect={setSelected} />
+        <JustNow store={store} onSelect={setSelected} />
         <NoticeCard key={`notice-${source}`} store={store} />
         <InspectPanel store={store} selected={selected} onClose={close} />
         {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}
@@ -119,10 +126,8 @@ export function App() {
             </select>
           </div>
         )}
+        <HoverCard store={store} hover={hover} />
+        <CableCard store={store} cable={cable} />
       </main>
-      <Dock store={store} selected={selected} onSelect={setSelected} />
-      <HoverCard store={store} hover={hover} />
-      <CableCard store={store} cable={cable} />
-    </div>
   );
 }
