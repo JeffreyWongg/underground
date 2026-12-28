@@ -1,0 +1,82 @@
+<!doctype html><meta charset=utf8><style>body{margin:0}</style><canvas id=c width=2880 height=1720 style="width:1440px;height:860px"></canvas><script>
+const night=location.hash=='#night';const g=c.getContext('2d');g.scale(2,2);
+let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;const J=a=>(R()-.5)*2*a;
+const PAPER=night?'#16243a':'#f6f1e4',INK=night?'#dfe8f2':'#2b2a33',SOFT=night?'#35507a':'#d9cfb8',LAND=night?'#1b2d49':'#ece4d0';
+const C=night?{red:'#ff8b7a',blue:'#7fb8ff',green:'#8fe0a0',yellow:'#ffd76a',violet:'#c3a6ff',teal:'#6fe0d4',pink:'#ffa3cb'}:{red:'#d8503f',blue:'#2f6fc2',green:'#3c8f55',yellow:'#d9980f',violet:'#7a55c0',teal:'#1f8f88',pink:'#c9508a'};
+g.fillStyle=PAPER;g.fillRect(0,0,1440,860);
+g.fillStyle=SOFT;for(let x=10;x<1440;x+=20)for(let y=10;y<860;y+=20)g.fillRect(x,y,1.1,1.1);
+const S=21,OX=720,OY=92;const P=(x,y,z=0)=>[OX+(x-y)*S*.88,OY+(x+y)*S*.47-z*S];
+function ln(a,b,col=INK,w=1.3,n=2,r=1){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';for(let i=0;i<n;i++){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(r,L/40+.35)*r;g.beginPath();g.moveTo(a[0]+J(k),a[1]+J(k));g.quadraticCurveTo((a[0]+b[0])/2+J(k*1.6),(a[1]+b[1])/2+J(k*1.6),b[0]+J(k),b[1]+J(k));g.stroke()}}
+function poly(p,fill){g.fillStyle=fill;g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.fill()}
+function edge(p,col,w,n){p.forEach((q,i)=>ln(q,p[(i+1)%p.length],col,w,n))}
+function hatch(p,col,gap=4,ang=-.8,w=1,al=.8){g.save();g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.clip();g.globalAlpha=al;const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,L=Math.hypot(Math.max(...xs)-cx,Math.max(...ys)-cy)+5,dx=Math.cos(ang),dy=Math.sin(ang);for(let t=-L;t<L;t+=gap)ln([cx-dy*t-dx*L,cy+dx*t-dy*L],[cx-dy*t+dx*L,cy+dx*t+dy*L],col,w,1,1.2);g.restore()}
+function mix(col,a){return col+Math.round(a*255).toString(16).padStart(2,'0')}
+const Q=[];const at=(k,f)=>Q.push([k,f]);
+// box: x,y corner, w,d size, z0,h
+function box(x,y,w,d,z,h,col,o={}){const T=[P(x,y,z+h),P(x+w,y,z+h),P(x+w,y+d,z+h),P(x,y+d,z+h)],L=[P(x,y+d,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x,y+d,z)],Rr=[P(x+w,y,z+h),P(x+w,y+d,z+h),P(x+w,y+d,z),P(x+w,y,z)];
+[T,L,Rr].forEach(p=>poly(p,PAPER));poly(T,mix(col,o.top??.16));poly(L,mix(col,(o.fill??.10)));poly(Rr,mix(col,(o.fill??.10)+.1));
+hatch(Rr,col,o.gap??5,-.9,1,.65);if(o.busy)hatch(L,col,3.2,.7,1.2,.9);
+if(o.win){for(let i=.5;i<h*2-.4;i++)for(let j=0;j<w*2.4-.6;j++){if(R()<.45)continue;const a=P(x+.2+j/2.4,y+d,z+i/2),b=P(x+.42+j/2.4,y+d,z+i/2+.22);const q=[P(x+.2+j/2.4,y+d,z+i/2),P(x+.42+j/2.4,y+d,z+i/2),P(x+.42+j/2.4,y+d,z+i/2+.24),P(x+.2+j/2.4,y+d,z+i/2+.24)];poly(q,o.busy?C.yellow:mix(INK,.35))}}
+edge(T,INK,o.w??1.2,2);ln(L[0],L[3],INK,1.2);ln(L[1],L[2],INK,1.2);ln(Rr[1],Rr[2],INK,1);ln(L[3],L[2],INK,1.2);ln(Rr[3],Rr[2],INK,1.2);ln(Rr[0],Rr[3],INK,1.2)}
+const B=(x,y,w,d,z,h,col,o)=>at(x+y+(w+d)/2+z*.02,()=>box(x,y,w,d,z,h,col,o));
+function pad(x,y,w,d,col){const p=[P(x,y),P(x+w,y),P(x+w,y+d),P(x,y+d)];poly(p,mix(col,.09));edge(p,mix(col,.9),1.4,2)}
+function txt(s,x,y,size=17,col=INK,al='left',f='Noteworthy',b='bold'){g.font=`${b} ${size}px "${f}"`;g.textAlign=al;g.lineWidth=5;g.strokeStyle=PAPER;g.lineJoin='round';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)}
+// route: points in board coords, bundle n
+function route(pts,col,n=3,label,o={}){for(let k=0;k<n;k++){const off=(k-(n-1)/2)*.2;const q=pts.map((p,i)=>{const a=pts[i-1]||p,b=pts[i+1]||p;const hx=(a[0]!=p[0]||b[0]!=p[0]),hy=(a[1]!=p[1]||b[1]!=p[1]);return P(p[0]+(hy?off:0),p[1]+(hx?off:0))});for(let i=1;i<q.length;i++)ln(q[i-1],q[i],col,o.w??1.7,2,.8)}
+// packets
+for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],L=Math.hypot(a[0]-b[0],a[1]-b[1]);for(let t=.7;t<L-.3;t+=o.gap??2.1){const u=t/L,[x,y]=P(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u);g.fillStyle=PAPER;g.beginPath();g.ellipse(x,y-2,6,4,0,0,7);g.fill();g.fillStyle=col;g.beginPath();g.ellipse(x,y-2,4.6,3,0,0,7);g.fill();}}
+const e=pts.at(-1),d=pts.at(-2),A=P(...e),D=P(...d),an=Math.atan2(A[1]-D[1],A[0]-D[0]);for(const s of[-.5,.5])ln(A,[A[0]-14*Math.cos(an+s),A[1]-14*Math.sin(an+s)],col,2.4,2,.6)}
+document.fonts.load('bold 18px Noteworthy').finally(()=>{
+// board
+const W=30,H=24;const e=[P(-1,-1),P(W,-1),P(W,H),P(-1,H)];
+poly([P(-1,H),P(W,H),P(W,H,-1),P(-1,H,-1)],LAND);poly([P(W,-1),P(W,H),P(W,H,-1),P(W,-1,-1)],LAND);hatch([P(W,-1),P(W,H),P(W,H,-1),P(W,-1,-1)],INK,5,-.9,.8,.4);
+poly(e,night?'#1a2b46':'#fbf8ef');edge(e,INK,1.8,2);edge([P(-1,H),P(W,H),P(W,H,-1),P(-1,H,-1)],INK,1.4,2);edge([P(W,-1),P(W,H),P(W,H,-1),P(W,-1,-1)],INK,1.4,2);
+[[0,0],[W-1,0],[0,H-1],[W-1,H-1]].forEach(([x,y])=>{const p=P(x,y);g.strokeStyle=INK;g.lineWidth=1.3;for(let i=0;i<2;i++){g.beginPath();g.ellipse(p[0]+J(1),p[1]+J(1),9,5,0,0,7);g.stroke()}});
+// pads
+pad(11.5,8.5,7,7,C.red);pad(23,1,6,9,C.violet);pad(1,1,8,5.5,C.teal);pad(22.5,17,6.5,6,C.green);pad(12,.5,7,4,C.yellow);
+pad(0.5,9.5,7,5.5,C.blue);pad(1,18,7.5,5,C.pink);pad(12,18.5,7,4.5,C.yellow);
+// flows
+route([[7.5,12.5],[11.5,12.5]],C.blue,4);route([[8.5,20.5],[10,20.5],[10,14.5],[11.5,14.5]],C.pink,2,0,{gap:3.4});
+route([[15.5,18.5],[15.5,15.5]],C.yellow,4);
+route([[18.5,10],[21,10],[21,5.5],[23,5.5]],C.violet,6,0,{gap:1.3});
+route([[9,3.5],[10,3.5],[10,10.2],[11.5,10.2]],C.teal,3,0,{gap:1.7});
+route([[4,9.5],[4,6.5]],C.teal,2,0,{gap:1.6});
+route([[22.5,20],[20.4,20],[20.4,14],[18.5,14]],C.green,3,0,{gap:2.6});
+route([[15.5,8.5],[15.5,4.5]],C.yellow,3,0,{gap:1.8});
+// CPU: package + 8 cores
+at(0,()=>box(12,9,6,6,0,.5,C.red,{gap:6}));
+[[12.5,9.4,3.6,0],[14,9.4,4.6,1],[12.5,11,2.8,0],[14,11,5.2,1]].forEach(([x,y,h,b])=>B(x,y,1.25,1.25,.5,h,C.red,{win:1,busy:b}));
+[[16,9.5,1.6],[16.9,9.5,1.1],[16,10.6,2],[16.9,10.6,.9]].forEach(([x,y,h],i)=>B(x,y,.75,.75,.5,h,C.red,{win:1,busy:i==2}));
+// GPU: hall of small identical units
+for(let i=0;i<4;i++)for(let j=0;j<2;j++)B(12.6+i*1.55,1+j*1.6,1.2,1.2,0,1.1+(i*j%2)*.5,C.yellow,{gap:5,busy:i==1});
+// Memory: racks filled by app
+const app=[C.blue,C.blue,C.pink,C.yellow,C.teal,C.green];
+for(let r=0;r<4;r++){let y=1.5;[[2.6,C.blue],[1.7,C.yellow],[1.5,C.pink],[1.2,C.teal]].forEach(([d,col],i)=>{const dd=d*(1-.12*((r+i)%3));B(23.4+r*1.4,y,1,dd,0,2.6,col,{gap:4,top:.35,fill:.22});y+=dd+.05});at(23.4+r*1.4+.5+9.4,()=>{const p=[P(23.4+r*1.4,1.5,0),P(24.4+r*1.4,1.5,0),P(24.4+r*1.4,9.6,0),P(23.4+r*1.4,9.6,0)];edge(p,mix(INK,.5),1,1)})}
+// SSD: warehouses with rolling shutters
+B(1.6,1.6,3,2,0,2,C.teal,{gap:4});B(5.2,1.6,3,2,0,2,C.teal,{gap:4,busy:1});B(1.6,4.2,3,1.6,0,1.3,C.teal,{gap:4});B(5.2,4.2,3,1.6,0,1.3,C.teal,{gap:4});
+// battery: cells
+for(let i=0;i<3;i++){B(23.1+i*1.95,17.8,1.5,4.2,0,1.9,C.green,{gap:4,busy:i<2,top:.3});at(23.1+i*1.95+17.8+2.9,()=>box(23.55+i*1.95,20.6,.6,.6,1.9,.35,C.green,{}))}
+// app towns
+const town=(x,y,c0,a)=>a.forEach(([dx,dy,w,d,h,b])=>B(x+dx,y+dy,w,d,0,h,c0,{win:1,busy:b}));
+town(.8,9.8,C.blue,[[0,0,1.6,1.6,4.6,0],[2,0,1.1,1.1,3,1],[3.6,.2,1.2,1.2,3.6,0],[5.1,0,1.1,1.1,2.2,0],[.2,2.2,1.1,1.1,2.4,0],[1.8,2,1.6,1.6,5,1],[4,2.2,1,1,1.8,0],[.2,3.8,1,1,1.4,0],[4.2,3.8,1.1,1.1,2.4,0]]);
+town(1.4,18.3,C.pink,[[0,0,1.3,1.3,2.6,0],[2,0,1,1,1.7,0],[3.6,.2,1.5,1.4,3.4,0],[5.6,.3,.9,.9,1.3,0],[.3,2.2,1.1,1.1,1.6,0],[2.4,2.3,1.2,1.2,2.2,1],[4.6,2.5,1,1,1.2,0]]);
+town(12.4,18.9,C.yellow,[[0,0,1.8,1.3,2.4,1],[2.5,0,1.1,1.1,3.4,1],[4.4,0,1.5,1.5,1.8,0],[.2,2,1.1,1.1,1.3,0],[2.2,2.1,1.6,1.2,1.9,1],[4.7,2.3,1,1,1.2,0]]);
+// network: port with mast
+B(8.2,H-1.2-.0,1.2,1,0,.8,C.blue,{});
+Q.sort((a,b)=>a[0]-b[0]).forEach(q=>q[1]());
+// cables off board to companies
+const cl=(x,y,s,sub)=>{g.strokeStyle=INK;g.lineWidth=1.4;for(let k=0;k<2;k++){g.beginPath();[[-34,4,15],[-14,-10,20],[14,-8,18],[34,5,14]].forEach(([dx,dy,r])=>{g.moveTo(x+dx+r,y+dy);g.arc(x+dx+J(.8),y+dy+J(.8),r,0,7)});g.stroke()}g.fillStyle=PAPER;[[-34,4,14],[-14,-10,19],[14,-8,17],[34,5,13]].forEach(([dx,dy,r])=>{g.beginPath();g.arc(x+dx,y+dy,r,0,7);g.fill()});txt(s,x,y+4,16,C.blue,'center')};
+const n0=P(8.8,H);[[150,690,'Google'],[118,800,'GitHub'],[300,815,'Apple']].forEach(([x,y,s],i)=>{g.strokeStyle=C.blue;g.lineWidth=1.8;for(let k=0;k<2;k++){g.beginPath();g.moveTo(n0[0],n0[1]);g.bezierCurveTo(n0[0]-60,n0[1]+60,x+140,y-10+J(3),x+48,y);g.stroke()}cl(x,y,s)});
+// callouts
+const call=(s,sub,tx,ty,p,col,al='left')=>{txt(s,tx,ty,21,col,al);if(sub)sub.split('|').forEach((l,i)=>txt(l,tx,ty+21+i*18,14.5,INK,al));const sx=al=='left'?tx-6:tx+6;g.strokeStyle=INK;g.lineWidth=1.2;for(let k=0;k<2;k++){g.beginPath();g.moveTo(sx,ty-4);g.quadraticCurveTo((sx+p[0])/2+J(2),ty-12+J(2),p[0],p[1]);g.stroke()}g.fillStyle=INK;g.beginPath();g.arc(p[0],p[1],2.6,0,7);g.fill()};
+call('Memory','12.4 of 16 GB used|each stack is one app',1210,175,P(29.2,4,1.5),C.violet);
+call('Graphics','drawing the screen, 1.1 W',1010,110,P(18,1.4,1.3),C.yellow);
+call('Storage','Chrome is reading 40 MB/s',430,62,P(1.6,2.2,2),C.teal,'right');
+call('Browsers','28 processes',205,250,P(.9,11.2,4.3),C.blue,'right');
+call('Chat','15 processes',150,560,P(1.4,19,2.2),C.pink,'right');
+call('Developer','cargo is building, 12 s so far',905,800,P(18,22.6,.8),C.yellow);
+call('Battery','74%, 3 h left',1240,560,P(28.7,19.5,1.6),C.green);
+call('Processor','8 cores, 3 working hard',1060,700,P(17.6,14.6,.4),C.red);
+call('Network','out to 3 companies',560,770,P(9.4,23.6,.4),C.blue);txt('Your Mac, right now',28,44,27);txt('concept drawing, made-up numbers',30,66,14,mix(INK,.75));
+document.title='ok'})
+</script>

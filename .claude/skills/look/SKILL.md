@@ -5,9 +5,13 @@ description: The visual bar for Underground and how to reach it, built around th
 
 # The look
 
+**Don't copy. Underground must look like nothing else.** Jeffrey, 2026-12-28, on seeing a version that followed the reference closely: "make it unique and dont copy. we dont like copycats." The direction he described: a motherboard that's also a city, showing the computer's real parts and how everything flows between them, perhaps hand-drawn. The proposal is docs/specs/2026-12-28-drawn-board.md; until he approves it, don't restyle further.
+
+Use the reference below for its standard of craft (real data, clarity, detail), never for its style: not its dark neon chip, its layout or its panels. If someone could mistake a screenshot of ours for theirs, it's wrong.
+
 **The reference: https://cpu.vuktacic.com/** (vcpu by Vuk Tacic, code at github.com/vuktacic/vcpu). Jeffrey, 2026-12-28: "a prime example and very good example of what we are striving for." It's a real chip layout in 3D that lights up as a program runs, with live tables around it.
 
-Learn from it; don't copy it. Our subject is a whole Mac drawn as a city, and we take no code, assets or screenshots from it.
+Our subject is a whole Mac drawn as a city, and we take no code, assets or screenshots from it.
 
 ## Why it works
 
@@ -30,7 +34,7 @@ Learn from it; don't copy it. Our subject is a whole Mac drawn as a city, and we
 
 ## Before you call a visual change done
 
-1. Open the reference and our city at the same window size, and screenshot both (headless Chrome, `VITE_FIXTURE=calm npx vite --port 1420`). Look at the two side by side.
+1. Open the reference and our city at the same window size, and screenshot both (headless Chrome, `VITE_FIXTURE=calm npx vite --port 1420`). Side by side: is ours as clear and as detailed, and clearly its own thing?
 2. Look at ours from three distances: the opening view, one district, one building.
 3. Answer each question. A "no" is something to fix:
    - Squint: do the busy things stand out, and only those?
