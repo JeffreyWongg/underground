@@ -44,8 +44,8 @@ Shot list: PLAN.md's demo script. Recorded by hand by Jeffrey on his Mac.
 | Frame rate with 1,000 processes | 58.0 fps average busy, 57.6 still (1% lows 37-40) | 2026-12-19 04:25 |
 | Collector CPU overhead at idle | 5.8% of one core (app main process, 609 processes) | 2026-12-19 03:20 |
 | Tick-to-screen latency | 8 ms median, 17 ms p95 | 2026-12-19 04:25 |
-| Why chain: click to first camera stop | [measure: ms] | |
-| Why chain names the right cause (recorded scenes) | [measure: x/10] | |
+| Why chain: click to first camera stop | first sentence 31 ms, camera there in 1.5 s | headless Chrome, build fixture, 12 clicks, 2026-12-28; not yet in the app |
+| Why chain names the right cause (recorded scenes) | 10/10 | staged for real on the M2, 2026-12-28; the rules were fixed against the same ten |
 
 ## X thread (draft)
 1. Hook + clip: [TODO]
