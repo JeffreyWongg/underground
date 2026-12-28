@@ -186,7 +186,11 @@ export function Labels({ store, renderer, els, busiest, onOpen, picked }: { stor
     };
     read();
     const id = window.setInterval(read, 500);
-    return () => clearInterval(id);
+    const off = busiest.subscribe(read);
+    return () => {
+      clearInterval(id);
+      off();
+    };
   }, [store, renderer, busiest]);
   const ref = <K, T>(map: Map<K, T>, key: K) => (el: T | null) => void (el ? map.set(key, el) : map.delete(key));
   return (

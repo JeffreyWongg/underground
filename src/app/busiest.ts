@@ -39,5 +39,13 @@ export class Busiest {
       .slice(0, BUSIEST)
       .sort((x, y) => y[1] - x[1])
       .map(([pid, cpu]) => ({ pid, cpu }));
+    for (const l of this.listeners) l();
+  }
+
+  private listeners = new Set<() => void>();
+  /** Called when the list is redrawn, so the corner list and the markers change together. */
+  subscribe(l: () => void) {
+    this.listeners.add(l);
+    return () => void this.listeners.delete(l);
   }
 }

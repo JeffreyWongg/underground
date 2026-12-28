@@ -3,6 +3,7 @@
 // left (numbered like their markers on the drawing) and what just happened bottom right. Numbers
 // about one neighbourhood or part are on its own label instead (world/Labels.tsx).
 
+import { useEffect, useReducer } from "react";
 import type { CityStore } from "../app/cityStore";
 import type { Busiest } from "../app/busiest";
 import type { District, ProcessRecord } from "../app/contracts";
@@ -56,7 +57,8 @@ export function Switches({ labels, onLabels, watching, onWatches }: { labels: bo
 const ink = (d: District | null) => (d ? `var(--hue-${d})` : "var(--ink)");
 
 export function BusiestNote({ store, busiest, selected, onSelect }: { store: CityStore; busiest: Busiest; selected: Selection | null; onSelect: (s: Selection) => void }) {
-  useEvery(500);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => busiest.subscribe(redraw), [busiest]);
   return (
     <section className="note busiest">
       <h2>Busiest</h2>
