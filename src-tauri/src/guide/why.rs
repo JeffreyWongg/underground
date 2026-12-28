@@ -129,7 +129,9 @@ fn whole_app(l: &Latest, r: &ProcessRecord) -> Option<String> {
     let rest: Vec<u64> = l.records.values().filter(|x| x.group_id == r.pid && x.pid != r.pid).filter_map(|x| x.memory_bytes).collect();
     let sum: u64 = rest.iter().sum();
     let others = if rest.len() == 1 { "1 other process".to_string() } else { format!("{} other processes", rest.len()) };
-    (!rest.is_empty() && sum >= own).then(|| format!("With its {others}, it holds {} of memory", words::bytes(own + sum)))
+    let most = top_apps(l, |x| x.memory_bytes.map(|m| m as f64)).first().is_some_and(|a| a.0 == r.pid);
+    let most = if most { ", the most of any app" } else { "" };
+    (!rest.is_empty() && sum >= own).then(|| format!("With its {others}, it holds {} of memory{most}", words::bytes(own + sum)))
 }
 
 /// The process and its ancestors that are still alive, nearest first.
@@ -241,8 +243,10 @@ fn event_sentence(e: &CityEvent, now_ms: u64) -> String {
 fn building_chain(l: &Latest, pid: u32, now_ms: u64, skip: Option<&str>) -> Vec<Stop> {
     let Some(r) = l.records.get(&pid) else { return Vec::new() };
     let mut stops = vec![building(pid, doing_now(l, r))];
-    stops.extend(whole_app(l, r).map(|t| building(pid, t)));
-    let mut has_cause = false;
+    let whole = whole_app(l, r);
+    // An app that's big because of its many processes has its answer right there.
+    let mut has_cause = whole.is_some();
+    stops.extend(whole.map(|t| building(pid, t)));
     let shown = |e: &CityEvent| skip == Some(e.event_id.as_str());
 
     // A spike on this building, newest first.
@@ -284,6 +288,9 @@ fn building_chain(l: &Latest, pid: u32, now_ms: u64, skip: Option<&str>) -> Vec<
         if let Some(g) = group_root(l, r).filter(|g| g.pid != pid && g.pid != p.pid) {
             stops.push(building(g.pid, format!("Part of {}", g.name)));
         }
+    } else if r.ppid == LAUNCHD && r.exe_path.contains(".app/Contents/MacOS/") {
+        // Every app is started by launchd; saying so explains nothing.
+        stops.push(building(pid, if since.is_empty() { "Opened as an app of its own".to_string() } else { format!("Opened{since}") }));
     } else if r.ppid == LAUNCHD {
         stops.push(building(pid, format!("Started by launchd, the macOS launcher that opens apps and background services,{since}")));
     }
@@ -539,9 +546,12 @@ mod tests {
         app.memory_bytes = Some(322 * 1024 * 1024);
         let mut helper = rec(11, 10, "Google Chrome Helper", 10);
         helper.memory_bytes = Some(5 * 1024 * 1024 * 1024);
-        let l = latest(vec![app, helper], vec![]);
+        let mut l = latest(vec![app, helper], vec![]);
         let s = chain(&l, &Target::Building(10), NOW);
-        assert_eq!(s[1].text, "With its 1 other process, it holds 5.3 GB of memory");
+        assert_eq!(s[1].text, "With its 1 other process, it holds 5.3 GB of memory, the most of any app");
+        assert!(!s.iter().any(|x| x.text.contains("no clearer cause")), "it just gave the cause: {s:?}");
+        l.records.get_mut(&10).unwrap().exe_path = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome".into();
+        assert_eq!(chain(&l, &Target::Building(10), NOW)[2].text, "Opened 10 minutes ago");
         let s = chain(&l, &Target::Building(11), NOW);
         assert!(!s.iter().any(|x| x.text.starts_with("With its")), "a helper speaks for itself");
     }
