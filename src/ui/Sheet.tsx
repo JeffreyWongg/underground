@@ -5,7 +5,7 @@
 
 import type { CityStore } from "../app/cityStore";
 import type { Busiest } from "../app/busiest";
-import type { District } from "../app/contracts";
+import type { District, ProcessRecord } from "../app/contracts";
 import type { Selection } from "../app/selection";
 import { setNoticesOn, useNoticesOn } from "../app/settings";
 import { cameraBus } from "../world/camera";
@@ -76,7 +76,10 @@ export function BusiestNote({ store, busiest, selected, onSelect }: { store: Cit
                 <span className="marker" style={{ borderColor: ink(p.district) }}>
                   {i + 1}
                 </span>
-                <span className="name">{p.name}</span>
+                <span className="name">
+                  {p.name}
+                  {owner(p, store) && <span className="quiet"> in {owner(p, store)}</span>}
+                </span>
                 <span className="num">{cpu < 10 ? cpu.toFixed(1) : Math.round(cpu)}%</span>
               </button>
             </li>
@@ -85,6 +88,12 @@ export function BusiestNote({ store, busiest, selected, onSelect }: { store: Cit
       </ol>
     </section>
   );
+}
+
+/** The app a process works for, when its own name doesn't already say so: "node in Code". */
+function owner(p: ProcessRecord, store: CityStore): string | null {
+  const app = p.group_id !== p.pid ? store.processes.get(p.group_id)?.name : undefined;
+  return app && app !== p.name && !p.name.startsWith(app) ? app : null;
 }
 
 export function JustNow({ store, onSelect }: { store: CityStore; onSelect: (s: Selection) => void }) {
