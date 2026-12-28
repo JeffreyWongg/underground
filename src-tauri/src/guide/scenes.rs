@@ -44,7 +44,8 @@ fn belongs(l: &Latest, pid: u32, out: &mut HashSet<u32>) {
 }
 
 fn is_macos(path: &str) -> bool {
-    ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/"].iter().any(|p| path.starts_with(p))
+    // Its apps (Messages, Notes...) would say what the user had open.
+    !path.starts_with("/System/Applications/") && ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/"].iter().any(|p| path.starts_with(p))
 }
 
 /// The scene as it may be saved: only what's needed, with nothing personal in it.
@@ -68,6 +69,7 @@ pub fn save(s: &Scene, user: &str) -> Value {
     let mut records: Vec<ProcessRecord> = l.records.values().filter(|r| keep.contains(&r.pid)).cloned().collect();
     records.sort_by_key(|r| r.pid);
     for r in &mut records {
+        r.exe_path = without_temp_folder(&r.exe_path);
         if !staged.contains(&r.pid) && !is_macos(&r.exe_path) {
             let next = others.len() + 1;
             let n = *others.entry(r.group_id).or_insert(next);
@@ -80,7 +82,9 @@ pub fn save(s: &Scene, user: &str) -> Value {
         .events
         .iter()
         .filter(|e| match &e.kind {
-            EventKind::BuildStarted { pid, .. } | EventKind::BuildFinished { pid, .. } | EventKind::Spike { pid, .. } => keep.contains(pid) || s.roles.values().any(|p| p == pid),
+            // Only a tool's name ("cargo"), and unrelated builds are what a chain could wrongly blame.
+            EventKind::BuildStarted { .. } | EventKind::BuildFinished { .. } => true,
+            EventKind::Spike { pid, .. } => keep.contains(pid) || s.roles.values().any(|p| p == pid),
             EventKind::Crash { process_name, pid, .. } => ours(process_name) || pid.is_some_and(|p| s.roles.values().any(|x| *x == p)),
             EventKind::ContainerUp { .. } | EventKind::ContainerDown { .. } => false,
             EventKind::MemoryPressureChanged { .. } | EventKind::DiskLow { .. } | EventKind::BatteryChanged { .. } => true,
@@ -111,6 +115,14 @@ pub fn save(s: &Scene, user: &str) -> Value {
         "records": records, "events": events, "connections": connections,
     });
     scrub(out, user)
+}
+
+/// macOS's per-user temporary folder (`/private/var/folders/ab/<id>/T/`) has an id in it.
+fn without_temp_folder(path: &str) -> String {
+    match path.split_once("/var/folders/").and_then(|(_, rest)| rest.split_once("/T/")) {
+        Some((_, rest)) => format!("/tmp/{rest}"),
+        None => path.to_string(),
+    }
 }
 
 /// Replaces the user's name wherever it appears, whatever its case.
@@ -260,11 +272,12 @@ mod tests {
             what: "test".into(),
             now_ms: 9,
             target: Target::Building(3),
-            roles: BTreeMap::from([("tool".to_string(), 3)]),
+            roles: BTreeMap::from([("tool".to_string(), 3), ("part".to_string(), 4)]),
             latest: Latest {
                 records: [
                     rec(2, 1, 2, "Shell", "/Users/JaneDoe/Shell"),
                     rec(3, 2, 2, "tool", "/Users/janedoe/bin/tool"),
+                    rec(4, 3, 2, "part", "/private/var/folders/x0/perusercode/T/part"),
                     rec(7, 1, 7, "Secret Diary", "/Applications/Secret Diary.app/x"),
                     rec(8, 7, 7, "Secret Diary Helper", "/Applications/Secret Diary.app/y"),
                     rec(9, 1, 9, "cfprefsd", "/usr/sbin/cfprefsd"),
@@ -286,7 +299,7 @@ mod tests {
     #[test]
     fn nothing_personal_is_saved() {
         let text = save(&scene(), "janedoe").to_string();
-        for private in ["anedoe", "aneDoe", "Diary", "clientdb", "Clinic", "142.250", "8.8.4.4"] {
+        for private in ["anedoe", "aneDoe", "Diary", "clientdb", "Clinic", "142.250", "8.8.4.4", "perusercode"] {
             assert!(!text.contains(private), "{private} was saved");
         }
         assert!(text.contains("/Users/demo/bin/tool") && text.contains("Other app 1") && text.contains("cfprefsd"));

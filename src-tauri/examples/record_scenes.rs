@@ -5,6 +5,7 @@
 //! `cargo run --example record_scenes -- <scene>...` (all when none are named). Look a file over
 //! before committing it.
 use std::collections::BTreeMap;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -44,6 +45,8 @@ struct Stage {
     h: Handle,
     /// Stopped at the end of each scene.
     started: Vec<Child>,
+    /// The same, for those started with `run_alone`.
+    alone: Vec<u32>,
 }
 
 impl Stage {
@@ -57,17 +60,21 @@ impl Stage {
     }
 
     fn run(&mut self, c: &mut Command) -> u32 {
-        let child = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().expect("start");
+        // Its own process group, so stopping it stops what it started too (cargo's compiler).
+        let child = c.process_group(0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().expect("start");
         let pid = child.id();
         self.started.push(child);
         pid
     }
 
     /// Starts a program the way macOS starts an app: with launchd as its parent.
-    fn run_alone(&mut self, program: &Path, args: &[&str]) {
+    fn run_alone(&mut self, program: &Path, args: &[&str]) -> u32 {
         let mut c = Command::new("/bin/sh");
-        c.arg("-c").arg("\"$@\" >/dev/null 2>&1 &").arg("sh").arg(program).args(args);
-        self.run(&mut c);
+        c.arg("-c").arg("\"$@\" >/dev/null 2>&1 & echo $!").arg("sh").arg(program).args(args);
+        let out = c.output().expect("start");
+        let pid = String::from_utf8_lossy(&out.stdout).trim().parse().expect("its pid");
+        self.alone.push(pid);
+        pid
     }
 
     /// Waits until the collector sees it, then records that very moment.
@@ -105,8 +112,13 @@ impl Stage {
 
     fn stop_all(&mut self) {
         for mut c in self.started.drain(..) {
-            let _ = c.kill();
+            // SAFETY: a plain signal to the group this program made for its own child.
+            unsafe { libc::kill(-(c.id() as i32), libc::SIGKILL) };
             let _ = c.wait();
+        }
+        for pid in self.alone.drain(..) {
+            // SAFETY: a plain signal to a process this program started moments ago.
+            unsafe { libc::kill(pid as i32, libc::SIGTERM) };
         }
     }
 }
@@ -223,13 +235,16 @@ fn play(st: &mut Stage, name: &str) {
             });
         }
         "many-tabs" => {
-            let mut c = Command::new("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
-            c.arg("--headless=new").arg("--remote-debugging-port=0").arg("--no-first-run").arg(format!("--user-data-dir={}", st.dir.join("chrome").display()));
-            // Each tab holds about 60 MB of its own; different origins, so each gets a process.
-            for i in 0..12 {
-                c.arg(format!("data:text/html,<script>window.a=new Uint8Array(6e7).fill({i}+1)</script>tab {i}"));
+            let port = "9451";
+            let app = Path::new("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+            let (debug, data) = (format!("--remote-debugging-port={port}"), format!("--user-data-dir={}", st.dir.join("chrome").display()));
+            let chrome = st.run_alone(app, &["--headless=new", "--no-first-run", &debug, &data, "about:blank"]);
+            std::thread::sleep(Duration::from_secs(3));
+            // Each tab holds about 60 MB of its own.
+            for i in 1..=12 {
+                let page = format!("http://127.0.0.1:{port}/json/new?data:text/html,%3Cscript%3Ewindow.a=new%20Uint8Array(6e7).fill({i})%3C/script%3E");
+                let _ = Command::new("curl").args(["-s", "-o", "/dev/null", "-X", "PUT", &page]).status();
             }
-            let chrome = st.run(&mut c);
             st.record(name, "A browser with a dozen tabs open; the memory is in the tabs, not in the browser's own process", 40, |l| {
                 let tabs = l.records.values().filter(|r| r.ppid == chrome && r.name.contains("Renderer") && r.memory_bytes.is_some_and(|m| m > 60 << 20)).count();
                 (tabs >= 10).then(|| (Target::Building(chrome), roles(&[("browser", chrome)])))
@@ -237,9 +252,10 @@ fn play(st: &mut Stage, name: &str) {
         }
         "talking" => {
             st.record(name, "Claude Code, the tool that recorded this, is talking to Anthropic", 40, |l| {
+                // Only while it's really sending or receiving.
                 let c = l.connections.as_ref()?;
                 let d = c.destinations.iter().find(|d| d.org.as_deref().is_some_and(|o| o.contains("Anthropic")))?;
-                let x = c.connections.iter().find(|x| x.destination_id == d.destination_id && l.records.get(&x.pid).is_some_and(|r| r.name.to_lowercase().contains("claude")))?;
+                let x = c.connections.iter().find(|x| x.destination_id == d.destination_id && x.bytes_per_s.is_some_and(|b| b > 4096.0) && l.records.get(&x.pid).is_some_and(|r| r.name.to_lowercase().contains("claude")))?;
                 Some((Target::Building(x.pid), roles(&[("claude", x.pid)])))
             });
         }
@@ -266,7 +282,7 @@ fn main() {
 
     let h = collector::spawn(|_: Output| true);
     std::thread::sleep(Duration::from_secs(4));
-    let mut st = Stage { dir: dir.clone(), h, started: Vec::new() };
+    let mut st = Stage { dir: dir.clone(), h, started: Vec::new(), alone: Vec::new() };
     let asked: Vec<String> = std::env::args().skip(1).collect();
     for name in ALL.iter().filter(|n| asked.is_empty() || asked.iter().any(|a| a == *n)) {
         play(&mut st, name);
