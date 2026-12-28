@@ -102,7 +102,7 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
     const e = els.current;
-    if (!renderer.ready || !e.labels.size) return;
+    if (!renderer.ready) return;
     const project = (x: number, y: number, z: number) => {
       v.set(x, y, z).project(camera);
       return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height, seen: v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
@@ -110,6 +110,10 @@ export function LabelRig({ renderer, els }: { renderer: CityRenderer; els: RefOb
     const b = renderer.board;
     const corners = [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].map(([x, z]) => project(x, 0, z));
     const boardX: [number, number] = [Math.min(...corners.map((c) => c.x)), Math.max(...corners.map((c) => c.x))];
+    // The city has reached the corner notes: they turn into cards so they stay readable.
+    const close = String(boardX[0] < 60 || boardX[1] > size.width - 60 || Math.min(...corners.map((c) => c.y)) < 90);
+    if (document.documentElement.dataset.close !== close) document.documentElement.dataset.close = close;
+    if (!e.labels.size) return;
     const anchors: Anchor[] = [];
     for (const key of e.labels.keys()) {
       const part = PARTS[key as Part];

@@ -271,8 +271,8 @@ button:focus-visible {
 
 /* Inspect panel: slides in from the right, never over the middle of the city. */
 .inspect {
-  top: 56px;
-  right: 16px;
+  top: 58px;
+  right: 14px;
   width: 300px;
   max-height: calc(100% - 72px);
   z-index: 3;
@@ -654,4 +654,38 @@ button:focus-visible {
   visibility: hidden;
   pointer-events: auto;
   cursor: pointer;
+}
+/* Over the drawing, the corner notes become cards like every other panel. */
+[data-close="true"] :is(.heading, .note, .switches) {
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 5px 9px 6px 10px / 9px 5px 10px 6px;
+  text-shadow: none;
+}
+[data-close="true"] .heading {
+  left: 14px;
+  top: 14px;
+  width: auto;
+  max-width: 300px;
+  padding: 8px 14px 9px;
+}
+[data-close="true"] .heading h1 {
+  font-size: 20px;
+}
+[data-close="true"] .heading .quiet {
+  display: none;
+}
+[data-close="true"] .switches {
+  right: 14px;
+  top: 14px;
+  padding: 5px 14px 4px;
+}
+[data-close="true"] .note {
+  bottom: 14px;
+}
+[data-close="true"] .note.busiest {
+  left: 14px;
+}
+[data-close="true"] .note.just-now {
+  right: 14px;
 }
