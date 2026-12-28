@@ -15,7 +15,7 @@ use super::sockets;
 use super::traffic::{Sample, TrafficReader};
 use super::watches::Moved;
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
 pub struct DestinationOut {
     pub destination_id: String,
     pub org: Option<String>,
