@@ -284,9 +284,9 @@ fn building_chain(l: &Latest, pid: u32, now_ms: u64, skip: Option<&str>) -> Vec<
                 && e.at_unix_ms + JUST_BEFORE_MS >= start
                 && !shown(e)
                 && match &e.kind {
-                    EventKind::BuildStarted { group_id, terminal_id, pid: b, .. } => {
-                        *b != pid && (*group_id == r.group_id || (terminal_id.is_some() && *terminal_id == r.terminal_id))
-                    }
+                    // Only a build it came out of (`cargo run` starting what it built). One that
+                    // merely started nearby in the same app or terminal is a coincidence.
+                    EventKind::BuildStarted { pid: b, .. } => *b != pid && ancestry(l, pid).contains(b),
                     EventKind::MemoryPressureChanged { .. } => true,
                     _ => false,
                 }
@@ -482,6 +482,22 @@ mod tests {
         l.events.push_back(ev("e2", NOW - 1000, EventKind::BuildFinished { pid: 300, tool: "cargo".into(), duration_s: 11.0, exit_status: None }));
         let s = chain(&l, &Target::Building(301), NOW);
         assert!(!s.iter().any(|x| x.text.contains("Part of a cargo build")));
+    }
+
+    #[test]
+    fn a_build_next_door_is_not_blamed_but_the_one_it_came_from_is() {
+        let mut l = build_scene();
+        let mut other = rec(400, 201, "other", 100);
+        other.terminal_id = Some(200);
+        other.started_at_unix_s = Some(NOW / 1000 - 8);
+        l.records.insert(400, other);
+        let s = chain(&l, &Target::Building(400), NOW);
+        assert!(!s.iter().any(|x| x.text.contains("build")), "{s:?}");
+        // cargo run: the build is over and its product runs under cargo.
+        l.events.push_back(ev("e2", NOW - 9000, EventKind::BuildFinished { pid: 300, tool: "cargo".into(), duration_s: 3.0, exit_status: None }));
+        l.records.get_mut(&400).unwrap().ppid = 300;
+        let s = chain(&l, &Target::Building(400), NOW);
+        assert!(s.iter().any(|x| x.text == "A cargo build started 4 seconds before it"), "{s:?}");
     }
 
     #[test]
