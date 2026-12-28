@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CityLog, eventText, LOG_KEEP } from "./cityLog";
-import type { CityEvent } from "./contracts";
+import type { CityEvent, ProcessRecord } from "./contracts";
 
 const ev = (e: object) => ({ event_id: "e", at_unix_ms: 0, ...e }) as CityEvent;
 const text = (e: object) => eventText(ev(e), (pid) => (pid === 1 ? "node" : undefined))?.text;
@@ -22,5 +22,17 @@ describe("the recent list", () => {
     for (let i = 0; i < 100; i++) log.add({ text: `line ${i}`, district: null, pid: null, serious: false });
     expect(log.lines).toHaveLength(LOG_KEEP);
     expect(log.lines[0].text).toBe("line 99");
+  });
+
+  it("mentions apps, not their helpers or macOS's own processes", () => {
+    const log = new CityLog();
+    const p = (pid: number, group_id: number, district: string) => ({ pid, group_id, district, name: `p${pid}` }) as ProcessRecord;
+    for (const q of [p(1, 1, "browser"), p(2, 1, "browser"), p(3, 3, "system")]) {
+      log.started(q);
+      log.quit(q);
+    }
+    expect(log.lines.map((l) => l.text)).toEqual(["p1 quit", "p1 opened"]);
+    // A helper's district is still known, for a crash report that comes after it.
+    expect(log.districtOf("p2")).toBe("browser");
   });
 });

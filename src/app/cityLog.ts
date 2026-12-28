@@ -1,4 +1,4 @@
-// The last things that happened, in plain words, for the dock's "Recent" list. Kept in memory
+// The last things that happened, in plain words, for the "Just now" list. Kept in memory
 // only, and names only: never arguments or file contents.
 
 import type { CityEvent, District, ProcessRecord } from "./contracts";
@@ -67,15 +67,22 @@ export class CityLog {
   }
 
   started(p: ProcessRecord) {
-    this.add({ text: `${p.name} opened`, district: p.district, pid: p.pid, serious: false });
+    if (worthALine(p)) this.add({ text: `${p.name} opened`, district: p.district, pid: p.pid, serious: false });
   }
 
   quit(p: ProcessRecord) {
-    this.add({ text: `${p.name} quit`, district: p.district, pid: null, serious: false });
+    this.gone.set(p.name, p.district);
+    if (this.gone.size > 200) this.gone.delete(this.gone.keys().next().value!);
+    if (worthALine(p)) this.add({ text: `${p.name} quit`, district: p.district, pid: null, serious: false });
   }
 
+  private gone = new Map<string, District>();
   /** Whose district a process that just quit was in (crash reports arrive after the exit). */
   districtOf(name: string): District | null {
-    return this.lines.find((l) => l.text === `${name} quit`)?.district ?? null;
+    return this.gone.get(name) ?? null;
   }
 }
+
+/** Apps opening and quitting are news. Their helpers, and macOS's own comings and goings, happen
+ * all the time and would push everything else off the list. */
+export const worthALine = (p: ProcessRecord) => p.group_id === p.pid && p.district !== "system";
