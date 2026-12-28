@@ -190,7 +190,7 @@ const fragment = /* glsl */ `
     float busy = smoothstep(0.05, 0.95, load);
     float wash = uWash * (0.24 + 0.16 * shade + 0.04 * top) + 0.55 * busy * (0.75 + 0.25 * shade);
     #ifdef BUILDING
-    wash += 0.35 * vHover;
+    wash += 0.1 * vHover; // slight: strong colour means busy
     #endif
     vec3 col = mix(uBoard, hue, clamp(wash, 0.0, 0.9));
     // The pencil's line is a stronger version of the hue (toward ink by day, toward chalk by night).
