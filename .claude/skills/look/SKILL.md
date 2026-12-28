@@ -34,6 +34,8 @@ Our subject is a whole Mac drawn as a city, and we take no code, assets or scree
 | Drawn by hand | Outlines from the depth buffer, wobbled and drawn twice (`InkEffect.tsx`); sample whole pixels only, or flat ground looks marbled |
 | Words beside the picture | Labels with pointers, in the one typeface (Avenir Next) (`labelPlan.ts`, `Labels.tsx`); tables in the dock |
 
+Commit each visual change on its own as soon as it works (`small-commits` skill): one for the colours, one for a new part, one for a panel.
+
 ## Before you call a visual change done
 
 1. Open the reference and our city at the same window size, and screenshot both (headless Chrome, `VITE_FIXTURE=calm npx vite --port 1420`). Side by side: is ours as clear and as detailed, and clearly its own thing?
