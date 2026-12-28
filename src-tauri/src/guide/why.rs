@@ -168,7 +168,11 @@ fn spike_text(metric: &str, value: f64, sustained_s: f64) -> String {
     }
 }
 
-/// What the process talks to most (by traffic, else by connection count), if it has a road.
+/// Under this many bytes a second a connection is just being kept open.
+const FLOWING: f64 = 1024.0;
+
+/// What the process talks to most (by traffic, else by connection count), if it has a road. When
+/// nothing flows there's no "most", so it says there are others.
 fn top_destination(l: &Latest, pid: u32) -> Option<Stop> {
     let c = l.connections.as_ref()?;
     let mut by: HashMap<&str, (usize, f64, bool)> = HashMap::new();
@@ -181,12 +185,15 @@ fn top_destination(l: &Latest, pid: u32) -> Option<Stop> {
         }
     }
     let mut best: Option<(&str, (usize, f64, bool))> = None;
+    let mut roads = 0;
     for (id, v) in by {
         let d = c.destinations.iter().find(|d| d.destination_id == id)?;
         if d.bearing_deg.is_none() {
             continue; // local, unknown, or no road on the horizon
         }
-        if best.is_none_or(|(_, b)| (v.1, v.0) > (b.1, b.0)) {
+        roads += 1;
+        let rank = |id: &str, v: (usize, f64, bool)| (if v.1 >= FLOWING { v.1 } else { 0.0 }, v.0, std::cmp::Reverse(id.to_string()));
+        if best.is_none_or(|(b_id, b)| rank(id, v) > rank(b_id, b)) {
             best = Some((id, v));
         }
     }
@@ -194,8 +201,12 @@ fn top_destination(l: &Latest, pid: u32) -> Option<Stop> {
     let d = c.destinations.iter().find(|d| d.destination_id == id)?;
     let who = d.org.clone().unwrap_or_else(|| id.to_string());
     let place = d.country_code.as_deref().map(|cc| format!(" ({cc})")).unwrap_or_default();
-    let text = if known && bytes >= 1024.0 {
+    let text = if known && bytes >= FLOWING {
         format!("Talking to {who}{place} at {}", words::rate(bytes))
+    } else if roads > 1 {
+        let others = if roads == 2 { "1 other place".to_string() } else { format!("{} other places", roads - 1) };
+        let quiet = if known { ", with next to nothing moving" } else { "" };
+        format!("Connected to {who}{place} and {others}{quiet}")
     } else if n == 1 {
         format!("Connected to {who}{place}")
     } else {
@@ -597,6 +608,27 @@ mod tests {
         let d = s.iter().find(|x| x.target == "destination").unwrap();
         assert_eq!(d.id, StopId::Name("AS15169".into()));
         assert_eq!(d.text, "Talking to Google (US) at 51 KB/s");
+    }
+
+    #[test]
+    fn quiet_connections_are_never_called_the_busiest() {
+        let mut l = build_scene();
+        let dest = |id: &str| DestinationOut { destination_id: id.into(), org: Some(id.into()), country_code: None, bearing_deg: Some(1.0) };
+        let conn = |id: &str| ConnectionOut { pid: 301, destination_id: id.into(), remote_ip: "192.0.2.1".into(), remote_port: 443, protocol: "tcp", bytes_per_s: Some(0.0) };
+        l.connections = Some(Connections { at_unix_ms: NOW, destinations: vec![dest("B"), dest("A")], connections: vec![conn("B"), conn("A")] });
+        for _ in 0..20 {
+            let s = chain(&l, &Target::Building(301), NOW);
+            let d = s.iter().find(|x| x.target == "destination").unwrap();
+            assert_eq!(d.text, "Connected to A and 1 other place, with next to nothing moving");
+        }
+        // Traffic it couldn't measure is not the same as none.
+        for x in &mut l.connections.as_mut().unwrap().connections {
+            x.bytes_per_s = None;
+        }
+        assert!(chain(&l, &Target::Building(301), NOW).iter().any(|x| x.text == "Connected to A and 1 other place"));
+        // Two connections beat one when neither moves anything.
+        l.connections.as_mut().unwrap().connections.push(conn("B"));
+        assert_eq!(chain(&l, &Target::Building(301), NOW).iter().find(|x| x.target == "destination").unwrap().id, StopId::Name("B".into()));
     }
 
     #[test]
