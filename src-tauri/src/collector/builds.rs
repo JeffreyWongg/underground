@@ -51,6 +51,13 @@ pub fn js_tool(args: &[String]) -> Option<&'static str> {
     }
 }
 
+/// npm renames itself as it starts: for about 80 ms its arguments read just "npm", then "npm
+/// install" (measured, npm on Node 22).
+fn npm_not_ready(args: &[String]) -> bool {
+    let mut words = args.iter().flat_map(|a| a.split_whitespace());
+    words.next() == Some("npm") && words.next().is_none()
+}
+
 struct Active {
     tool: String,
     started_ms: u64,
@@ -142,7 +149,12 @@ impl<F: FnMut(u32) -> Option<Vec<String>>> BuildDetector<F> {
             let tool: Option<String> = if BY_NAME.contains(&p.name.as_str()) {
                 Some(p.name.clone())
             } else if JS_HOSTS.contains(&p.name.as_str()) {
-                (self.read_args)(p.pid).and_then(|a| js_tool(&a)).map(str::to_string)
+                let args = (self.read_args)(p.pid);
+                if args.as_deref().is_some_and(npm_not_ready) {
+                    self.seen.remove(&(p.pid, p.started_at_unix_s)); // look again next tick
+                    continue;
+                }
+                args.and_then(|a| js_tool(&a)).map(str::to_string)
             } else {
                 None
             };
@@ -328,6 +340,20 @@ mod tests {
         assert_eq!(d.update(&map(vec![rec(7, 1, "node", "/opt/homebrew/bin/node")]), 400).len(), 1);
         // Renaming itself mid-way doesn't start a second build.
         assert!(d.update(&map(vec![rec(7, 1, "npm", "/opt/homebrew/bin/node")]), 600).is_empty());
+    }
+
+    #[test]
+    fn npm_caught_mid_rename_is_looked_at_again() {
+        let mut reads = 0;
+        let mut d = BuildDetector::new(|_| {
+            reads += 1;
+            Some(if reads == 1 { s(&["npm", "", ""]) } else { s(&["npm install", "", ""]) })
+        });
+        d.update(&map(vec![]), 0);
+        let npm = map(vec![rec(8, 1, "node", "/n/node")]);
+        assert!(d.update(&npm, 200).is_empty());
+        assert_eq!(d.update(&npm, 400).len(), 1);
+        assert!(d.update(&npm, 600).is_empty());
     }
 
     #[test]
