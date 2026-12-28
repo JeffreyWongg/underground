@@ -124,34 +124,45 @@ export function summarise(c: Connections, districtOf: (pid: number) => string | 
 }
 
 export type P2 = [number, number];
-const dir = (a: number, r: number): P2 => [Math.cos(a) * r, Math.sin(a) * r];
+export interface Rect {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+export type Side = "n" | "e" | "s" | "w";
+const CLOCKWISE: Side[] = ["n", "e", "s", "w"];
 
-/** A highway: out of the district's edge, round an orbital bus (one lane per road), out to the
- * destination city. Corners are rounded. Points in the ground plane (x, z). */
-export function route(fromAngle: number, toAngleRad: number, cityR: number, orbitR: number, destR: number): P2[] {
-  const pts: P2[] = [dir(fromAngle, cityR - 0.5), dir(fromAngle, orbitR)];
-  let d = toAngleRad - fromAngle;
-  d = Math.atan2(Math.sin(d), Math.cos(d)); // shortest way round
-  const steps = Math.max(1, Math.ceil(Math.abs(d) / (Math.PI / 60)));
-  for (let i = 1; i <= steps; i++) pts.push(dir(fromAngle + (d * i) / steps, orbitR));
-  pts.push(dir(toAngleRad, destR));
-  return smooth(pts, 2);
+/** Where a bearing leaves a rectangle `gap` outside the die: the point, and which side it's on. */
+export function onRim(die: Rect, gap: number, angle: number): { at: P2; side: Side } {
+  const cx = (die.x0 + die.x1) / 2;
+  const cz = (die.z0 + die.z1) / 2;
+  const hw = (die.x1 - die.x0) / 2 + gap;
+  const hd = (die.z1 - die.z0) / 2 + gap;
+  const dx = Math.cos(angle);
+  const dz = Math.sin(angle);
+  const t = Math.min(hw / Math.max(Math.abs(dx), 1e-9), hd / Math.max(Math.abs(dz), 1e-9));
+  const side: Side = Math.abs(dx) * hd > Math.abs(dz) * hw ? (dx > 0 ? "e" : "w") : dz > 0 ? "s" : "n";
+  return { at: [cx + dx * t, cz + dz * t], side };
 }
 
-/** Chaikin corner cutting, keeping the end points. */
-export function smooth(pts: P2[], iterations: number): P2[] {
-  let p = pts;
-  for (let it = 0; it < iterations; it++) {
-    const out: P2[] = [p[0]];
-    for (let i = 0; i < p.length - 1; i++) {
-      const [ax, az] = p[i];
-      const [bx, bz] = p[i + 1];
-      out.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
-    }
-    out.push(p[p.length - 1]);
-    p = out;
-  }
-  return p;
+/** A highway: straight out of the die at `from`, round it on a rectangular orbit `gap` outside,
+ * and straight out to the destination on its side. Only right angles. */
+export function route(from: P2, side: Side, to: P2, toSide: Side, die: Rect, gap: number): P2[] {
+  const o = { x0: die.x0 - gap, z0: die.z0 - gap, x1: die.x1 + gap, z1: die.z1 + gap };
+  const onOrbit = (p: P2, s: Side): P2 => (s === "n" ? [p[0], o.z0] : s === "s" ? [p[0], o.z1] : s === "e" ? [o.x1, p[1]] : [o.x0, p[1]]);
+  // corners[k]: where side k meets the next one clockwise.
+  const corners: P2[] = [[o.x1, o.z0], [o.x1, o.z1], [o.x0, o.z1], [o.x0, o.z0]];
+  const a = CLOCKWISE.indexOf(side);
+  const b = CLOCKWISE.indexOf(toSide);
+  const cw: P2[] = [];
+  for (let k = a; k !== b; k = (k + 1) % 4) cw.push(corners[k]);
+  const ccw: P2[] = [];
+  for (let k = a; k !== b; k = (k + 3) % 4) ccw.push(corners[(k + 3) % 4]);
+  const make = (mid: P2[]) => [from, onOrbit(from, side), ...mid, onOrbit(to, toSide), to];
+  const len = (p: P2[]) => p.slice(1).reduce((t, q, i) => t + Math.abs(q[0] - p[i][0]) + Math.abs(q[1] - p[i][1]), 0);
+  const [p, q] = [make(cw), make(ccw)];
+  return len(p) <= len(q) ? p : q;
 }
 
 /** Evenly spaced points along a polyline (for cars to look up by distance), plus its length. */

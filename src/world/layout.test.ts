@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CityLayout, LOT, countsOf, districtAt, placementOrder } from "./layout";
+import { BLOCK, CityLayout, LOT, countsOf, districtAt, placementOrder } from "./layout";
 import type { ProcessRecord } from "../app/contracts";
 import small from "./fixtures/snapshot-small.json";
 import large from "./fixtures/snapshot-large.json";
@@ -70,7 +70,7 @@ describe("CityLayout", () => {
     expect(kids.length).toBeGreaterThan(5);
     for (const k of kids) {
       const lot = l.get(k.pid)!;
-      expect(Math.hypot(lot.x - root.x, lot.z - root.z)).toBeLessThan(LOT * 8);
+      expect(Math.hypot(lot.x - root.x, lot.z - root.z)).toBeLessThanOrEqual(BLOCK * 2);
     }
   });
 
@@ -102,17 +102,25 @@ describe("CityLayout", () => {
     expect(order.map((p) => p.pid)).toEqual([4, 5]);
   });
 
-  it("free lots are inside the district, never under a building", () => {
-    const procs = Array.from({ length: 40 }, (_, k) => ({ pid: k + 1, group_id: k + 1, district: "dev" as const }));
-    const layout = new CityLayout({ dev: 40 });
-    procs.forEach((p) => layout.place(p));
-    layout.remove(5);
-    const taken = new Set(procs.filter((p) => p.pid !== 5).map((p) => `${layout.get(p.pid)!.i},${layout.get(p.pid)!.j}`));
-    const free = layout.freeLots("dev");
-    expect(free.length).toBeGreaterThan(0);
-    for (const c of free) {
-      expect(taken.has(`${c.i},${c.j}`)).toBe(false);
-      expect(districtAt(layout.territory, c.x, c.z)).toBe("dev");
+  it("cuts the die into rectangles that never overlap and leave the processor free", () => {
+    for (const snap of [small, large]) {
+      const t = layoutAll(procsOf(snap)).territory;
+      expect(t.regions).toHaveLength(7);
+      const area = t.regions.reduce((a, r) => a + (r.x1 - r.x0) * (r.z1 - r.z0), 0);
+      expect(area).toBeCloseTo(2 * (t.east - t.west) * t.halfD, 5);
+      expect(districtAt(t, 0, 0)).toBeNull();
+      const aspect = (t.east - t.west) / 2 / t.halfD;
+      expect(aspect).toBeGreaterThan(0.9);
+      expect(aspect).toBeLessThan(2.4);
     }
+  });
+
+  it("stretches a district's rectangle outward when it spills over", () => {
+    const l = new CityLayout({ system: 50, dev: 5 });
+    const before = l.regionOf("dev");
+    for (let pid = 1; pid <= 300; pid++) l.place({ pid, group_id: pid, district: "dev" });
+    const after = l.regionOf("dev");
+    expect(after.x1).toBeGreaterThan(before.x1);
+    expect([after.x0, after.z0, after.z1]).toEqual([before.x0, before.z0, before.z1]);
   });
 });

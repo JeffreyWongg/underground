@@ -1,96 +1,121 @@
 // Deterministic, stable city layout (PLAN.md Part 2, "Layout").
 //
-// One continuous city on one street grid. Downtown (system) is a disc around a central plaza,
-// circled by a ring road. The other six districts are wedges around the ring, separated by
-// avenues that run from the ring out to the horizon. Each wedge's angle is sized once, from the
-// first snapshot, to how many processes the district has; districts grow outward along their
-// wedge. Every 4th grid row and column is a street, so lots come in 3x3 blocks.
+// One rectangular die on one street grid, planned like a chip. Downtown (system) is the middle
+// column, around the processor; the other six districts are rectangles stacked in a column on each
+// side. Sizes are worked out once, from the first snapshot. A district that outgrows its
+// rectangle keeps going outward (the side columns sideways, downtown up and down), so nothing is
+// ever moved. Every 4th grid row and column is a street, so lots come in 3x3 blocks, and district
+// borders always run down the middle of a street.
 //
-// Buildings come in different sizes, like a real city or a real board: a process's footprint
-// spans 1x1 up to 3x3 lots inside one city block (never across a street), from its thread count
-// (wider = more threads; height stays memory). Tiny and restricted processes are small kiosks on
-// a single lot.
+// Buildings come in different sizes: a process's footprint spans 1x1 up to 3x3 lots inside one
+// city block (never across a street), from its thread count (wider = more threads; height stays
+// memory). Tiny and restricted processes are small kiosks on a single lot.
 //
-// A new block root takes the first place its footprint fits in its district's fill order
-// (downtown: centre out; wedges: from the ring outward, favouring the middle of the wedge). A
-// child takes the nearest place it fits around its block's anchor. A process keeps its lot until
-// it exits. Nothing is ever moved.
+// A new block root takes the first place its footprint fits in its district's fill order (from
+// the processor outward). A child takes the nearest place it fits around its block's anchor. A
+// process keeps its lot until it exits.
 
 import type { District } from "../app/contracts";
 
 export const LOT = 1.25; // world units between lot centres
-const STREET_EVERY = 4;
-export const PLAZA_R = 3.6 * LOT; // room for the processor landmark
-export const RING_W = 2.4 * LOT; // ring road width
-export const AVENUE_W = 2.0 * LOT; // avenue width
+export const STREET_EVERY = 4;
+/** A city block with its street: the grid the districts are cut from. */
+export const BLOCK = STREET_EVERY * LOT;
+export const PLAZA_R = BLOCK; // half the processor's square: the 2x2 blocks in the middle
 const NEAR_RADIUS = 24; // cells searched around a block's anchor for its next building
-const BUILDINGS_PER_AREA = 9 / 16 / (LOT * LOT); // streets take 7 of every 16 cells
+const LOTS_PER_BLOCK = 9;
+const HEADROOM = 1.15; // spare lots for growth before a district spills outward
+/** The die runs this far past the outermost district border. */
+export const DIE_MARGIN = 2.5;
 
-/** Clockwise from north. Browser sits at the top. */
-export const RING_ORDER: District[] = ["browser", "dev", "creative", "media", "other", "communication"];
+/** The side columns, top (north) to bottom. */
+export const LEFT: District[] = ["browser", "media", "creative"];
+export const RIGHT: District[] = ["dev", "communication", "other"];
 
-export interface Sector {
+/** A district's rectangle, in world units. */
+export interface Region {
   district: District;
-  /** Start angle (radians, atan2(z, x) convention) and angular width. */
-  start: number;
-  width: number;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
 }
 
 export interface Territory {
-  rSys: number;
-  ringOuter: number;
-  sectors: Sector[];
+  /** The planned city's west and east borders and half its depth (without the die's margin). The
+   * processor is always at 0, 0. */
+  west: number;
+  east: number;
+  halfD: number;
+  regions: Region[];
 }
 
 export type Counts = Partial<Record<District, number>>;
 
-/** Sizes downtown and the wedges for a city, once. 1.6x area headroom for growth. */
-export function territoryFor(counts: Counts): Territory {
-  const sysArea = ((counts.system ?? 0) / BUILDINGS_PER_AREA) * 1.6 + Math.PI * PLAZA_R * PLAZA_R;
-  const rSys = Math.max(7 * LOT, Math.sqrt(sysArea / Math.PI));
-  const ringOuter = rSys + RING_W;
-  // Wedge angle grows with the square root of the district's size, with a floor so small ones still read.
-  const weights = RING_ORDER.map((d) => Math.max(2.2, Math.sqrt(counts[d] ?? 0)));
-  const total = weights.reduce((a, b) => a + b, 0);
-  const widths = weights.map((w) => (w / total) * Math.PI * 2);
-  let a = -Math.PI / 2 - widths[0] / 2; // browser centred on north (-z)
-  const sectors = RING_ORDER.map((district, k) => {
-    const s = { district, start: a, width: widths[k] };
-    a += widths[k];
-    return s;
-  });
-  return { rSys, ringOuter, sectors };
+const blocksFor = (lots: number) => Math.max(1, Math.ceil((lots * HEADROOM) / LOTS_PER_BLOCK));
+
+/** Splits `rows` between the districts of a column by need, at least one row each. */
+function splitRows(need: number[], rows: number): number[] {
+  const out = need.map(() => 1);
+  for (let left = rows - need.length; left > 0; left--) {
+    let k = 0;
+    need.forEach((n, i) => {
+      if (n / out[i] > need[k] / out[k]) k = i;
+    });
+    out[k]++;
+  }
+  return out;
 }
 
-const TAU = Math.PI * 2;
-const wrap = (x: number) => ((x % TAU) + TAU) % TAU;
+/** Plans the die for a city, once: the depth that wastes least while staying near 3:2. */
+export function territoryFor(counts: Counts): Territory {
+  const sys = blocksFor(counts.system ?? 0) + 4; // and the processor's 2x2
+  const needs = [LEFT, RIGHT].map((side) => side.map((d) => blocksFor(counts[d] ?? 0)));
+  let best: { score: number; rows: number; sysW: number; cols: Array<{ w: number; split: number[] }> } | null = null;
+  for (let rows = 4; rows <= 60; rows += 2) {
+    const sysW = Math.max(4, Math.ceil(sys / rows / 2) * 2); // even, so the processor is centred
+    const cols = needs.map((need) => {
+      const split = splitRows(need, rows);
+      return { split, w: Math.max(1, ...need.map((n, i) => Math.ceil(n / split[i]))) };
+    });
+    const width = sysW + cols[0].w + cols[1].w;
+    const used = sys + needs.flat().reduce((a, b) => a + b, 0);
+    const score = (width * rows) / used + 1.5 * Math.abs(Math.log(width / rows / 1.5));
+    if (!best || score < best.score) best = { score, rows, sysW, cols };
+  }
+  const { rows, sysW, cols } = best!;
+  const halfD = (rows / 2) * BLOCK;
+  const sx = (sysW / 2) * BLOCK;
+  const west = -sx - cols[0].w * BLOCK;
+  const east = sx + cols[1].w * BLOCK;
+  const regions: Region[] = [{ district: "system", x0: -sx, z0: -halfD, x1: sx, z1: halfD }];
+  [LEFT, RIGHT].forEach((side, k) => {
+    let z = -halfD;
+    side.forEach((district, i) => {
+      const z1 = z + cols[k].split[i] * BLOCK;
+      regions.push(k === 0 ? { district, x0: west, z0: z, x1: -sx, z1 } : { district, x0: sx, z0: z, x1: east, z1 });
+      z = z1;
+    });
+  });
+  return { west, east, halfD, regions };
+}
 
-/** Which district owns a ground point, or null for the plaza and roads. `margin` keeps buildings off the kerb. */
+/** Which district owns a ground point, or null for the processor and land nobody owns. Districts
+ * carry on past the die's edge (see the top). `margin` keeps buildings off the border. */
 export function districtAt(t: Territory, x: number, z: number, margin = 0): District | null {
-  const r = Math.hypot(x, z);
-  if (r < PLAZA_R + margin) return null;
-  if (r < t.rSys - margin) return "system";
-  if (r < t.ringOuter + margin) return null;
-  const th = Math.atan2(z, x);
-  for (const s of t.sectors) {
-    const off = wrap(th - s.start);
-    if (off < s.width) {
-      const toEdge = Math.min(off, s.width - off) * r;
-      return toEdge < AVENUE_W / 2 + margin ? null : s.district;
-    }
+  if (Math.max(Math.abs(x), Math.abs(z)) < PLAZA_R + margin) return null;
+  for (const r of t.regions) {
+    const x0 = x < 0 && r.x0 === t.west ? -Infinity : r.x0;
+    const x1 = x > 0 && r.x1 === t.east ? Infinity : r.x1;
+    const z0 = r.district === "system" ? -Infinity : r.z0;
+    const z1 = r.district === "system" ? Infinity : r.z1;
+    if (x >= x0 + margin && x <= x1 - margin && z >= z0 + margin && z <= z1 - margin) return r.district;
   }
   return null;
 }
 
-/** Rough outer radius the city will reach, for framing the camera. */
-export function cityRadiusFor(t: Territory, counts: Counts): number {
-  let r = t.ringOuter;
-  for (const s of t.sectors) {
-    const area = ((counts[s.district] ?? 0) / BUILDINGS_PER_AREA) * 1.4;
-    r = Math.max(r, Math.sqrt(t.ringOuter * t.ringOuter + (2 * area) / s.width));
-  }
-  return r;
-}
+/** Grid ids from here up are off-grid buildings (`overflowCell`). */
+const OVERFLOW_I = 3000;
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const isStreet = (i: number, j: number) => mod(i, STREET_EVERY) === 0 || mod(j, STREET_EVERY) === 0;
@@ -168,18 +193,17 @@ export class CityLayout {
   private cellsOf = new Map<number, number[]>(); // pid -> cell keys it covers
   private anchors = new Map<number, { district: District; x: number; z: number; members: number }>();
   private groupOf = new Map<number, number>();
-  private outer = new Map<District, number>();
   private gridEdge = 0;
   private overflow = 0;
 
   constructor(counts: Counts = {}) {
     this.territory = territoryFor(counts);
-    this.cityRadius = cityRadiusFor(this.territory, counts);
     const t = this.territory;
-    const mids = new Map(t.sectors.map((s) => [s.district, s.start + s.width / 2]));
+    this.cityRadius = Math.hypot((t.east - t.west) / 2, t.halfD);
     // The grid reaches well past the expected city so districts have room to grow.
     const maxCells = Math.ceil(Math.max(this.cityRadius * 1.8 + 24, 110) / LOT);
     this.gridEdge = maxCells * LOT;
+    const mids = new Map(t.regions.map((r) => [r.district, (r.z0 + r.z1) / 2]));
     for (let i = -maxCells; i <= maxCells; i++) {
       for (let j = -maxCells; j <= maxCells; j++) {
         if (isStreet(i, j)) continue;
@@ -187,15 +211,12 @@ export class CityLayout {
         const z = j * LOT;
         const d = districtAt(t, x, z, LOT * 0.5);
         if (!d) continue;
-        const r = Math.hypot(x, z);
-        const th = Math.atan2(z, x);
-        let sort: number;
-        if (d === "system") sort = r + th * 1e-3;
-        else {
-          // From the ring outward, mildly favouring the middle of the wedge.
-          const dth = th - mids.get(d)!;
-          sort = r + Math.abs(Math.atan2(Math.sin(dth), Math.cos(dth))) * r * 0.35;
-        }
+        // Downtown fills in rectangles around the processor; the sides fill outward from it,
+        // mildly favouring the middle of their stretch.
+        const sort =
+          d === "system"
+            ? Math.max(Math.abs(x) / t.regions[0].x1, Math.abs(z) / t.halfD) * t.halfD + Math.atan2(z, x) * 1e-3
+            : Math.abs(x) + Math.abs(z - mids.get(d)!) * 0.35;
         const c: Cell = { i, j, x, z, sort };
         this.owner.set(key(i, j), d);
         let list = this.cells.get(d);
@@ -258,7 +279,6 @@ export class CityLayout {
     else this.anchors.set(p.group_id, { district: p.district, x: lot.x, z: lot.z, members: 1 });
     this.lots.set(p.pid, lot);
     this.groupOf.set(p.pid, p.group_id);
-    this.outer.set(p.district, Math.max(this.outer.get(p.district) ?? 0, Math.hypot(lot.x, lot.z)));
     return lot;
   }
 
@@ -279,41 +299,32 @@ export class CityLayout {
       const a = this.anchors.get(g);
       if (a && --a.members <= 0) this.anchors.delete(g);
     }
-    // Shrink the district's outer edge if this was the farthest lot.
-    if (Math.abs(Math.hypot(lot.x, lot.z) - (this.outer.get(lot.district) ?? 0)) < 1e-6) {
-      let r = 0;
-      for (const l of this.lots.values()) if (l.district === lot.district) r = Math.max(r, Math.hypot(l.x, l.z));
-      this.outer.set(lot.district, r);
-    }
   }
 
-  /** Empty lots inside a district's built-up area (out to its farthest building), for street detail. */
-  freeLots(d: District): Array<{ i: number; j: number; x: number; z: number }> {
-    const r = (this.outer.get(d) ?? 0) + LOT * 0.5;
-    const out = [];
-    for (const c of this.cells.get(d) ?? []) {
-      if (c.sort > r * 1.5) break; // sorted roughly by distance: nothing further can be inside
-      if (Math.hypot(c.x, c.z) <= r && !this.taken.has(key(c.i, c.j))) out.push({ i: c.i, j: c.j, x: c.x, z: c.z });
+  /** A district's rectangle right now: the planned one, stretched outward if it has spilled over. */
+  regionOf(d: District): Region {
+    const r = { ...this.territory.regions.find((q) => q.district === d)! };
+    const half = BLOCK / 2;
+    for (const l of this.lots.values()) {
+      if (l.district !== d || l.i >= OVERFLOW_I) continue;
+      if (l.x < r.x0) r.x0 = Math.floor((l.x - half) / BLOCK) * BLOCK;
+      if (l.x > r.x1) r.x1 = Math.ceil((l.x + half) / BLOCK) * BLOCK;
+      if (l.z < r.z0) r.z0 = Math.floor((l.z - half) / BLOCK) * BLOCK;
+      if (l.z > r.z1) r.z1 = Math.ceil((l.z + half) / BLOCK) * BLOCK;
     }
-    return out;
-  }
-
-  /** Distance from the city centre to a district's farthest lot (0 when empty). */
-  outerRadius(d: District): number {
-    return this.outer.get(d) ?? 0;
+    return r;
   }
 
   /**
    * A district outgrew the grid (it was tiny at startup and exploded). Rather than fail, line the
-   * extra buildings up beyond the grid edge on the district's centre line. Never expected on a real Mac.
+   * extra buildings up beyond the grid edge on the district's side. Never expected on a real Mac.
    */
   private overflowCell(d: District): Cell {
-    const s = this.territory.sectors.find((q) => q.district === d);
-    const ang = s ? s.start + s.width / 2 : 0;
+    const side = RIGHT.includes(d) ? 1 : -1;
     const n = this.overflow++;
     const r = this.gridEdge + LOT * (2 + n);
     // Off-grid ids, so they never clash with a real cell.
-    return { i: 3000 + n, j: 3000, x: Math.cos(ang) * r, z: Math.sin(ang) * r, sort: 0 };
+    return { i: OVERFLOW_I + n, j: OVERFLOW_I, x: side * r, z: 0, sort: 0 };
   }
 
   /** Can a w x d footprint with its min corner at (i, j) go here? (Streets aren't owned, so a

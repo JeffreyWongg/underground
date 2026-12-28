@@ -5,9 +5,10 @@ import type { Site } from "./camera";
 import * as THREE from "three";
 import type { CityStore } from "../app/cityStore";
 import { DISTRICTS, type District, type ProcessRecord } from "../app/contracts";
-import { CityLayout, LOT, countsOf, placementOrder, type Lot } from "./layout";
+import { CityLayout, DIE_MARGIN, LOT, countsOf, placementOrder, type Lot, type Region } from "./layout";
 import { STYLES, glowFor, heightFor } from "./styles";
 import { createBuildingMaterial } from "./buildingMaterial";
+import { DISTRICT_HUE } from "./theme";
 import { RippleKind, type Ripples } from "./ripples";
 
 export const CAPACITY = 2048; // per district
@@ -88,8 +89,8 @@ class DistrictMesh {
 
   constructor(readonly district: District) {
     const style = STYLES[district];
-    const wallMat = createBuildingMaterial(style.pattern);
-    const crownMat = createBuildingMaterial(style.pattern, true);
+    const wallMat = createBuildingMaterial(style.pattern, false, DISTRICT_HUE[district]);
+    const crownMat = createBuildingMaterial(style.pattern, true, DISTRICT_HUE[district]);
     this.materials = [wallMat, crownMat];
     const make = (geom: THREE.BufferGeometry, mat: THREE.ShaderMaterial) => {
       geom.setAttribute("aGlow", new THREE.InstancedBufferAttribute(this.glow, 1).setUsage(THREE.DynamicDrawUsage));
@@ -154,6 +155,12 @@ export class CityRenderer {
   layout = new CityLayout();
   /** Where each destination city stands on the horizon, by destination_id (kept by Roads). */
   readonly destinationSites = new Map<string, Site>();
+  /** Bumps whenever a building appears or goes for good (the wires re-route only then). */
+  placed = 0;
+  /** Each district's rectangle right now, and the die around them all. */
+  regions: Region[] = [];
+  die = { x0: -30, z0: -20, x1: 30, z1: 20 };
+  private regionsFor = { layout: null as CityLayout | null, size: -1 };
   private meshes = new Map<District, DistrictMesh>();
   private byPid = new Map<number, Slot>();
   /** Crashed buildings whose lots stay taken while their rubble is up. */
@@ -197,6 +204,24 @@ export class CityRenderer {
     const dm = this.meshes.get(mesh.userData.district as District);
     const slot = dm?.slots[instanceId];
     return slot && slot.targetAppear > 0 ? { pid: slot.pid, district: slot.district } : null;
+  }
+
+  /** How lit and how risen a building is right now (its wires follow it), or null. */
+  lightOf(pid: number): { glow: number; appear: number } | null {
+    const s = this.byPid.get(pid);
+    return s ? { glow: s.targetAppear === 0 ? s.glow * s.appear : s.glow, appear: s.appear } : null;
+  }
+
+  private updateRegions() {
+    if (this.regionsFor.layout === this.layout && this.regionsFor.size === this.layout.size) return;
+    this.regionsFor = { layout: this.layout, size: this.layout.size };
+    this.regions = DISTRICTS.map((d) => this.layout.regionOf(d));
+    this.die = {
+      x0: Math.min(...this.regions.map((r) => r.x0)) - DIE_MARGIN,
+      z0: Math.min(...this.regions.map((r) => r.z0)) - DIE_MARGIN,
+      x1: Math.max(...this.regions.map((r) => r.x1)) + DIE_MARGIN,
+      z1: Math.max(...this.regions.map((r) => r.z1)) + DIE_MARGIN,
+    };
   }
 
   /** World position of a building's roof, for labels and (later) the camera. */
@@ -384,6 +409,7 @@ export class CityRenderer {
     dm.markAttr("aSeed");
     dm.markAttr("aDim");
     this.byPid.set(p.pid, slot);
+    this.placed++;
     return slot;
   }
 
@@ -411,6 +437,7 @@ export class CityRenderer {
 
   frame(dt: number, time: number) {
     this.sync();
+    this.updateRegions();
     this.birthBudget = Math.min(BIRTH_RINGS_PER_S, this.birthBudget + dt * BIRTH_RINGS_PER_S);
     for (const dm of this.meshes.values()) for (const mat of dm.materials) mat.uniforms.uTime.value = time;
     const spikes = this.spikeLevels();
@@ -438,6 +465,7 @@ export class CityRenderer {
         s.appear += (s.targetAppear - s.appear) * appearA;
         if (s.targetAppear === 0 && s.appear < 0.01) {
           this.byPid.delete(s.pid);
+          this.placed++;
           if (!this.heldLots.has(s.pid)) this.layout.remove(s.pid);
           this.remember(s);
           dm.release(i);

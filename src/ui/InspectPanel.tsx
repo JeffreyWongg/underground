@@ -8,7 +8,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { CRASH_KEEP_S, type CityStore } from "../app/cityStore";
 import type { ProcessDetails, ProcessRecord } from "../app/contracts";
 import type { Selection } from "../app/selection";
-import { DISTRICT_LABEL } from "../world/Ground";
+import { DISTRICT_LABEL } from "../world/theme";
 import { formatBytes, formatCpu, formatDuration, formatRate } from "./format";
 import { WhyChain } from "./WhyChain";
 

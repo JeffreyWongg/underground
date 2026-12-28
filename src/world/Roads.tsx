@@ -1,7 +1,7 @@
 // Roads to the rest of the world (M3): a destination city on the horizon for every company the
-// Mac talks to (placed by bearing from the home city), highways out of each district round an
-// orbital bus of traces, and cars whose number follows the bytes per second. Network is Beam
-// (DESIGN-RULES.md). Rebuilt only when a `connections` arrives (about once a second); cars move
+// Mac talks to (placed by bearing from the home city), highways out of each district at right
+// angles round the die, in that district's hue, and cars whose number follows the bytes per second.
+// The cities themselves are Beam (DESIGN-RULES.md). Rebuilt only when a `connections` arrives (about once a second); cars move
 // every frame from typed arrays.
 
 import { useMemo, useRef, useState } from "react";
@@ -12,11 +12,13 @@ import interUrl from "@fontsource/inter/files/inter-latin-600-normal.woff?url";
 import type { CityStore } from "../app/cityStore";
 import type { CityRenderer } from "./cityRenderer";
 import type { FocusTarget } from "./camera";
-import { theme } from "./theme";
+import { DIE_H, DISTRICT_HUE, theme } from "./theme";
+import type { District } from "../app/contracts";
 import {
   carSpeed,
   carsFor,
   DEST_KEEP_S,
+  onRim,
   resample,
   route,
   slotBearing,
@@ -25,17 +27,22 @@ import {
   toAngle,
   type DestSummary,
   type P2,
+  type Side,
 } from "./roadPlan";
 
 const MAX_DESTS = 40;
 const TOWERS = 9; // per destination city
 const MAX_CARS = 1400;
-const ROAD_W = 0.5;
-const ROAD_Y = 0.035;
+const ROAD_W = 0.34;
+/** The world outside is one step down from the die. */
+const LAND_Y = -DIE_H;
+const ROAD_Y = LAND_Y + 0.035;
 const SAMPLE = 0.25; // car lookup spacing along a road
 const ORBIT_GAP = 5; // first orbital lane, outside the city edge
-const LANE_W = 0.62;
+const LANE_W = 0.5;
 const DEST_GAP = 34; // horizon cities, beyond the city edge
+
+const WHITE = new THREE.Color("#ffffff");
 
 interface Dest {
   key: string;
@@ -88,7 +95,7 @@ export function Roads({
   const state = useMemo(
     () => ({
       version: -1,
-      cityR: 0,
+      die: null as CityRenderer["die"] | null,
       slots: new Slots(),
       dests: new Map<string, Dest>(),
       freeIndex: Array.from({ length: MAX_DESTS }, (_, i) => MAX_DESTS - 1 - i),
@@ -114,7 +121,7 @@ export function Roads({
 
   const towerGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), []);
   const padGeo = useMemo(() => new THREE.RingGeometry(3.6, 4.0, 48).rotateX(-Math.PI / 2), []);
-  const carGeo = useMemo(() => new THREE.BoxGeometry(0.42, 0.12, 0.17), []);
+  const carGeo = useMemo(() => new THREE.BoxGeometry(0.34, 0.08, 0.09), []);
 
   const towerMat = useMemo(
     () =>
@@ -166,7 +173,6 @@ export function Roads({
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
-          uBeam: { value: new THREE.Color(theme.beam) },
           uTime: { value: 0 },
           uMove: { value: reduceMotion ? 0 : 1 },
           fogColor: { value: new THREE.Color() },
@@ -178,6 +184,8 @@ export function Roads({
         depthWrite: false,
         side: THREE.DoubleSide,
         vertexShader: /* glsl */ `
+          attribute vec3 aHue;
+          varying vec3 vHue;
           attribute float aAlong;
           attribute float aAcross;
           attribute float aGlow;
@@ -186,13 +194,13 @@ export function Roads({
           varying float vGlow;
           #include <fog_pars_vertex>
           void main() {
-            vAlong = aAlong; vAcross = aAcross; vGlow = aGlow;
+            vHue = aHue; vAlong = aAlong; vAcross = aAcross; vGlow = aGlow;
             vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * mvPosition;
             #include <fog_vertex>
           }`,
         fragmentShader: /* glsl */ `
-          uniform vec3 uBeam;
+          varying vec3 vHue;
           uniform float uTime;
           uniform float uMove;
           varying float vAlong;
@@ -200,18 +208,19 @@ export function Roads({
           varying float vGlow;
           #include <fog_pars_fragment>
           void main() {
-            // A trace: faint body, brighter edges, dashes drifting outward with traffic.
-            float edge = smoothstep(0.62, 0.95, abs(vAcross));
-            float dash = step(0.7, fract(vAlong * 0.35 - uTime * 0.6 * uMove));
-            float a = 0.18 + 0.5 * edge + dash * 0.3 * vGlow;
-            gl_FragColor = vec4(uBeam * (0.45 + 0.5 * vGlow + 0.35 * edge), a * (0.5 + 0.5 * vGlow));
+            // Two rails in the district's hue, with dashes drifting outward with traffic.
+            float edge = smoothstep(0.72, 0.8, abs(vAcross));
+            float dash = step(0.7, fract(vAlong * 0.35 - uTime * 0.6 * uMove)) * (1.0 - step(0.25, abs(vAcross)));
+            float a = 0.06 + 0.6 * edge + dash * 0.5 * vGlow;
+            gl_FragColor = vec4(vHue * (0.35 + 0.75 * vGlow), a);
+            #include <colorspace_fragment>
             #include <fog_fragment>
           }`,
       }),
     [reduceMotion],
   );
 
-  const carMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.beam).lerp(new THREE.Color("#ffffff"), 0.45).multiplyScalar(2.2), toneMapped: false }), []);
+  const carMat = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false }), []);
   const padMat = useMemo(
     () => new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.beam).multiplyScalar(0.7), transparent: true, opacity: 0.5, depthWrite: false }),
     [],
@@ -221,18 +230,18 @@ export function Roads({
   useMemo(() => towerGeo.setAttribute("aGlow", towerGlow), [towerGeo, towerGlow]);
   const skylines = useMemo(() => new Map<string, ReturnType<typeof skyline>>(), []);
 
+  const carHue = useMemo(() => new THREE.Color(), []);
   const m4 = useMemo(() => new THREE.Matrix4(), []);
   const q = useMemo(() => new THREE.Quaternion(), []);
   const v = useMemo(() => new THREE.Vector3(), []);
   const sc = useMemo(() => new THREE.Vector3(), []);
   const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
 
-  const destR = () => state.cityR + DEST_GAP;
+  /** Where a destination city stands: out past the die's edge, on its bearing. */
+  const placeOf = (d: Dest) => onRim(renderer.die, DEST_GAP, toAngle(slotBearing(d.slot)));
 
   /** Re-reads `connections`: cities come and go, roads are re-routed if the set changed. */
   function update(now: number) {
-    const layout = renderer.layout;
-    const cityR = layout.cityRadius;
     const c = store.connections;
     const { dests: seen, roads: wanted } = c
       ? summarise(c, (pid) => store.processes.get(pid)?.district)
@@ -253,9 +262,9 @@ export function Roads({
     for (const d of state.dests.values()) if (now - d.lastSeen > DEST_KEEP_S) d.target = 0;
 
     // Roads: one per district and destination that's still placed.
-    const sector = new Map(layout.territory.sectors.map((s) => [s.district as string, s]));
-    let changed = cityR !== state.cityR;
-    state.cityR = cityR;
+    const die = renderer.die;
+    let changed = die !== state.die;
+    state.die = die;
     const keep = new Set<string>();
     for (const [key, w] of wanted) {
       const d = state.dests.get(w.dest);
@@ -281,11 +290,15 @@ export function Roads({
     if (changed) {
       state.roadList = [...state.roads.values()];
       for (const r of state.roadList) {
-        const s = sector.get(r.district);
-        // Downtown (system) has no wedge: its roads leave between browser and communication.
-        const from = s ? s.start + s.width / 2 : -Math.PI / 2;
-        const d = state.dests.get(r.dest)!;
-        const res = resample(route(from, toAngle(slotBearing(d.slot)), cityR, cityR + ORBIT_GAP + r.lane * LANE_W, destR() - 4.2), SAMPLE);
+        const reg = renderer.regions.find((q) => q.district === r.district)!;
+        const dest = placeOf(state.dests.get(r.dest)!);
+        // Side districts leave by their own edge; downtown by the top or bottom, whichever is nearer.
+        const side: Side = r.district === "system" ? (dest.at[1] > 0 ? "s" : "n") : reg.x0 < 0 ? "w" : "e";
+        const off = ((r.lane % 9) - 4) * LANE_W;
+        const from: P2 =
+          side === "n" ? [off, die.z0] : side === "s" ? [off, die.z1] : [side === "w" ? die.x0 : die.x1, (reg.z0 + reg.z1) / 2 + off];
+        const to: P2 = [dest.at[0], dest.at[1]];
+        const res = resample(route(from, side, to, dest.side, die, ORBIT_GAP + r.lane * LANE_W), SAMPLE);
         r.pts = res.pts;
         r.length = res.length;
       }
@@ -302,10 +315,12 @@ export function Roads({
     const along: number[] = [];
     const across: number[] = [];
     const glow: number[] = [];
+    const hue: number[] = [];
     const index: number[] = [];
     let base = 0;
     for (const r of state.roadList) {
       const p = r.pts;
+      const h = new THREE.Color(DISTRICT_HUE[r.district as District]).toArray();
       for (let i = 0; i < p.length; i++) {
         const [x0, z0] = p[Math.max(0, i - 1)];
         const [x1, z1] = p[Math.min(p.length - 1, i + 1)];
@@ -321,6 +336,7 @@ export function Roads({
         along.push(i * SAMPLE, i * SAMPLE);
         across.push(1, -1);
         glow.push(0, 0);
+        hue.push(...h, ...h);
         if (i < p.length - 1) index.push(base + i * 2, base + i * 2 + 1, base + i * 2 + 2, base + i * 2 + 1, base + i * 2 + 3, base + i * 2 + 2);
       }
       base += p.length * 2;
@@ -330,6 +346,7 @@ export function Roads({
     g.setAttribute("aAlong", new THREE.Float32BufferAttribute(along, 1));
     g.setAttribute("aAcross", new THREE.Float32BufferAttribute(across, 1));
     g.setAttribute("aGlow", new THREE.Float32BufferAttribute(glow, 1));
+    g.setAttribute("aHue", new THREE.Float32BufferAttribute(hue, 3));
     g.setIndex(index);
     mesh.geometry.dispose();
     mesh.geometry = g;
@@ -350,7 +367,7 @@ export function Roads({
       towers.current.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
       state.hidden = true;
     }
-    if (store.connectionsVersion !== state.version || renderer.layout.cityRadius !== state.cityR) {
+    if (store.connectionsVersion !== state.version || renderer.die !== state.die) {
       state.version = store.connectionsVersion;
       update(now);
     }
@@ -386,21 +403,19 @@ export function Roads({
           skylines.delete(d.key);
           continue;
         }
-        const a = toAngle(slotBearing(d.slot));
-        const cx = Math.cos(a) * destR();
-        const cz = Math.sin(a) * destR();
+        const [cx, cz] = placeOf(d).at;
         let sk = skylines.get(d.key);
         if (!sk) skylines.set(d.key, (sk = skyline(d.key)));
         for (let k = 0; k < TOWERS; k++) {
           const [dx, dz, w, h] = sk[k];
           const s = d.scale;
-          m4.compose(v.set(cx + dx * s, 0, cz + dz * s), q.identity(), sc.set(w * s, h * s, w * s));
+          m4.compose(v.set(cx + dx * s, LAND_Y, cz + dz * s), q.identity(), sc.set(w * s, h * s, w * s));
           tw.setMatrixAt(d.index * TOWERS + k, m4);
           towerGlow.setX(d.index * TOWERS + k, d.glow);
         }
         for (const id of d.summary.ids) renderer.destinationSites.set(id, { x: cx, z: cz, height: 9 * d.scale, size: 5 * Math.max(d.scale, 0.6) });
         const ps = d.scale;
-        pd.setMatrixAt(d.index, m4.compose(v.set(cx, 0.03, cz), q.identity(), sc.set(ps, 1, ps)));
+        pd.setMatrixAt(d.index, m4.compose(v.set(cx, LAND_Y + 0.03, cz), q.identity(), sc.set(ps, 1, ps)));
       }
       tw.instanceMatrix.needsUpdate = true;
       towerGlow.needsUpdate = true;
@@ -408,10 +423,10 @@ export function Roads({
       if (hover && label.current) {
         const d = [...state.dests.values()].find((x) => x.index === hover.index);
         if (d) {
-          const a = toAngle(slotBearing(d.slot));
           // Just in front of the city (toward the centre), so it stays on screen below the skyline.
-          const r = destR() - 5.5 * Math.max(d.scale, 0.7);
-          label.current.position.set(Math.cos(a) * r, 0.4, Math.sin(a) * r);
+          const [x, z] = placeOf(d).at;
+          const k = 1 - (5.5 * Math.max(d.scale, 0.7)) / Math.hypot(x, z);
+          label.current.position.set(x * k, 0.4, z * k);
           label.current.quaternion.copy(frame.camera.quaternion);
           label.current.scale.setScalar(Math.max(0.8, label.current.position.distanceTo(frame.camera.position) / 70));
         }
@@ -471,8 +486,10 @@ export function Roads({
       q.setFromAxisAngle(up, Math.atan2(-tz, tx));
       m4.compose(v.set(x, ROAD_Y + 0.06, z), q, sc.set(1, 1, 1));
       cm.setMatrixAt(i, m4);
+      cm.setColorAt(i, carHue.set(DISTRICT_HUE[r.district as District]).lerp(WHITE, 0.55));
     }
     cm.instanceMatrix.needsUpdate = true;
+    if (cm.instanceColor) cm.instanceColor.needsUpdate = true;
   });
 
   const onOver = (e: ThreeEvent<PointerEvent>) => {

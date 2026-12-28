@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Connections } from "../app/contracts";
-import { carsFor, destKey, resample, route, Slots, SLOT_DEG, summarise, toAngle } from "./roadPlan";
+import { carsFor, destKey, onRim, resample, route, Slots, SLOT_DEG, summarise, toAngle } from "./roadPlan";
 
 describe("roads", () => {
   it("bearings point the right way in the scene (north is -z, east +x)", () => {
@@ -62,14 +62,22 @@ describe("roads", () => {
     expect(roads.size).toBe(2);
   });
 
-  it("routes go round the city, never through it", () => {
-    const cityR = 20;
-    const pts = route(toAngle(0), toAngle(180), cityR, 26, 70);
-    const inner = pts.slice(2, -2).map(([x, z]) => Math.hypot(x, z));
-    expect(Math.min(...inner)).toBeGreaterThan(cityR);
-    const [ex, ez] = pts[pts.length - 1];
-    expect(Math.hypot(ex, ez)).toBeCloseTo(70, 3);
-    expect(ez).toBeGreaterThan(69); // ends due south
+  it("routes go round the die at right angles, never over it", () => {
+    const die = { x0: -30, z0: -20, x1: 30, z1: 20 };
+    const to = onRim(die, 34, toAngle(180));
+    expect(to.side).toBe("s");
+    expect(to.at[1]).toBeCloseTo(54, 5);
+    for (const [from, side] of [[[0, -20], "n"], [[30, 5], "e"], [[-30, 5], "w"]] as const) {
+      const pts = route([from[0], from[1]], side, to.at, to.side, die, 5);
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, az] = pts[i - 1];
+        const [bx, bz] = pts[i];
+        expect(Math.min(Math.abs(ax - bx), Math.abs(az - bz))).toBeLessThan(1e-9);
+        const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
+        expect(mx > die.x0 && mx < die.x1 && mz > die.z0 && mz < die.z1).toBe(false);
+      }
+      expect(pts.at(-1)).toEqual(to.at);
+    }
   });
 
   it("resamples evenly", () => {

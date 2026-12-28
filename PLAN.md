@@ -135,7 +135,6 @@ Reads the system every tick; sends a snapshot once, then deltas, plus slower str
 | Thread count | Footprint: 1x1 up to 3x3 lots in a block (wider = more threads); tiny and restricted processes are small kiosks |
 | CPU % | Glow, from a dark tint of the district's hue to nearly white |
 | District | A rectangle on the die with its own hue (DESIGN-RULES.md), architecture, window style and three rooftop designs (browser = glass towers with spires and setbacks, system = old downtown with art-deco tops and water tanks, dev = workshops with vents and gantries, creative = studios with skylights, communication = towers with masts and dishes, media = halls with domes and glowing billboards) |
-| Empty lots | Electronic components at street scale (capacitors, resistors, small chips, coils), decorative |
 | Parent and children | Clustered buildings on one block |
 | Terminal window | Small house; its shell processes are lit rooms |
 | Docker container | Walled compound with its processes inside |

@@ -46,7 +46,7 @@ const waterVertex = /* glsl */ `
 const waterFragment = /* glsl */ `
   uniform float uFlood;
   uniform float uTime;
-  uniform float uRadius;
+  uniform vec4 uDie;
   uniform vec3 uDeep;
   uniform vec3 uSignal;
   uniform vec3 uSky;
@@ -60,12 +60,12 @@ const waterFragment = /* glsl */ `
   }
   void main() {
     vec2 p = vWorld.xz;
-    float r = length(p);
     // Puddles first (patches that grow), then the whole city under water.
     float n = noise(p * 0.18) * 0.6 + noise(p * 0.55) * 0.4;
     float cover = smoothstep(1.0 - uFlood * 1.35, 1.05 - uFlood * 1.35, n);
     cover = max(cover, smoothstep(0.55, 0.95, uFlood));
-    cover *= 1.0 - smoothstep(uRadius * 0.6, uRadius, r);
+    vec2 e = min(p - uDie.xy, uDie.zw - p);
+    cover *= smoothstep(0.0, 1.2, min(e.x, e.y));
     if (cover < 0.01) discard;
     // Surface: dark water picking up the sky's glow, with slow ripples catching light.
     float w = sin(p.x * 1.7 + uTime * 1.3 + sin(p.y * 1.1 + uTime * 0.7) * 1.5) * sin(p.y * 1.5 - uTime * 1.1);
@@ -92,10 +92,10 @@ export function Water({ climate, renderer }: { climate: Climate; renderer: CityR
           {
             uFlood: { value: 0 },
             uTime: { value: 0 },
-            uRadius: { value: 60 },
+            uDie: { value: new THREE.Vector4() },
             uDeep: { value: new THREE.Color(theme.night).lerp(new THREE.Color(theme.signal), 0.05) },
             uSignal: { value: new THREE.Color(theme.signal) },
-            uSky: { value: new THREE.Color(HAZE).multiplyScalar(1.3) },
+            uSky: { value: new THREE.Color(theme.concrete) },
           },
         ]),
       }),
@@ -111,12 +111,13 @@ export function Water({ climate, renderer }: { climate: Climate; renderer: CityR
   useFrame(({ clock }) => {
     const f = climate.flood;
     mesh.visible = f > 0.01;
-    const R = renderer.layout.cityRadius + 12;
-    mesh.scale.set(R * 2, 1, R * 2);
+    const d = renderer.die;
+    mesh.scale.set(d.x1 - d.x0, 1, d.z1 - d.z0);
+    mesh.position.set((d.x0 + d.x1) / 2, 0, (d.z0 + d.z1) / 2);
     // Flat puddles up to warn, then the level rises.
     mesh.position.y = 0.015 + FLOOD_H * Math.max(0, (f - 0.5) / 0.5);
     material.uniforms.uFlood.value = f;
-    material.uniforms.uRadius.value = R;
+    material.uniforms.uDie.value.set(d.x0, d.z0, d.x1, d.z1);
     material.uniforms.uTime.value = clock.elapsedTime;
   });
   return <primitive object={mesh} />;

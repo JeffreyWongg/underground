@@ -1,6 +1,6 @@
 // The processor landmark at the centre of the city: the chip package with one tower per
 // core. Performance cores are larger, efficiency cores smaller; each core's top glows with its
-// load, Signal toward Heat, like the buildings.
+// load, in white: the processor belongs to every district.
 //
 // Live, each tower shows its own core's real load from `vitals.cpu_cores`, and the number of
 // towers of each kind comes from there too. Fixtures carry no vitals, so there the cores share the
@@ -30,8 +30,7 @@ export function standInCoreLoads(totalPercent: number, cores: CoreLayout, t: num
   });
 }
 
-const SIGNAL = new THREE.Color(theme.signal);
-const HEAT = new THREE.Color(theme.heat);
+const TEXT = new THREE.Color(theme.text);
 const CONCRETE = new THREE.Color(theme.concrete);
 
 /** Real per-core loads (0..1) in tower order (performance cores, then efficiency), or null. */
@@ -90,16 +89,16 @@ export function Processor({ store, size }: { store: CityStore; size: number }) {
       const l = (loads.current[k] = (loads.current[k] ?? 0) + ((target[k] ?? 0) - (loads.current[k] ?? 0)) * a);
       const cap = caps.current[k];
       if (cap) {
-        // Bright enough to bloom when busy; a dim Signal ember when idle.
-        cap.color.copy(SIGNAL).lerp(HEAT, THREE.MathUtils.smoothstep(l, 0.4, 0.95)).multiplyScalar(0.3 + 0.9 * l);
+        // Bright enough to bloom when busy; a dim ember when idle.
+        cap.color.copy(TEXT).multiplyScalar(0.12 + 0.95 * l);
       }
       const body = bodyMats[k];
       if (body) body.uniforms.uLoad.value = l;
     });
   });
 
-  const substrate = useMemo(() => new THREE.Color(theme.night).lerp(new THREE.Color("#163a2c"), 0.35), []);
-  const spreader = useMemo(() => CONCRETE.clone().multiplyScalar(2.1), []);
+  const substrate = useMemo(() => new THREE.Color(theme.night).lerp(CONCRETE, 0.6), []);
+  const spreader = useMemo(() => CONCRETE.clone().multiplyScalar(0.8), []);
 
   return (
     <group>
@@ -114,7 +113,7 @@ export function Processor({ store, size }: { store: CityStore; size: number }) {
       </mesh>
       <mesh position={[0, 0.27, 0]}>
         <boxGeometry args={[die * 1.04, 0.05, die * 1.04]} />
-        <meshBasicMaterial color={CONCRETE.clone().multiplyScalar(0.9)} toneMapped={false} />
+        <meshBasicMaterial color={CONCRETE.clone().multiplyScalar(0.5)} toneMapped={false} />
       </mesh>
       {/* Gold pins along the package edge, so it reads as a chip from above. */}
       <Pins size={s} />
@@ -143,7 +142,7 @@ function Pins({ size }: { size: number }) {
   const mesh = useMemo(() => {
     const perSide = 14;
     const geo = new THREE.BoxGeometry(size * 0.022, 0.05, size * 0.07);
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.heat).multiplyScalar(0.35), toneMapped: false });
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(theme.fog).multiplyScalar(0.3), toneMapped: false });
     const m = new THREE.InstancedMesh(geo, mat, perSide * 4);
     const o = new THREE.Object3D();
     let i = 0;
@@ -165,7 +164,7 @@ function Pins({ size }: { size: number }) {
 }
 
 // A core tower: shaded faces (no scene lights, so shade by normal), and rows of circuit cells on
-// the sides that light up with load, Signal toward Heat, like a die photo.
+// the sides that light up with load, like a die photo.
 const coreVertex = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormal;
@@ -182,8 +181,7 @@ const coreVertex = /* glsl */ `
 const coreFragment = /* glsl */ `
   uniform float uLoad;
   uniform vec3 uConcrete;
-  uniform vec3 uSignal;
-  uniform vec3 uHeat;
+  uniform vec3 uLight;
   varying vec3 vWorld;
   varying vec3 vNormal;
   #include <fog_pars_fragment>
@@ -191,16 +189,16 @@ const coreFragment = /* glsl */ `
   void main() {
     vec3 n = normalize(vNormal);
     float shade = n.y > 0.5 ? 1.25 : (abs(n.x) > 0.5 ? 0.95 : 0.75);
-    vec3 col = uConcrete * 1.6 * shade;
+    vec3 col = uConcrete * 0.8 * shade;
     if (n.y < 0.5) {
       // Rows of cells: fine across, coarser up the tower.
       vec2 uv = vec2(abs(n.x) > 0.5 ? vWorld.z : vWorld.x, vWorld.y);
-      vec2 c = uv * vec2(6.0, 3.2);
+      vec2 c = uv * vec2(11.0, 7.0);
       vec2 ci = floor(c);
       vec2 f = fract(c);
       float cell = step(0.12, f.x) * step(f.x, 0.88) * step(0.25, f.y) * step(f.y, 0.75);
       float lit = step(hash(ci), 0.15 + 0.85 * uLoad);
-      vec3 glow = mix(uSignal, uHeat, smoothstep(0.4, 0.95, uLoad));
+      vec3 glow = uLight;
       col = mix(col, glow * (0.3 + 0.85 * uLoad), cell * lit);
       col = mix(col, uConcrete * 0.6, cell * (1.0 - lit));
     }
@@ -221,8 +219,7 @@ function coreMaterial() {
       {
         uLoad: { value: 0 },
         uConcrete: { value: new THREE.Color(theme.concrete) },
-        uSignal: { value: new THREE.Color(theme.signal) },
-        uHeat: { value: new THREE.Color(theme.heat) },
+        uLight: { value: new THREE.Color(theme.text) },
       },
     ]),
   });

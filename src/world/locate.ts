@@ -21,13 +21,9 @@ export function makeLocate(renderer: CityRenderer, store: CityStore): Locate {
       case "destination":
         return renderer.destinationSites.get(String(t.id)) ?? null;
       case "district": {
-        const layout = renderer.layout;
-        if (t.id === "system") return { x: 0, z: 0, height: 3, size: layout.territory.rSys * 1.4 };
-        const sec = layout.territory.sectors.find((s) => s.district === t.id);
-        if (!sec) return null;
-        const a = sec.start + sec.width / 2;
-        const r = (layout.territory.ringOuter + layout.cityRadius) / 2;
-        return { x: Math.cos(a) * r, z: Math.sin(a) * r, height: 2, size: (layout.cityRadius - layout.territory.ringOuter) * 1.1 };
+        const r = renderer.regions.find((q) => q.district === t.id);
+        if (!r) return null;
+        return { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, height: 2, size: Math.max(r.x1 - r.x0, r.z1 - r.z0) * 0.8 };
       }
       case "event": {
         const id = String(t.id);

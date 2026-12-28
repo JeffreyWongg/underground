@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { Bloom, EffectComposer, TiltShift2, Vignette } from "@react-three/postprocessing";
+import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import type { CityStore } from "../app/cityStore";
@@ -16,11 +16,12 @@ import { PerfProbe } from "./PerfProbe";
 import { ConstructionSites } from "./ConstructionSites";
 import { Crashes, crashSites } from "./Crashes";
 import { Compounds } from "./Compounds";
-import { Props } from "./Props";
+import { Wires } from "./Wires";
 import { Roads } from "./Roads";
 import { Ripples } from "./ripples";
 import { SpikeBeacons } from "./SpikeBeacons";
-import { HAZE } from "./theme";
+import { DISTRICT_HUE, DISTRICT_LABEL, HAZE } from "./theme";
+import { DISTRICTS } from "../app/contracts";
 import { Climate } from "./climate";
 import { ClimateDriver, HeatEffect, Water } from "./Weather";
 import { CameraDirector, cameraBus } from "./camera";
@@ -32,6 +33,8 @@ export interface CityProps {
   /** Something was clicked (null: empty ground, to close the panel). */
   onSelect?: (s: Selection | null) => void;
   selected?: Selection | null;
+  /** District labels on or off. */
+  labels?: boolean;
 }
 
 /** A pointer that moved more than this between press and release was a drag (orbit), not a click. */
@@ -81,7 +84,7 @@ function Buildings({ renderer, onHover, onSelect }: { renderer: CityRenderer; on
 /** Opening shot: drift down over the city, then a slow orbit until the user takes over. */
 function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CityStore }) {
   const controls = useRef<OrbitControlsImpl>(null);
-  const { camera } = useThree();
+  const { camera, scene } = useThree();
   const t = useRef(0);
   const from = useRef(new THREE.Vector3());
   const to = useRef(new THREE.Vector3());
@@ -156,8 +159,13 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
     if (!started.current) {
       // Frame the whole city: distance grows with the ring the layout picked.
       const r = renderer.layout.cityRadius;
-      // Low, cinematic three-quarter view of the whole city.
-      to.current.set(0.62, 0.62, 1).normalize().multiplyScalar(r * 1.8 + 8);
+      // A three-quarter view with the whole die in frame, turned slightly so it has depth.
+      to.current.set(0.3, 0.95, 1).normalize().multiplyScalar(r * 2.1 + 6);
+      const fog = scene.fog as THREE.Fog | null;
+      if (fog) {
+        fog.near = r * 3.2;
+        fog.far = r * 9;
+      }
       from.current.set(0, r * 3.6, r * 2.2);
       camera.position.copy(reduceMotion ? to.current : from.current);
       if (controls.current) controls.current.maxDistance = r * 6;
@@ -190,14 +198,16 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   );
 }
 
-export function City({ store, onHover, onSelect, selected }: CityProps) {
+export function City({ store, onHover, onSelect, selected, labels = true }: CityProps) {
   const ripples = useMemo(() => new Ripples(), []);
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
   const climate = useMemo(() => new Climate(), [store]);
   useEffect(() => renderer.setSelected(selected?.kind === "building" ? selected.pid : null), [renderer, selected]);
   // Clicking empty ground closes the panel, unless the pointer was dragging the camera.
   const down = useRef({ x: 0, y: 0 });
+  const labelEls = useRef<Array<HTMLElement | null>>([]);
   return (
+    <>
     <Canvas
       camera={{ fov: 38, near: 0.5, far: 1500 }}
       dpr={[1, 2]}
@@ -208,13 +218,13 @@ export function City({ store, onHover, onSelect, selected }: CityProps) {
       }}
     >
       <color attach="background" args={[HAZE]} />
-      <fog attach="fog" args={[HAZE, 80, 260]} />
+      <fog attach="fog" args={[HAZE, 120, 420]} />
       <ClimateDriver store={store} climate={climate} quick={!!reduceMotion} />
       <Sky climate={climate} />
-      <Ground store={store} renderer={renderer} ripples={ripples} climate={climate} />
+      <Ground store={store} renderer={renderer} ripples={ripples} climate={climate} labelEls={labelEls} />
       <Water climate={climate} renderer={renderer} />
       <Processor store={store} size={PLAZA_R * 1.3} />
-      <Props store={store} renderer={renderer} />
+      <Wires store={store} renderer={renderer} reduceMotion={!!reduceMotion} />
       <PerfProbe store={store} />
       <ConstructionSites store={store} renderer={renderer} />
       <Crashes store={store} renderer={renderer} onSelect={onSelect} />
@@ -224,12 +234,28 @@ export function City({ store, onHover, onSelect, selected }: CityProps) {
       <Buildings renderer={renderer} onHover={onHover} onSelect={onSelect} />
       <CameraRig renderer={renderer} store={store} />
       <EffectComposer>
-        <Bloom intensity={1.15} luminanceThreshold={0.6} luminanceSmoothing={0.3} mipmapBlur />
-        {/* Miniature-city lens: sharp band through the middle, soft top and bottom. */}
+        {/* Only the very brightest things bleed, and only a little: the picture stays crisp. */}
+        <Bloom intensity={0.35} luminanceThreshold={0.75} luminanceSmoothing={0.2} mipmapBlur radius={0.5} />
         <HeatEffect climate={climate} reduceMotion={!!reduceMotion} />
-        <TiltShift2 blur={0.12} taper={0.55} start={[0, 0.48]} end={[1, 0.48]} />
-        <Vignette offset={0.3} darkness={0.55} />
       </EffectComposer>
     </Canvas>
+    {labels && (
+      <div className="district-labels">
+        {DISTRICTS.map((d, k) => (
+          <button
+            key={d}
+            className="district-label"
+            style={{ borderColor: DISTRICT_HUE[d] }}
+            ref={(el) => {
+              labelEls.current[k] = el;
+            }}
+            onClick={() => cameraBus.fly([{ target: "district", id: d }])}
+          >
+            {DISTRICT_LABEL[d]}
+          </button>
+        ))}
+      </div>
+    )}
+    </>
   );
 }

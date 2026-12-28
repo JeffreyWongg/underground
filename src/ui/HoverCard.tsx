@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CityStore } from "../app/cityStore";
-import { DISTRICT_LABEL } from "../world/Ground";
+import { DISTRICT_LABEL } from "../world/theme";
 import { formatBytes, formatCpu } from "./format";
 
 export interface Hover {

@@ -17,7 +17,7 @@ import type { Selection } from "../app/selection";
 import type { CityRenderer } from "./cityRenderer";
 import { LOT, type Lot } from "./layout";
 import { RippleKind } from "./ripples";
-import { theme } from "./theme";
+import { DISTRICT_HUE, theme } from "./theme";
 
 const RISE_S = 1.1;
 const SINK_S = 1.4;
@@ -164,7 +164,7 @@ function Compound({ container, renderer, onSelect }: { container: Container; ren
       uniforms: {
         ...THREE.UniformsLib.fog,
         uTin: { value: new THREE.Color(theme.fog).multiplyScalar(0.24) },
-        uRim: { value: new THREE.Color(theme.signal).multiplyScalar(0.85) },
+        uRim: { value: new THREE.Color(DISTRICT_HUE.dev).multiplyScalar(0.85) },
         uHeight: { value: WALL_H },
         uFade: { value: 1 },
       },
@@ -177,7 +177,7 @@ function Compound({ container, renderer, onSelect }: { container: Container; ren
       uniforms: {
         ...THREE.UniformsLib.fog,
         uBody: { value: new THREE.Color(theme.concrete).lerp(new THREE.Color(theme.fog), 0.12 + seed * 0.1) },
-        uStrip: { value: new THREE.Color(theme.signal) },
+        uStrip: { value: new THREE.Color(DISTRICT_HUE.dev) },
         uLit: { value: 1 },
         uFade: { value: 1 },
       },
@@ -224,7 +224,7 @@ function Compound({ container, renderer, onSelect }: { container: Container; ren
       });
     // Gate light: a slow breath while running, out once it's stopping.
     const on = container.downAt == null ? (reduceMotion ? 1 : 0.55 + 0.45 * Math.sin(state.clock.elapsedTime * 2.4 + seed * 6)) : 0;
-    if (lamp.current) lamp.current.color.set(theme.signal).multiplyScalar(0.25 + 1.1 * on * rise);
+    if (lamp.current) lamp.current.color.set(DISTRICT_HUE.dev).multiplyScalar(0.25 + 1.1 * on * rise);
     mats.box.uniforms.uLit.value = container.downAt == null ? 0.75 : 0.15;
   });
 
