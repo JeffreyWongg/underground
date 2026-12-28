@@ -41,7 +41,9 @@ One per part: processor #D8503F, memory #55586A, storage #1F8F88, graphics #7F8A
 - Ink outlines on everything, about a pixel and a half, slightly wobbly, drawn twice. Shade is hatching, always from the same side.
 - The board is rectangular, the parts are in the middle, and cables run at right angles.
 - Nothing on the drawing is there only to decorate. Say so when something isn't known; never draw it.
-- The frame is flat: a bar on top and the dock below, on paper, split by ink lines. They sit beside the city, never over it.
+- The drawing fills the window. No bars, no docks, no tables around it (Jeffrey, 2026-12-28: that was the reference's layout, not ours). Notes sit in the corners: the name and one sentence top left, switches top right, the busiest processes bottom left, what just happened bottom right.
+- A number about one place goes on that place's label. The busiest buildings carry numbered markers that match the list.
+- When the city is behind the corner notes, they turn into cards.
 - Panels that open over the view (inspect, watches, notices) are index cards with an ink border at the edges, never over the middle. No drop shadows.
 
 ## Motion

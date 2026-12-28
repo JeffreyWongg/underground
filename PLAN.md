@@ -180,7 +180,7 @@ The city explains itself with plain rules over real data. No language model.
 ## Part 4: shell and UI (lane: shell)
 
 - Tauri v2 project, window, menu, settings (home city, notices on/off, labels on/off).
-- Panels: inspect with the "Why?" chain, notices, the watch form and watches list, HUD, timeline scrubber with event markers, share, an About line crediting DB-IP.com for the IP data.
+- Panels: inspect with the "Why?" chain, notices, the watch form and watches list, corner notes (totals, busiest, just now), timeline scrubber with event markers, share, an About line crediting DB-IP.com for the IP data.
 - macOS notifications for fired watches.
 - Exports: screenshot and day-timelapse clip, labels off by default.
 
