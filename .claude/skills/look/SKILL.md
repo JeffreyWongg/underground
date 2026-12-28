@@ -24,7 +24,7 @@ Learn from it; don't copy it. Our subject is a whole Mac drawn as a city, and we
 | Theirs | Ours |
 |---|---|
 | Chip regions (RAM, control...) | Districts: rectangles on one die, each with its hue (`DISTRICT_HUE` in `src/world/theme.ts`) |
-| Signal wires | One wire per thread, from a process to the process that started it, or to the processor (`src/world/wires.ts`) |
+| Signal wires | One wire per thread, from a process to the process that started it, or to the processor (`src/world/wirePlan.ts`) |
 | Wires lighting per tick | A process's wires brighten and carry pulses with its CPU |
 | Registers, history, memory tables | The dock under the city: districts, busiest, recent, this Mac (`src/ui/Dock.tsx`) |
 
