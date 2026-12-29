@@ -5,7 +5,7 @@ description: The visual bar for Underground and how to reach it, a hand-drawn mo
 
 # The look
 
-**Don't copy. Underground must look like nothing else.** Jeffrey, 2026-12-28, on seeing a version that followed the reference closely: "make it unique and dont copy. we dont like copycats." The direction he described: a motherboard that's also a city, showing the computer's real parts and how everything flows between them, perhaps hand-drawn. He approved it the same day: docs/specs/2026-12-28-drawn-board.md. Colours, type and shapes are in DESIGN-RULES.md.
+**Don't copy. Underground must look like nothing else.** Jeffrey, 2026-12-28, on seeing a version that followed the reference closely: "make it unique and dont copy. we dont like copycats." The direction he described: a motherboard that's also a city, showing the computer's real parts and how everything flows between them, perhaps hand-drawn. He approved it the same day: docs/specs/2026-12-28-drawn-board.md. Colours, type and shapes are in docs/DESIGN-RULES.md.
 
 Use the reference below for its standard of craft (real data, clarity, detail), never for its style: not its dark neon chip, its layout or its panels. If someone could mistake a screenshot of ours for theirs, it's wrong.
 

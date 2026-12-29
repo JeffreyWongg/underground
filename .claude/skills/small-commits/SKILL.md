@@ -15,7 +15,7 @@ Jeffrey has asked for this several times. He follows the project through its com
 - Look at `git diff --stat` before starting the next piece. Around 200 changed lines, or five files, means stop and commit what works.
 - Never start a second piece with the first one uncommitted.
 - Found an unrelated bug? Its fix is its own commit.
-- Docs, screenshots and the BUILD.md log line go in their own commits, not at the end of a big one.
+- Docs, screenshots and the docs/BUILD.md log line go in their own commits, not at the end of a big one.
 
 **A redesign or big rewrite** is where this goes wrong. Build the new thing beside the old one in small commits (colours, then a new file with tests, then the next), and switch over in a last small commit that also deletes the old code. The app must build at every commit.
 

@@ -1,16 +1,16 @@
 # Underground: start here
 
-You are one of the Claude Code agents building Underground, a macOS app that turns everything happening on the computer into a living 3D city that explains itself. There is one human, Jeffrey, who runs one or more agents at a time, each in its own lane. Agents coordinate through the board (a pinned GitHub issue) and through git. These files tell you everything about the project. They're loaded below, so you have them now:
+You are one of the Claude Code agents building Underground, a macOS app that turns everything happening on the computer into a living 3D city that explains itself. There is one human, Jeffrey, who runs one or more agents at a time, each in its own lane. Agents coordinate through the board (a pinned GitHub issue) and through git. These files tell you everything about the project. They're loaded below, so you have them now (elsewhere they're called by name only; all but AGENTS.md live in docs/):
 
 @AGENTS.md
-@PLAN.md
-@BUILD.md
-@CONTRACTS.md
+@docs/PLAN.md
+@docs/BUILD.md
+@docs/CONTRACTS.md
 
 Read these when your task touches them:
-- DESIGN-RULES.md: before anything visual (the city, panels, HUD, screenshots, the launch clip).
-- JOBS.md: how Jeffrey runs agents, the brief format, and the special-job agents.
-- LAUNCH.md: when your work produces something worth showing in the launch (instructions at its top).
+- docs/DESIGN-RULES.md: before anything visual (the city, panels, HUD, screenshots, the launch clip).
+- docs/JOBS.md: how Jeffrey runs agents, the brief format, and the special-job agents.
+- docs/LAUNCH.md: when your work produces something worth showing in the launch (instructions at its top).
 - The README.md in any folder before you work in it.
 
 ## At the start of every session

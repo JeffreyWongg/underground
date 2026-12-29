@@ -15,7 +15,7 @@ Jeffrey owns everything. Each agent takes one lane so agents never edit the same
 
 Special-job agents (JOBS.md) use their job as their board name: `reviewer`, `design`, `perf`, `tester`, `writer`, `factcheck`. They don't write features.
 
-Shared files belong to Jeffrey: CLAUDE.md, AGENTS.md, PLAN.md, BUILD.md, CONTRACTS.md, DESIGN-RULES.md, JOBS.md, LAUNCH.md, `.claude/`, `tools/`, `.github/`. Change them only with his OK. Any agent may add a line to BUILD.md's log, tick its own lane's steps, and add material to LAUNCH.md.
+Shared files belong to Jeffrey: CLAUDE.md, AGENTS.md, PLAN.md, BUILD.md, CONTRACTS.md, DESIGN-RULES.md, JOBS.md and LAUNCH.md (in `docs/`), `.claude/`, `tools/`, `.github/`. Change them only with his OK. Any agent may add a line to BUILD.md's log, tick its own lane's steps, and add material to LAUNCH.md.
 
 Each folder has a README.md saying what lives there. Read it before working in that folder.
 

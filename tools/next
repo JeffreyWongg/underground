@@ -3,7 +3,7 @@
 # its unchecked steps, and the latest log lines. Never fails.
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || ROOT=""
 [ -n "$ROOT" ] || ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="$ROOT/BUILD.md"
+BUILD="$ROOT/docs/BUILD.md"
 echo "Today: $(date '+%a %Y-%m-%d %H:%M')"
 [ -f "$BUILD" ] || { echo "BUILD.md not found"; exit 0; }
 awk '
