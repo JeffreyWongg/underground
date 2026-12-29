@@ -12,8 +12,8 @@ const NOTES = 900_002;
 /** 0..1, different for each process and hour. */
 const wobble = (pid: number, h: number) => (Math.sin(pid * 12.9898 + Math.floor(h) * 78.233) + 1) / 2;
 
-export async function fakeDay(end = Date.now()): Promise<HistorySource> {
-  const city = ((await import("../../world/fixtures/snapshot-small.json")).default as unknown as Snapshot).processes;
+export async function fakeDay(big = false, end = Date.now()): Promise<HistorySource> {
+  const city = ((big ? await import("../../world/fixtures/snapshot-large.json") : await import("../../world/fixtures/snapshot-small.json")).default as unknown as Snapshot).processes;
   const from = end - 24 * H;
   const midnight = new Date(end).setHours(0, 0, 0, 0);
   // Before 1 and after 7, last night and (when it's early) the night before.

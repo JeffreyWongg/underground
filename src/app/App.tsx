@@ -40,7 +40,7 @@ export function App() {
   // The past: this Mac's own, or a made-up day in a plain browser.
   const rewind = useMemo(() => {
     const mac = source === "live" ? macHistory() : null;
-    const made = mac ? null : fakeDay();
+    const made = mac ? null : fakeDay(source === "large");
     return new Rewind(store, mac ?? { range: async () => (await made!).range(), frame: async (t) => (await made!).frame(t), frames: async (a, b, n) => (await made!).frames(a, b, n), wipe: async () => (await made!).wipe() });
   }, [store, source]);
   const [past, setPast] = useState(false);
