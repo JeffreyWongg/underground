@@ -114,5 +114,21 @@ fn pictures_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn save_screenshot(app: AppHandle, png_base64: String, labels: bool) -> Result<serde_json::Value, String> {
     let _ = labels;
-    Ok(serde_json::json!({ "path": crate::pictures::save(&pictures_dir(&app)?, &png_base64)? }))
+    Ok(serde_json::json!({ "path": crate::pictures::save(&pictures_dir(&app)?, "png", &png_base64)? }))
+}
+
+/// `save_clip`: the same for an MP4.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn save_clip(app: AppHandle, mp4_base64: String, labels: bool) -> Result<serde_json::Value, String> {
+    let _ = labels;
+    Ok(serde_json::json!({ "path": crate::pictures::save(&pictures_dir(&app)?, "mp4", &mp4_base64)? }))
+}
+
+/// `show_in_finder`: selects a saved picture or clip in the Finder. Nothing else can be shown.
+#[tauri::command(async)]
+pub fn show_in_finder(app: AppHandle, path: std::path::PathBuf) -> Result<(), String> {
+    if !crate::pictures::is_ours(&pictures_dir(&app)?, &path) {
+        return Err("that isn't one of this app's pictures".to_string());
+    }
+    std::process::Command::new("/usr/bin/open").arg("-R").arg(&path).status().map(|_| ()).map_err(|e| e.to_string())
 }
