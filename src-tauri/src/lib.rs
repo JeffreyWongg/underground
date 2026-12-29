@@ -4,6 +4,7 @@ use guide::notices::Notices;
 use tauri::{Emitter, Manager};
 
 pub mod collector;
+mod about;
 mod commands;
 mod config;
 pub mod guide;
@@ -21,6 +22,7 @@ pub fn run() {
     config::load_dotenv();
 
     tauri::Builder::default()
+        .menu(about::menu)
         .setup(|app| {
             // The collector runs on its own thread and pushes docs/CONTRACTS.md events to the webview.
             let handle = app.handle().clone();
