@@ -75,6 +75,8 @@ Wave 2 (second launch)
 - [x] Choose offline GeoIP and IP-to-ASN databases and check their licences (DB-IP Lite, 2026-12-21)
 
 ## Log
+Screenshots named below that aren't in docs/screenshots any more show looks we've dropped; they're in git history (removed 2026-12-28).
+
 (newest at the top: `- YYYY-MM-DD HH:MM <agent or Jeffrey>: what happened, with measured numbers`)
 - 2026-12-28 20:43 collector+shell: watches done, M4 done. Two of Jeffrey's watches fired while another app was in front, and macOS's own log shows both notifications accepted at 20:35:47, not suppressed, and delivered to alert, lock screen and Notification Center. That's from the log: nobody has described seeing the banner itself.
 - 2026-12-28 17:45 world+shell: Jeffrey saw the city go grey: daylight followed the battery all the way down, and at about a third of a charge it rested halfway between cream paper and navy. Now it's always day or night: night falls at 20% battery off the charger, and the change passes in about two seconds. Checked on the weather fixture in headless Chrome (36% paper, 8% night). Also seen live in the app window: a watch from the form ("Anything goes over 20% CPU") fired, "Google Chrome is using 38% CPU." Vitest 68/68, tsc clean. Not done: the watch's macOS notification still not confirmed (the card seen was the one inside the app).
