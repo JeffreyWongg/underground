@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { City } from "../world/City";
 import { BusiestNote, Heading, JustNow, Switches } from "../ui/Sheet";
+import { OpeningName } from "../ui/OpeningName";
 import { Busiest } from "./data/busiest";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { CableCard } from "../ui/CableCard";
@@ -129,6 +130,7 @@ export function App() {
       <main className="sheet">
         <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} onCable={onCable} onNight={onNight} busiest={busiest} />
         <Heading store={store} />
+        <OpeningName key={`name-${source}`} />
         <Switches store={store} rewind={rewind} labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
         <BusiestNote store={store} busiest={busiest} selected={selected} onSelect={setSelected} />
         {/* An open panel needs its corner. */}
