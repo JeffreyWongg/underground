@@ -448,7 +448,7 @@ mod tests {
     }
 
     fn latest(recs: Vec<ProcessRecord>, events: Vec<CityEvent>) -> Latest {
-        Latest { records: recs.into_iter().map(|r| (r.pid, r)).collect(), events: events.into(), connections: None }
+        Latest { records: recs.into_iter().map(|r| (r.pid, r)).collect(), events: events.into(), ..Default::default() }
     }
 
     fn ev(id: &str, at: u64, kind: EventKind) -> CityEvent {

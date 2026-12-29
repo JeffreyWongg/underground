@@ -90,7 +90,7 @@ impl Stage {
                     let stops = why::chain(l, &target, now_ms);
                     let took = t.elapsed();
                     // The scene owns its state: copy it out of the collector's.
-                    let latest = Latest { records: l.records.clone(), events: l.events.clone(), connections: l.connections.clone() };
+                    let latest = Latest { records: l.records.clone(), events: l.events.clone(), connections: l.connections.clone(), ..Default::default() };
                     Some((Scene { name: name.into(), what: what.into(), now_ms, target, roles, latest }, stops, took, l.records.len()))
                 })
                 .flatten();

@@ -97,6 +97,10 @@ pub struct Latest {
     pub events: VecDeque<CityEvent>,
     /// The newest `connections`, for `process_details`.
     pub connections: Option<network::Connections>,
+    /// The newest `vitals`, for history.
+    pub vitals: Option<Vitals>,
+    /// How many events there have been, so a reader can tell which of `events` are new to it.
+    pub events_seen: u64,
 }
 
 impl Latest {
@@ -106,6 +110,7 @@ impl Latest {
             self.events.pop_front();
         }
         self.events.push_back(e.clone());
+        self.events_seen += 1;
     }
 }
 
@@ -418,6 +423,9 @@ pub fn spawn(mut emit: impl FnMut(Output) -> bool + Send + 'static) -> Handle {
                         disk_total_bytes: r.disk_total_bytes,
                     };
                     last_vitals = Some(v.clone());
+                    if let Ok(mut l) = c.latest.lock() {
+                        l.vitals = Some(v.clone());
+                    }
                     if !emit(Output::Vitals(v)) {
                         return;
                     }

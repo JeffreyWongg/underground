@@ -167,7 +167,7 @@ pub fn load(text: &str) -> Result<Scene, String> {
         now_ms: v["at_unix_ms"].as_u64().ok_or_else(|| missing("at_unix_ms"))?,
         target,
         roles: serde_json::from_value(v["roles"].clone()).map_err(|e| e.to_string())?,
-        latest: Latest { records: records.into_iter().map(|r| (r.pid, r)).collect(), events, connections: connections(&v["connections"])? },
+        latest: Latest { records: records.into_iter().map(|r| (r.pid, r)).collect(), events, connections: connections(&v["connections"])?, ..Default::default() },
     })
 }
 
@@ -251,6 +251,7 @@ mod tests {
                 ]
                 .into(),
                 connections: Some(Connections { at_unix_ms: 1, destinations: vec![dest("Mine"), dest("Clinic")], connections: vec![conn(3, "142.250.1.1", "Mine"), conn(7, "8.8.4.4", "Clinic")] }),
+                ..Default::default()
             },
         }
     }
