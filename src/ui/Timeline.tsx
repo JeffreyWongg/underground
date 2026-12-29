@@ -23,10 +23,31 @@ export function Timeline({ store, rewind }: { store: CityStore; rewind: Rewind }
     return () => clearInterval(id);
   }, [rewind]);
 
+  // Wiping can't be undone, so it's asked first.
+  const [asking, setAsking] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const id = window.setTimeout(() => setSaid(null), 6000);
+    return () => clearTimeout(id);
+  }, [said]);
+  const wipe = async () => {
+    setAsking(false);
+    try {
+      await rewind.wipe();
+      setSaid("History deleted. The timeline starts again from now.");
+    } catch (e) {
+      setSaid(`Couldn't delete the history: ${e instanceof Error ? e.message : e}.`);
+    }
+  };
+  const card = said ? (
+    <div className="timeline-card" role="status">{said}</div>
+  ) : null;
+
   const { from_unix_ms: from, to_unix_ms: to, saved, events } = rewind.range;
   const marks = useMemo(() => notable(events), [events]);
   const width = bar.current?.clientWidth ?? 640;
-  if (from == null || to == null || to - from < 10_000) return null;
+  if (from == null || to == null || to - from < 10_000) return card && <section className="timeline">{card}</section>;
 
   const share = (t: number) => `${((t - from) / (to - from)) * 100}%`;
   const timeAt = (e: PointerEvent) => {
@@ -94,6 +115,21 @@ export function Timeline({ store, rewind }: { store: CityStore; rewind: Rewind }
       <button className="timeline-now" disabled={!past} onClick={() => rewind.now()}>
         {past ? "Back to now" : "Now"}
       </button>
+      <button className="timeline-wipe" onClick={() => setAsking((a) => !a)} aria-expanded={asking}>
+        Wipe
+      </button>
+      {asking && (
+        <div className="timeline-card" role="alertdialog" aria-label="Wipe history">
+          Delete everything saved on this timeline, back to {clockLabel(from, to)}? It can't be undone. Pictures, clips and watches stay.
+          <div>
+            <button onClick={() => setAsking(false)}>Keep it</button>
+            <button className="danger" onClick={wipe}>
+              Delete history
+            </button>
+          </div>
+        </div>
+      )}
+      {card}
     </section>
   );
 }

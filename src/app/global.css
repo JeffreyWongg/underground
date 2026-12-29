@@ -871,3 +871,34 @@ button:focus-visible {
     transition: none !important;
   }
 }
+
+.timeline .timeline-wipe {
+  padding: 0;
+  color: var(--muted);
+}
+.timeline .timeline-wipe:hover {
+  color: var(--ink);
+}
+.timeline-card {
+  position: absolute;
+  right: 0;
+  bottom: 54px;
+  width: 290px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 5px 9px 6px 10px / 9px 5px 10px 6px;
+}
+.timeline-card > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+  margin-top: 4px;
+}
+.timeline-card .danger {
+  font-weight: 600;
+  color: var(--alarm);
+}

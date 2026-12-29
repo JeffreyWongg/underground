@@ -17,6 +17,7 @@ export interface HistorySource {
   range(): Promise<HistoryRange>;
   frame(at: number): Promise<HistoryFrame>;
   frames(from: number, to: number, max: number): Promise<HistoryFrame[]>;
+  wipe(): Promise<unknown>;
 }
 
 /** This Mac's history, or null in a plain browser. */
@@ -26,6 +27,7 @@ export const macHistory = (): HistorySource | null =>
         range: () => invoke("history_range"),
         frame: (at) => invoke("history_frame", { at_unix_ms: Math.round(at) }),
         frames: (from, to, max) => invoke("history_frames", { from_unix_ms: Math.round(from), to_unix_ms: Math.round(to), max_frames: max }),
+        wipe: () => invoke("wipe_history"),
       }
     : null;
 
@@ -132,6 +134,18 @@ export class Rewind {
     this.at = null;
     this.store.backToNow(this.range.events);
     this.changed();
+  }
+
+  /** Deletes everything saved, for good. Ask first. */
+  async wipe() {
+    if (this.at != null) this.now();
+    try {
+      await this.source.wipe();
+    } finally {
+      this.range = { from_unix_ms: null, to_unix_ms: null, saved: [], events: [] };
+      this.changed();
+      await this.refresh();
+    }
   }
 
   private within(t: number) {

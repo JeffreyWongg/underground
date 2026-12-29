@@ -55,8 +55,10 @@ export async function fakeDay(end = Date.now()): Promise<HistorySource> {
   };
   const has = (t: number) => saved.some((s) => t >= s[0] && t <= s[1]);
   const near = (t: number) => (has(t) ? t : saved.flat().reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)));
+  let wiped = false;
   return {
-    range: async () => ({ from_unix_ms: saved[0][0], to_unix_ms: saved[saved.length - 1][1], saved, events }),
+    wipe: async () => void (wiped = true),
+    range: async () => wiped ? { from_unix_ms: null, to_unix_ms: null, saved: [], events: [] } : ({ from_unix_ms: saved[0][0], to_unix_ms: saved[saved.length - 1][1], saved, events }),
     frame: async (t) => frame(near(t)),
     frames: async (a, b, max) => Array.from({ length: max }, (_, i) => a + ((b - a) * i) / Math.max(1, max - 1)).filter(has).map(frame),
   };
