@@ -105,6 +105,13 @@ pub fn history_frames(history: State<'_, Arc<History>>, from_unix_ms: u64, to_un
     history.frames(from_unix_ms, to_unix_ms, max_frames)
 }
 
+/// `wipe_history`: deletes everything saved, for good. The page asks first.
+#[tauri::command(async)]
+pub fn wipe_history(history: State<'_, Arc<History>>) -> Result<serde_json::Value, String> {
+    history.wipe()?;
+    Ok(serde_json::json!({ "ok": true }))
+}
+
 fn pictures_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path().picture_dir().map(|d| d.join("Underground")).map_err(|e| e.to_string())
 }

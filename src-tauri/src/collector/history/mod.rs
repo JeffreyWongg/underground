@@ -50,17 +50,52 @@ struct Recent {
 pub struct History {
     dir: Option<PathBuf>,
     recent: Mutex<Recent>,
+    disk: Mutex<Saving>,
+}
+
+/// The files being written, and what's waiting to go in them.
+#[derive(Default)]
+struct Saving {
+    disk: Option<Disk>,
+    unsaved: Vec<CityEvent>,
+    /// Goes up with each wipe, so a moment copied before one is never saved after it.
+    wipes: u64,
 }
 
 impl History {
     /// `dir`: where the files go, or `None` to remember only the last 10 minutes.
     pub fn new(dir: Option<PathBuf>) -> Self {
         let events = dir.as_deref().map(disk::events).unwrap_or_default().into();
-        Self { dir, recent: Mutex::new(Recent { events, ..Default::default() }) }
+        Self { dir, recent: Mutex::new(Recent { events, ..Default::default() }), disk: Mutex::default() }
     }
 
     fn recent(&self) -> MutexGuard<'_, Recent> {
         self.recent.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn saving(&self) -> MutexGuard<'_, Saving> {
+        self.disk.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Forgets everything saved, in memory and on disk, for good. Recording goes on from empty.
+    pub fn wipe(&self) -> Result<(), String> {
+        let mut s = self.saving();
+        s.wipes += 1;
+        s.unsaved.clear();
+        *self.recent() = Recent::default();
+        s.disk.as_mut().map_or(Ok(()), Disk::wipe).map_err(|e| format!("some of it couldn't be deleted ({e})"))
+    }
+
+    /// Saves a moment copied while there had been `wipes` wipes. None when it's out of date or
+    /// nothing is being saved.
+    fn save(&self, m: &Moment, wipes: u64) -> Option<std::io::Result<bool>> {
+        let mut s = self.saving();
+        if s.wipes != wipes {
+            return None;
+        }
+        let events = std::mem::take(&mut s.unsaved);
+        let d = s.disk.as_mut()?;
+        Some(d.write(m, &events, m.vitals.and_then(|v| v.disk_free_bytes)).map(|()| d.paused))
     }
 
     /// Adds one moment to memory.
@@ -169,7 +204,7 @@ fn pick(lines: impl Iterator<Item = Line>, targets: &[u64], limit: u64) -> Vec<F
 pub fn start(collector: Handle, dir: Result<PathBuf, String>, off: impl Fn(FeatureOff) + Send + 'static) -> Arc<History> {
     let say = move |message: String| off(FeatureOff { feature: "history", message });
     let opened = dir.and_then(|d| Disk::new(&d).map(|disk| (d, disk)).map_err(|e| e.to_string()));
-    let (dir, mut disk) = match opened {
+    let (dir, disk) = match opened {
         Ok((d, disk)) => (Some(d), Some(disk)),
         Err(e) => {
             say(format!("Can't save history ({e}), so only the last 10 minutes can be rewound."));
@@ -177,14 +212,15 @@ pub fn start(collector: Handle, dir: Result<PathBuf, String>, off: impl Fn(Featu
         }
     };
     let history = Arc::new(History::new(dir));
+    history.saving().disk = disk;
     let h = history.clone();
     let run = move || {
         let (mut seen, mut last, mut last_disk) = (0u64, None, 0u64);
-        let mut unsaved: Vec<CityEvent> = Vec::new();
         loop {
             std::thread::sleep(TICK);
             let at = now_ms();
-            let save = disk.is_some() && at.abs_diff(last_disk) >= DISK_EVERY_MS;
+            let save = at.abs_diff(last_disk) >= DISK_EVERY_MS;
+            let wipes = h.saving().wipes;
             let copied = collector.read(|l| {
                 if l.records.is_empty() {
                     return None;
@@ -193,22 +229,21 @@ pub fn start(collector: Handle, dir: Result<PathBuf, String>, off: impl Fn(Featu
                 seen = l.events_seen;
                 let new: Vec<CityEvent> = l.events.range(l.events.len() - new..).cloned().collect();
                 h.note(at, l, &new);
-                unsaved.extend(new);
+                let mut s = h.saving();
+                if s.wipes == wipes && s.disk.is_some() {
+                    s.unsaved.extend(new);
+                }
                 // Copied, so the collector never waits for the disk.
                 save.then(|| (l.records.clone(), l.vitals.clone(), l.connections.clone()))
             });
-            if let Some((records, vitals, connections)) = copied.flatten()
-                && let Some(d) = disk.as_mut()
-            {
+            if let Some((records, vitals, connections)) = copied.flatten() {
                 last_disk = at;
-                let free = vitals.as_ref().and_then(|v| v.disk_free_bytes);
                 let m = Moment { at, records: &records, vitals: vitals.as_ref(), connections: connections.as_ref() };
-                let wrote = d.write(&m, &unsaved, free);
-                unsaved.clear();
+                let Some(wrote) = h.save(&m, wipes) else { continue };
                 let problem = match wrote {
                     Err(e) => Some(format!("Can't save history ({e}).")),
-                    Ok(()) if d.paused => Some("The disk is nearly full, so history isn't being saved until there's more room.".to_string()),
-                    Ok(()) => None,
+                    Ok(true) => Some("The disk is nearly full, so history isn't being saved until there's more room.".to_string()),
+                    Ok(false) => None,
                 };
                 if last != problem {
                     if let Some(p) = &problem {
@@ -330,6 +365,31 @@ mod tests {
             h.note(T0 + s * 1000, &latest(1), &[]);
         }
         assert_eq!(h.range().saved, vec![(T0, T0 + 99_000), (T0 + 200_000, T0 + 300_000)]);
+    }
+
+    #[test]
+    fn wiping_leaves_nothing_and_a_save_in_progress_puts_nothing_back() {
+        let dir = temp("wipe");
+        let h = half_hour(&dir);
+        h.saving().disk = Some(Disk::new(&dir).unwrap());
+        std::fs::write(dir.join("notes.txt"), "not ours").unwrap();
+        assert!(h.frame(T0).is_some());
+        let before = h.saving().wipes;
+        h.wipe().unwrap();
+        let r = h.range();
+        assert_eq!((r.from_unix_ms, r.to_unix_ms, r.saved.len(), r.events.len()), (None, None, 0, 0));
+        assert!(h.frame(T0).is_none());
+        let l = latest(5);
+        let m = Moment { at: T0 + 2_000_000, records: &l.records, vitals: None, connections: None };
+        assert!(h.save(&m, before).is_none());
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, vec!["notes.txt"]);
+        // And it goes on from empty.
+        h.note(m.at, &l, &[]);
+        assert!(h.save(&m, before + 1).unwrap().is_ok());
+        assert_eq!(h.range().from_unix_ms, Some(m.at));
+        assert_eq!(disk::starts(&dir), vec![m.at]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

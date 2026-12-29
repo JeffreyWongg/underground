@@ -96,7 +96,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::set_settings, commands::create_watch, commands::list_watches, commands::remove_watch, commands::history_range, commands::history_frame, commands::history_frames, commands::save_screenshot, commands::save_clip, commands::show_in_finder, commands::perf_mode, commands::perf_report])
+        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::set_settings, commands::create_watch, commands::list_watches, commands::remove_watch, commands::history_range, commands::history_frame, commands::history_frames, commands::wipe_history, commands::save_screenshot, commands::save_clip, commands::show_in_finder, commands::perf_mode, commands::perf_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -134,6 +134,20 @@ impl Disk {
         done
     }
 
+    /// Deletes every history file, for good. Only files this wrote: anything else in the folder stays.
+    pub fn wipe(&mut self) -> io::Result<()> {
+        self.open = None;
+        for e in fs::read_dir(&self.dir)? {
+            let e = e?;
+            let name = e.file_name();
+            let ours = name.to_str().and_then(|n| n.strip_suffix(".jsonl")).map(|n| n.strip_suffix(".events").unwrap_or(n)).is_some_and(|n| n.parse::<u64>().is_ok());
+            if ours {
+                fs::remove_file(e.path())?;
+            }
+        }
+        Ok(())
+    }
+
     /// Deletes what's older than 24 hours, then the oldest until the rest fits.
     fn tidy(&self, now: u64, max: u64) {
         let size = |s: u64| [frames_path(&self.dir, s), events_path(&self.dir, s)].iter().filter_map(|p| p.metadata().ok()).map(|m| m.len()).sum::<u64>();
