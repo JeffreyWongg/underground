@@ -11,7 +11,8 @@ import type { Selection } from "../app/data/selection";
 import { setNoticesOn, useNoticesOn } from "../app/data/settings";
 import { cameraBus } from "../world/camera/camera";
 import { formatBytes } from "./format";
-import { PictureButton } from "./PictureButton";
+import type { Rewind } from "../app/data/rewind";
+import { Share } from "./Share";
 import { clockLabel } from "./timelinePlan";
 import { useEvery } from "./useEvery";
 
@@ -41,7 +42,7 @@ export function Heading({ store }: { store: CityStore }) {
   );
 }
 
-export function Switches({ labels, onLabels, watching, onWatches }: { labels: boolean; onLabels: () => void; watching: boolean; onWatches: () => void }) {
+export function Switches({ store, rewind, labels, onLabels, watching, onWatches }: { store: CityStore; rewind: Rewind; labels: boolean; onLabels: () => void; watching: boolean; onWatches: () => void }) {
   const noticesOn = useNoticesOn();
   return (
     <nav className="switches">
@@ -54,7 +55,7 @@ export function Switches({ labels, onLabels, watching, onWatches }: { labels: bo
       <button aria-pressed={watching} onClick={onWatches}>
         Watches
       </button>
-      <PictureButton labelsShown={labels} />
+      <Share store={store} rewind={rewind} labelsShown={labels} />
     </nav>
   );
 }

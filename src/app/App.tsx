@@ -15,6 +15,7 @@ import { CityStore } from "./data/cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./dev/fixturePlayer";
 import { canGoLive, connectLive } from "./data/liveSource";
 import { macHistory, Rewind } from "./data/rewind";
+import { recordDay } from "./data/clip";
 import { drawPicture } from "./data/picture";
 import { fakeDay } from "./dev/fakeDay";
 import { perfMode, runPerf } from "./dev/perfRun";
@@ -96,6 +97,10 @@ export function App() {
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __picture: (l: boolean) => Promise<string> }).__picture = async (l) => (await drawPicture(l)).toDataURL();
   }, []);
+  // Dev: window.__clip() records the day and gives the file.
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __clip: () => Promise<Blob | null> }).__clip = () => recordDay(store, rewind);
+  }, [store, rewind]);
   // Dev: window.__notice({...}) shows a notice as if Rust had sent it.
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __notice: CityStore["applyNotice"] }).__notice = (n) => store.applyNotice(n);
@@ -124,7 +129,7 @@ export function App() {
       <main className="sheet">
         <City key={source} store={store} onHover={onHover} onSelect={setSelected} selected={selected} labels={labels} onCable={onCable} onNight={onNight} busiest={busiest} />
         <Heading store={store} />
-        <Switches labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
+        <Switches store={store} rewind={rewind} labels={labels} onLabels={() => setLabels((l) => !l)} watching={watching} onWatches={toggleWatches} />
         <BusiestNote store={store} busiest={busiest} selected={selected} onSelect={setSelected} />
         {/* An open panel needs its corner. */}
         {!selected && !watching && <JustNow store={store} onSelect={setSelected} />}
