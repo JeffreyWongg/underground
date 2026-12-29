@@ -164,7 +164,7 @@ export class CityRenderer {
   board = { x0: -30, z0: -20, x1: 30, z1: 20 };
   /** The companies' clouds on show, and where (kept by Cables, read by the labels). */
   clouds: Array<{ key: string; summary: DestSummary; at: [number, number]; scale: number }> = [];
-  private regionsFor = { layout: null as CityLayout | null, size: -1 };
+  private regionsFor = { layout: null as CityLayout | null, version: -1 };
   private meshes = new Map<District, DistrictMesh>();
   private byPid = new Map<number, Slot>();
   /** Crashed buildings whose lots stay taken while their rubble is up. */
@@ -172,6 +172,8 @@ export class CityRenderer {
   private recentlyGone = new Map<number, { at: number; site: CrashSite }>();
   private seenVersion = -1;
   private firstLoad = true;
+  /** The last picture shown was a past one. */
+  private wasPast = false;
   private reduceMotion: boolean;
   private ripples: Ripples | null;
   private birthBudget = BIRTH_RINGS_PER_S;
@@ -211,8 +213,8 @@ export class CityRenderer {
   }
 
   private updateRegions() {
-    if (this.regionsFor.layout === this.layout && this.regionsFor.size === this.layout.size) return;
-    this.regionsFor = { layout: this.layout, size: this.layout.size };
+    if (this.regionsFor.layout === this.layout && this.regionsFor.version === this.layout.version) return;
+    this.regionsFor = { layout: this.layout, version: this.layout.version };
     this.regions = DISTRICTS.map((d) => this.layout.regionOf(d));
     this.board = {
       x0: Math.min(...this.regions.map((r) => r.x0)) - BOARD_MARGIN,
@@ -331,6 +333,28 @@ export class CityRenderer {
     this.seenVersion = this.store.version;
     const procs = this.store.processes;
 
+    // A jump in time: whoever isn't there any more gives up their place at once, or every jump
+    // would push the arrivals further out. (Rubble keeps its place.)
+    const past = this.store.pastAt != null;
+    const jump = past || this.wasPast;
+    if (past) this.layout.remember();
+    if (jump) {
+      const fell = new Set([...this.store.crashes.values()].map((c) => c.pid));
+      for (const [pid, slot] of this.byPid) {
+        if (!procs.has(pid)) {
+          if (!fell.has(pid) && !this.heldLots.has(pid)) this.layout.remove(pid);
+        } else if (!this.layout.get(pid)) this.drop(slot);
+      }
+      // Back to now: everyone who had to stand elsewhere goes home.
+      if (!past) {
+        const away = [...this.byPid.values()].filter((s) => procs.has(s.pid) && this.layout.awayFromHome(s.pid));
+        for (const s of away) {
+          this.layout.remove(s.pid);
+          this.drop(s);
+        }
+      }
+    }
+
     // Exits: sink and fade, freed in `frame` once gone; a dim ring pulls in where they stood.
     for (const [pid, slot] of this.byPid)
       if (!procs.has(pid) && slot.targetAppear !== 0) {
@@ -351,7 +375,10 @@ export class CityRenderer {
       }
     }
     const born = !this.firstLoad;
-    for (const p of placementOrder(fresh)) {
+    const order = placementOrder(fresh);
+    // Remembered places first, so nobody else is put on them.
+    const queue = jump ? [...order.filter((p) => this.layout.hasHome(p.pid)), ...order.filter((p) => !this.layout.hasHome(p.pid))] : order;
+    for (const p of queue) {
       const slot = this.spawn(p);
       // After the first load, a new building's lights come on bright and a ring goes out.
       if (born && !this.reduceMotion) slot.flash = 1;
@@ -361,6 +388,8 @@ export class CityRenderer {
       }
     }
     if (procs.size > 0) this.firstLoad = false;
+    if (!past) this.layout.forget();
+    this.wasPast = past;
 
     // Targets for everyone alive.
     for (const p of procs.values()) {
@@ -368,6 +397,12 @@ export class CityRenderer {
       s.targetHeight = heightFor(p.memory_bytes) * STYLES[p.district].heightScale;
       s.targetGlow = glowFor(p.cpu_percent);
     }
+  }
+
+  /** Takes a building off the board at once, to be put up again somewhere else. */
+  private drop(s: Slot) {
+    this.byPid.delete(s.pid);
+    this.meshes.get(s.district)!.release(s.index);
   }
 
   private spawn(p: ProcessRecord): Slot {
@@ -455,7 +490,7 @@ export class CityRenderer {
         s.appear += (s.targetAppear - s.appear) * appearA;
         if (s.targetAppear === 0 && s.appear < 0.01) {
           this.byPid.delete(s.pid);
-                if (!this.heldLots.has(s.pid)) this.layout.remove(s.pid);
+          if (!this.heldLots.has(s.pid)) this.layout.remove(s.pid);
           this.remember(s);
           dm.release(i);
           touched = true;

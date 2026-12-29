@@ -13,7 +13,8 @@
 //
 // A new block root takes the first place its footprint fits in its district's fill order (from
 // the core outward). A child takes the nearest place it fits around its block's anchor. A
-// process keeps its lot until it exits.
+// process keeps its lot until it exits. While looking back in time everyone's lot is remembered
+// (`remember`), so the city comes back as it was.
 
 import type { District } from "../../app/data/contracts";
 
@@ -196,6 +197,10 @@ export class CityLayout {
   private cellsOf = new Map<number, number[]>(); // pid -> cell keys it covers
   private anchors = new Map<number, { district: District; x: number; z: number; members: number }>();
   private groupOf = new Map<number, number>();
+  /** While looking back: where each building belongs. */
+  private homes: Map<number, { lot: Lot; keys: number[] }> | null = null;
+  /** Bumps when a lot is taken or freed. */
+  version = 0;
   private gridEdge = 0;
   private overflow = 0;
 
@@ -242,6 +247,8 @@ export class CityLayout {
   place(p: Placeable): Lot {
     const existing = this.lots.get(p.pid);
     if (existing) return existing;
+    const home = this.homes?.get(p.pid);
+    if (home && home.lot.district === p.district && !home.keys.some((k) => this.taken.has(k))) return this.settle(p, home.lot, home.keys);
     const span: Span = p.span ? { ...p.span, fill: 1 } : spanFor(p.threads);
     const anchor = this.anchors.get(p.group_id);
     const near = anchor && anchor.district === p.district ? anchor : null;
@@ -262,8 +269,6 @@ export class CityLayout {
     const d = found?.d ?? 1;
     const keys: number[] = [];
     for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) keys.push(key(cell.i + a, cell.j + b));
-    for (const k of keys) this.taken.add(k);
-    this.cellsOf.set(p.pid, keys);
     const lot: Lot = {
       district: p.district,
       i: cell.i,
@@ -274,6 +279,15 @@ export class CityLayout {
       x: cell.x + ((w - 1) * LOT) / 2,
       z: cell.z + ((d - 1) * LOT) / 2,
     };
+    return this.settle(p, lot, keys);
+  }
+
+  private settle(p: Placeable, lot: Lot, keys: number[]): Lot {
+    this.version++;
+    for (const k of keys) this.taken.add(k);
+    this.cellsOf.set(p.pid, keys);
+    if (this.homes && !this.homes.has(p.pid)) this.homes.set(p.pid, { lot, keys });
+    const anchor = this.anchors.get(p.group_id);
     if (anchor) anchor.members++;
     else this.anchors.set(p.group_id, { district: p.district, x: lot.x, z: lot.z, members: 1 });
     this.lots.set(p.pid, lot);
@@ -281,10 +295,31 @@ export class CityLayout {
     return lot;
   }
 
+  /** From now on every building's place is remembered, starting with the ones standing. */
+  remember() {
+    this.homes ??= new Map([...this.lots].map(([pid, lot]) => [pid, { lot, keys: this.cellsOf.get(pid)! }]));
+  }
+
+  forget() {
+    this.homes = null;
+  }
+
+  hasHome(pid: number): boolean {
+    return !!this.homes?.has(pid);
+  }
+
+  /** Standing somewhere else than its remembered place (someone else was on it). */
+  awayFromHome(pid: number): boolean {
+    const home = this.homes?.get(pid);
+    const lot = this.lots.get(pid);
+    return !!home && !!lot && (home.lot.x !== lot.x || home.lot.z !== lot.z);
+  }
+
   /** Frees a process's lots. */
   remove(pid: number) {
     const lot = this.lots.get(pid);
     if (!lot) return;
+    this.version++;
     for (const k of this.cellsOf.get(pid) ?? []) {
       this.taken.delete(k);
       const idx = this.indexOf.get(k);
