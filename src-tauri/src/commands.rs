@@ -3,7 +3,7 @@
 use crate::collector::history::{self, History, line::Frame};
 use std::sync::{Arc, Mutex};
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::collector;
 use crate::collector::watches::{Rule, Watch};
@@ -103,4 +103,16 @@ pub fn history_frame(history: State<'_, Arc<History>>, at_unix_ms: u64) -> Resul
 #[tauri::command(async, rename_all = "snake_case")]
 pub fn history_frames(history: State<'_, Arc<History>>, from_unix_ms: u64, to_unix_ms: u64, max_frames: usize) -> Vec<Frame> {
     history.frames(from_unix_ms, to_unix_ms, max_frames)
+}
+
+fn pictures_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().picture_dir().map(|d| d.join("Underground")).map_err(|e| e.to_string())
+}
+
+/// `save_screenshot`: a PNG of the city, in Pictures/Underground. `labels` says whether names are
+/// in it; the page drew it, so there's nothing to do with that here.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn save_screenshot(app: AppHandle, png_base64: String, labels: bool) -> Result<serde_json::Value, String> {
+    let _ = labels;
+    Ok(serde_json::json!({ "path": crate::pictures::save(&pictures_dir(&app)?, &png_base64)? }))
 }
