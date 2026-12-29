@@ -52,10 +52,28 @@ export function eventText(e: CityEvent, nameOf: (pid: number) => string | undefi
 export class CityLog {
   readonly lines: Array<LogLine & { times: number }> = [];
   private next = 1;
+  /** Set while the city shows the past: lines are as old as they were then. */
+  private stoppedAt: number | null = null;
+  /** The clock `at` is on. */
+  now = () => this.stoppedAt ?? performance.now() / 1000;
 
-  add(line: Omit<LogLine, "id" | "at">) {
+  /** Shows these lines (oldest first, `ago` in seconds) with the clock stopped. */
+  showPast(lines: Array<Omit<LogLine, "id" | "at"> & { ago: number }>) {
+    this.stoppedAt = null;
+    this.lines.length = 0;
+    for (const { ago, ...l } of lines) this.add(l, ago);
+    this.stoppedAt = this.now();
+  }
+
+  /** Back to these lines, with the clock running. */
+  resume(lines: Array<LogLine & { times: number }>) {
+    this.stoppedAt = null;
+    this.lines.splice(0, this.lines.length, ...lines);
+  }
+
+  add(line: Omit<LogLine, "id" | "at">, ago = 0) {
     const top = this.lines[0];
-    const at = performance.now() / 1000;
+    const at = performance.now() / 1000 - ago;
     if (top && top.text === line.text) {
       top.times++;
       top.at = at;

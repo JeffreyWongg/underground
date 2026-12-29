@@ -100,12 +100,12 @@ function owner(p: ProcessRecord, store: CityStore): string | null {
 
 export function JustNow({ store, onSelect }: { store: CityStore; onSelect: (s: Selection) => void }) {
   useEvery(500);
-  const now = performance.now() / 1000;
+  const now = store.log.now();
   const lines = store.log.lines.slice(0, LINES);
   if (!lines.length) return null;
   return (
     <section className="note just-now">
-      <h2>Just now</h2>
+      <h2>{store.pastAt == null ? "Just now" : "Just before"}</h2>
       <ul>
         {lines.map((l) => {
           const live = l.pid != null && store.processes.has(l.pid);

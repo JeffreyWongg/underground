@@ -51,6 +51,23 @@ export interface CityEvent {
   [key: string]: unknown;
 }
 
+/** `history_range`: what the city can be rewound to. Null and empty when nothing is saved yet. */
+export interface HistoryRange {
+  from_unix_ms: number | null;
+  to_unix_ms: number | null;
+  /** Between these the Mac slept or the app was closed. */
+  saved: Array<[from: number, to: number]>;
+  events: CityEvent[];
+}
+
+/** `history_frame`: the city at one saved moment. */
+export interface HistoryFrame {
+  at_unix_ms: number;
+  processes: ProcessRecord[];
+  vitals: Vitals | null;
+  connections: Connections;
+}
+
 export type CoreKind = "performance" | "efficiency";
 
 export interface CoreLoad {

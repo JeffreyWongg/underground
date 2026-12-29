@@ -3,7 +3,7 @@
 // and only the HUD re-renders (a few times a second) through `subscribe`.
 
 import { CityLog, eventText } from "./cityLog";
-import type { CityEvent, Connections, Delta, MemoryPressure, ProcessRecord, Snapshot, Vitals, Notice } from "./contracts";
+import type { CityEvent, Connections, Delta, HistoryFrame, MemoryPressure, ProcessRecord, Snapshot, Vitals, Notice } from "./contracts";
 
 /** A build the city is showing as a construction site (from `build_started` / `build_finished`). */
 export interface Build {
@@ -62,6 +62,11 @@ export const CRASH_KEEP_S = 180;
 const BUILD_KEEP_S = 30;
 const nowS = () => performance.now() / 1000;
 
+/** Looking back, a spike this old may still be going on (its process decides). */
+const SPIKE_LOOK_BACK_MS = 10 * 60_000;
+/** Lines of what had just happened to show with a past moment. */
+const PAST_LINES = 5;
+
 /** What a city event was about (for flying the camera to it). */
 export interface EventSubject {
   type: string;
@@ -105,8 +110,133 @@ export class CityStore {
   /** Bumps when `connections` changes (the roads re-read only then). */
   connectionsVersion = 0;
   private listeners = new Set<() => void>();
+  /** The past moment on show (unix ms), or null: now. What arrives live is left out meanwhile. */
+  pastAt: number | null = null;
+  private live: { processes: ProcessRecord[]; lines: CityLog["lines"]; vitals: Vitals | null; connections: Connections | null } | null = null;
+  private returning: CityEvent[] | null = null;
+
+  /** The time the city shows. */
+  nowMs(): number {
+    return this.pastAt ?? Date.now();
+  }
+
+  /** Shows a saved moment. `events`: everything saved. `after`: while playing, the moment shown
+   * before this one, so what happened in between is seen happening. */
+  showMoment(f: HistoryFrame, events: CityEvent[], after: number | null = null) {
+    this.live ??= { processes: [...this.processes.values()], lines: [...this.log.lines], vitals: this.vitals, connections: this.connections };
+    const names = new Map([...this.processes.values(), ...f.processes].map((p) => [p.pid, p]));
+    this.pastAt = f.at_unix_ms;
+    this.processes.clear();
+    for (const p of f.processes) this.processes.set(p.pid, p);
+    this.vitals = f.vitals;
+    this.memoryPressure = f.vitals?.memory_pressure ?? "normal";
+    this.connections = f.connections;
+    this.connectionsVersion++;
+    this.recall(events, f.at_unix_ms, after);
+    const lines = [];
+    for (let i = events.length - 1; i >= 0 && lines.length < PAST_LINES; i--) {
+      const e = events[i];
+      if (e.at_unix_ms > f.at_unix_ms) continue;
+      const pid = typeof e.pid === "number" ? e.pid : null;
+      const who = pid != null ? names.get(pid) : undefined;
+      const text = eventText(e, () => who?.name);
+      if (text) lines.unshift({ ...text, district: who?.district ?? null, pid, ago: (f.at_unix_ms - e.at_unix_ms) / 1000 });
+    }
+    this.log.showPast(lines);
+    this.changed();
+  }
+
+  /** Back to now: at once as it was left, then as it is with the next snapshot, which the live
+   * feed asks for because the tick is unknown. */
+  backToNow(events: CityEvent[]) {
+    if (!this.live) return;
+    this.pastAt = null;
+    this.processes.clear();
+    for (const p of this.live.processes) this.processes.set(p.pid, p);
+    this.vitals = this.live.vitals;
+    this.memoryPressure = this.vitals?.memory_pressure ?? "normal";
+    this.connections = this.live.connections;
+    this.connectionsVersion++;
+    this.log.resume(this.live.lines);
+    this.live = null;
+    this.lastTick = -1;
+    this.returning = events;
+    this.recall(events, Date.now(), null);
+    this.changed();
+  }
+
+  /** Works out from the saved events what was going on at `t`: builds, rubble, spikes, containers. */
+  private recall(events: CityEvent[], t: number, after: number | null) {
+    const page = nowS();
+    const builds = new Map<number, CityEvent>();
+    const ups = new Map<string, CityEvent>();
+    const crashes: CityEvent[] = [];
+    const spikes = new Map<number, CityEvent>();
+    const finished = new Map<number, CityEvent>();
+    for (const e of events) {
+      if (e.at_unix_ms > t) break;
+      const pid = typeof e.pid === "number" ? e.pid : null;
+      this.remember(e);
+      if (e.type === "build_started" && pid != null) builds.set(pid, e);
+      else if (e.type === "build_finished" && pid != null) {
+        builds.delete(pid);
+        finished.set(pid, e);
+      } else if (e.type === "container_up") ups.set(String(e.container_id), e);
+      else if (e.type === "container_down") ups.delete(String(e.container_id));
+      else if (e.type === "crash" && e.at_unix_ms > (after ?? t - CRASH_KEEP_S * 1000)) crashes.push(e);
+      else if (e.type === "spike" && pid != null && e.at_unix_ms > t - SPIKE_LOOK_BACK_MS) spikes.set(pid, e);
+    }
+    /** When it began, on this page's clock; while playing, things begin as they come up. */
+    const began = (e: CityEvent) => (after == null ? page - (t - e.at_unix_ms) / 1000 : page);
+
+    for (const [pid, b] of this.builds) {
+      if (b.finishedAt != null || (builds.has(pid) && this.processes.has(pid))) continue;
+      b.finishedAt = page;
+      const end = finished.get(pid);
+      b.exitStatus = typeof end?.exit_status === "number" ? end.exit_status : null;
+      b.durationS = typeof end?.duration_s === "number" ? end.duration_s : null;
+    }
+    // A build whose end wasn't saved (the app was closed) went with its process.
+    for (const [pid, e] of builds) {
+      const known = this.builds.get(pid);
+      if (this.processes.has(pid) && (!known || known.finishedAt != null))
+        this.builds.set(pid, { pid, tool: String(e.tool ?? "build"), startedAt: began(e), finishedAt: null, durationS: null, exitStatus: null });
+    }
+
+    if (after == null) this.crashes.clear();
+    for (const e of crashes)
+      this.crashes.set(e.event_id, {
+        eventId: e.event_id,
+        pid: typeof e.pid === "number" ? e.pid : null,
+        processName: String(e.process_name ?? "unknown"),
+        reportPath: String(e.report_path ?? ""),
+        at: began(e),
+      });
+
+    this.spikes.clear();
+    for (const [pid, e] of spikes)
+      if (e.metric === "cpu" || e.metric === "memory") this.spikes.set(pid, { pid, metric: e.metric, value: Number(e.value) || 0, at: began(e) });
+    this.endSpikes();
+
+    for (const [id, c] of this.containers) if (!ups.has(id) && c.downAt == null) c.downAt = page;
+    for (const [id, e] of ups) {
+      const old = this.containers.get(id);
+      if (!old || old.downAt != null)
+        this.containers.set(id, { id, name: String(e.container_name ?? id), image: String(e.image ?? ""), upAt: began(e), downAt: null });
+    }
+  }
+
+  private remember(e: CityEvent) {
+    this.eventSubjects.set(e.event_id, {
+      type: e.type,
+      pid: typeof e.pid === "number" ? e.pid : null,
+      containerId: typeof e.container_id === "string" ? e.container_id : null,
+    });
+    if (this.eventSubjects.size > EVENT_SUBJECTS_KEEP) this.eventSubjects.delete(this.eventSubjects.keys().next().value!);
+  }
 
   applySnapshot(s: Snapshot) {
+    if (this.pastAt != null) return;
     this.processes.clear();
     for (const p of s.processes) this.processes.set(p.pid, { ...p });
     this.lastTick = s.tick;
@@ -117,11 +247,15 @@ export class CityStore {
     // The collector sends `container_up` again for every running container after a snapshot.
     this.containers.clear();
     this.memoryPressure = "normal";
+    // Coming back from the past, builds and rubble are still there.
+    if (this.returning) this.recall(this.returning, s.at_unix_ms, null);
+    this.returning = null;
     this.changed();
   }
 
   /** Returns false on a tick gap, so the caller can `resync`. */
   applyDelta(d: Delta): boolean {
+    if (this.pastAt != null) return true;
     const gap = this.lastTick >= 0 && d.tick !== this.lastTick + 1;
     for (const pid of d.exited) {
       const p = this.processes.get(pid);
@@ -144,16 +278,12 @@ export class CityStore {
   }
 
   applyCityEvent(e: CityEvent) {
+    if (this.pastAt != null) return;
     const pid = typeof e.pid === "number" ? e.pid : null;
     const who = pid != null ? this.processes.get(pid) : undefined;
     const line = eventText(e, () => who?.name);
     if (line) this.log.add({ ...line, district: who?.district ?? (e.type.startsWith("container") ? "dev" : e.type === "crash" ? this.log.districtOf(String(e.process_name)) : null), pid });
-    this.eventSubjects.set(e.event_id, {
-      type: e.type,
-      pid: typeof e.pid === "number" ? e.pid : null,
-      containerId: typeof e.container_id === "string" ? e.container_id : null,
-    });
-    if (this.eventSubjects.size > EVENT_SUBJECTS_KEEP) this.eventSubjects.delete(this.eventSubjects.keys().next().value!);
+    this.remember(e);
     if (e.type === "memory_pressure_changed") {
       const level = e.level as MemoryPressure;
       if (level === "normal" || level === "warn" || level === "critical") this.memoryPressure = level;
@@ -233,6 +363,7 @@ export class CityStore {
   }
 
   applyConnections(c: Connections) {
+    if (this.pastAt != null) return;
     this.connections = c;
     this.connectionsVersion++;
   }
@@ -243,6 +374,7 @@ export class CityStore {
   }
 
   applyVitals(v: Vitals) {
+    if (this.pastAt != null) return;
     this.vitals = v;
     if (v.memory_pressure) this.memoryPressure = v.memory_pressure;
   }

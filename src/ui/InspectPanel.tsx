@@ -57,7 +57,9 @@ function BuildingPanel({ store, pid }: { store: CityStore; pid: number }) {
   const live = store.processes.get(pid);
   if (live) last.current = { ...live };
   const p = last.current;
-  const details = useDetails(live ? pid : null);
+  // Rust only knows about now.
+  const now = store.pastAt == null;
+  const details = useDetails(live && now ? pid : null);
   if (!p) return <div className="inspect-sub">This app isn't running any more.</div>;
 
   const parent = p.group_id !== p.pid ? store.processes.get(p.group_id) : undefined;
@@ -76,7 +78,7 @@ function BuildingPanel({ store, pid }: { store: CityStore; pid: number }) {
       <div className="inspect-sub">
         {DISTRICT_LABEL[p.district]}{parent ? ` · part of ${parent.name}` : ""}
       </div>
-      {!live && <div className="inspect-note">This app has quit.</div>}
+      {!live && <div className="inspect-note">{now ? "This app has quit." : "This app wasn't running at this moment."}</div>}
       {build && build.finishedAt == null && (
         <div className="inspect-note heat">Building with {build.tool}, {formatDuration(nowS() - build.startedAt)} so far.</div>
       )}
@@ -93,14 +95,14 @@ function BuildingPanel({ store, pid }: { store: CityStore; pid: number }) {
             : `Using a lot of memory: grew past 2 GB ${formatDuration(nowS() - spike.at + 10)} ago.`}
         </div>
       )}
-      {live && <WhyChain store={store} target="building" id={pid} />}
+      {live && now && <WhyChain store={store} target="building" id={pid} />}
       <div className="inspect-rows">
         <Row label="Memory" shows="height" value={formatBytes(p.memory_bytes)} />
         <Row label="CPU" shows="colour" value={formatCpu(p.cpu_percent)} />
         <Row label="Threads" shows="width" value={p.threads == null ? "unknown" : String(p.threads)} />
         <Row label="Disk reads" value={formatRate(p.disk_read_bytes_per_s)} />
         <Row label="Disk writes" value={formatRate(p.disk_write_bytes_per_s)} />
-        {started != null && <Row label="Running for" value={formatDuration(Date.now() / 1000 - started)} />}
+        {started != null && <Row label="Running for" value={formatDuration(store.nowMs() / 1000 - started)} />}
         <Row label="Child processes" value={String(children)} />
         {details && <Row label="Open files" value={details.open_files_count == null ? "unknown" : String(details.open_files_count)} />}
         <Row label="Process ID" value={String(p.pid)} />
@@ -126,7 +128,7 @@ function CrashPanel({ store, eventId }: { store: CityStore; eventId: string }) {
       <div className="inspect-sub">
         macOS wrote a crash report. The rubble clears in {formatDuration(Math.max(0, CRASH_KEEP_S - ago))}.
       </div>
-      <WhyChain store={store} target="event" id={eventId} />
+      {store.pastAt == null && <WhyChain store={store} target="event" id={eventId} />}
       {c.reportPath && (
         <div className="inspect-path" title={c.reportPath}>
           {c.reportPath}
@@ -156,7 +158,7 @@ function CompoundPanel({ store, id }: { store: CityStore; id: string }) {
         </div>
       )}
       <div className="inspect-sub">Its processes run inside Docker Desktop's Linux virtual machine, so they aren't buildings of their own.</div>
-      {upEvent && <WhyChain store={store} target="event" id={upEvent} />}
+      {upEvent && store.pastAt == null && <WhyChain store={store} target="event" id={upEvent} />}
     </>
   );
 }
