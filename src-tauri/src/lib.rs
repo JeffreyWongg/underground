@@ -55,7 +55,12 @@ pub fn run() {
             }
 
             let handle = app.handle().clone();
-            let dir = app.path().app_data_dir().map(|d| d.join("history")).map_err(|e| e.to_string());
+            // A measuring run plays made-up cities next to the real app: it keeps out of its history.
+            let dir = if commands::perf_mode() {
+                Err("measuring run".to_string())
+            } else {
+                app.path().app_data_dir().map(|d| d.join("history")).map_err(|e| e.to_string())
+            };
             app.manage(collector::history::start(collector.clone(), dir, move |f| {
                 let _ = handle.emit("feature_off", f);
             }));
