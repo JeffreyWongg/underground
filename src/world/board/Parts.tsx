@@ -7,7 +7,8 @@ import { useFrame } from "@react-three/fiber";
 import type { CityStore } from "../../app/data/cityStore";
 import type { District } from "../../app/data/contracts";
 import { tone } from "../draw/ink";
-import { PARTS, coreLoads, level, memoryShares, stacks } from "../plan/partPlan";
+import { PARTS, coreLoads, level, memoryShares, stacks, type Rect } from "../plan/partPlan";
+import { opening } from "../draw/opening";
 import { Pieces } from "../draw/pieces";
 import { DISTRICT_HUE, PART_HUE } from "../draw/theme";
 
@@ -39,9 +40,11 @@ export function Parts({ store, reduceMotion }: { store: CityStore; reduceMotion:
     };
     const v = store.vitals;
     pieces.begin();
+    const flat = (r: Rect) => (pieces.squash = opening.height((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2));
 
     // Processor: the package, and a tower per core.
     const c = PARTS.cpu;
+    flat(c);
     const [cx, cz] = [(c.x0 + c.x1) / 2, (c.z0 + c.z1) / 2];
     pieces.add(cx, 0, cz, c.x1 - c.x0 - 0.8, 0.5, c.z1 - c.z0 - 0.8, hue.cpu);
     // Pins along the package's near and far edges.
@@ -64,6 +67,7 @@ export function Parts({ store, reduceMotion }: { store: CityStore; reduceMotion:
 
     // Memory: racks filled with one stack per neighbourhood, sized by what it holds.
     const m = PARTS.memory;
+    flat(m);
     if (clock.elapsedTime - slow.at > 0.5) {
       slow.at = clock.elapsedTime;
       slow.stacks = stacks(memoryShares(store), RACKS);
@@ -87,6 +91,7 @@ export function Parts({ store, reduceMotion }: { store: CityStore; reduceMotion:
 
     // Storage: four warehouses, a quarter of the disk each, coloured in as they fill.
     const s = PARTS.storage;
+    flat(s);
     const full = v?.disk_free_bytes != null && v.disk_total_bytes ? 1 - v.disk_free_bytes / v.disk_total_bytes : null;
     for (let i = 0; i < 4; i++) {
       const w = (s.x1 - s.x0 - 1.6) / 2;
@@ -103,6 +108,7 @@ export function Parts({ store, reduceMotion }: { store: CityStore; reduceMotion:
     // Graphics: rows of small identical halls. We know its power, not its load, so they all
     // colour in together with the watts.
     const g = PARTS.gpu;
+    flat(g);
     const gpu = ease("gpu", level(v?.gpu_power_w ?? 0, 0.05, 12));
     for (let i = 0; i < 8; i++) {
       const x = g.x0 + 1.5 + (i % 4) * 2.5;
@@ -113,6 +119,7 @@ export function Parts({ store, reduceMotion }: { store: CityStore; reduceMotion:
 
     // Battery: a fifth of the charge per cell; the charge sinks inside its case as it drains.
     const b = PARTS.battery;
+    flat(b);
     const charge = v?.battery_percent != null ? v.battery_percent / 100 : null;
     for (let i = 0; i < CELLS; i++) {
       const w = (b.x1 - b.x0 - 1) / CELLS;
@@ -128,6 +135,7 @@ export function Parts({ store, reduceMotion }: { store: CityStore; reduceMotion:
 
     // The port: a quay, an office and a mast, at the board's front edge.
     const n = PARTS.network;
+    flat(n);
     const nx = (n.x0 + n.x1) / 2;
     pieces.add(nx, 0, n.z0 + 1.4, 3.6, 1.5, 1.8, hue.network, 0.25, true);
     pieces.add(nx - 2.7, 0, n.z0 + 1.3, 0.9, 2.6, 0.9, hue.network, 0.1);

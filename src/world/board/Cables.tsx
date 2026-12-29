@@ -10,7 +10,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { CityStore } from "../../app/data/cityStore";
 import type { District } from "../../app/data/contracts";
 import type { CityRenderer } from "./cityRenderer";
-import { inkMaterial, tone } from "../draw/ink";
+import { opening } from "../draw/opening";
+import { REAL, inkMaterial, tone } from "../draw/ink";
 import { PARTS, cablePath, cloudSpot, flowsOf, level, type Flow, type P2 } from "../plan/partPlan";
 import { Pieces } from "../draw/pieces";
 import { DEST_KEEP_S, summarise, type DestSummary } from "../plan/netPlan";
@@ -82,7 +83,7 @@ export function Cables({
   onHover: (hit: CableHit | null, x: number, y: number) => void;
   onPick: (hit: CableHit) => void;
 }) {
-  const wires = useMemo(() => new Pieces(1400, undefined, 1.8), []);
+  const wires = useMemo(() => new Pieces(1400, undefined, 1.8, REAL.copper), []);
   const parcels = useMemo(() => new Pieces(900, undefined, 2.4), []);
   const puffs = useMemo(() => {
     const m = new THREE.InstancedMesh(cloudGeometry(), inkMaterial(tone(PART_HUE.network), { wash: 0.35 }), MAX_CLOUDS);
@@ -173,7 +174,8 @@ export function Cables({
         continue;
       }
       const [x, z] = cloudSpot(c.slot, renderer.board);
-      m4.makeScale(c.scale, c.scale, c.scale).setPosition(x, -BOARD_H, z);
+      const big = c.scale * opening.risen(x, z); // the plain motherboard has no clouds
+      m4.makeScale(big, big, big).setPosition(x, -BOARD_H, z);
       puffs.setMatrixAt(puffs.count++, m4);
       s.shown.push(c);
       for (const id of c.summary.ids) renderer.destinationSites.set(id, { x, z, height: 2.6, size: 6 });
@@ -211,7 +213,9 @@ export function Cables({
         const [[x0, z0], [x1, z1]] = [l.pts[i], l.pts[i + 1]];
         const f = l.lengths[i] ? d / l.lengths[i] : 0;
         const z = z0 + (z1 - z0) * f;
-        parcels.add(x0 + (x1 - x0) * f, yAt(z) + H, z, size, size * 0.8, size, l.hue, 0.75, false, Math.atan2(z0 - z1, x1 - x0));
+        const x = x0 + (x1 - x0) * f;
+        const big = size * opening.risen(x, z);
+        if (big > 0.01) parcels.add(x, yAt(z) + H, z, big, big * 0.8, big, l.hue, 0.75, false, Math.atan2(z0 - z1, x1 - x0));
       }
     }
     wires.end();

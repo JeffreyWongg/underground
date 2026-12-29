@@ -24,6 +24,7 @@ import { Ripples } from "./events/ripples";
 import { SpikeBeacons } from "./events/SpikeBeacons";
 import { Climate } from "./weather/climate";
 import { PAPER } from "./draw/ink";
+import { WORDS_S, opening } from "./draw/opening";
 import { ClimateDriver, Water } from "./weather/Weather";
 import { CameraDirector, cameraBus } from "./camera/camera";
 import { makeLocate } from "./camera/locate";
@@ -88,12 +89,12 @@ function Buildings({ renderer, onHover, onSelect }: { renderer: CityRenderer; on
   return <primitive object={renderer.group} onPointerMove={move} onPointerOut={out} onClick={click} onDoubleClick={dblclick} />;
 }
 
-/** Opening shot: tip down from above as the drawing is inked in, then stay put: the drawing holds
+/** Opening shot: straight above the plain motherboard, tipping down as the city rises, then stay put: the drawing holds
  * still and what's on it moves. */
 function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CityStore }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
-  const t = useRef(0);
+  const settled = useRef(false);
   const from = useRef(new THREE.Vector3());
   const to = useRef(new THREE.Vector3());
   const started = useRef(false);
@@ -134,7 +135,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
         camera.position.copy(r.position);
         c.target.copy(r.target);
         c.minDistance = 4;
-        userTookOver.current = true; // the opening shot is over
+        userTookOver.current = settled.current = true; // the opening shot is over
         c.update();
       }
     }
@@ -161,6 +162,12 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
         return;
       }
     }
+    if (started.current && !settled.current && opening.done) {
+      // The end of the opening, or a click that skipped to it.
+      settled.current = true;
+      camera.position.copy(to.current);
+      controls.current?.update();
+    }
     if (!renderer.ready || userTookOver.current) return;
     if (!started.current) {
       // From the south-east, close enough that the whole board and the clouds in front just fit.
@@ -178,7 +185,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
         if (pts.every((p) => ((p) => Math.abs(p.x) < 0.7 && Math.abs(p.y) < 0.93)(p.clone().project(probe)))) break;
       }
       to.current.copy(mid).addScaledVector(dir, dist);
-      from.current.copy(mid).addScaledVector(new THREE.Vector3(0.3, 1.6, 1).normalize(), dist * 1.12);
+      from.current.copy(mid).addScaledVector(new THREE.Vector3(0.03, 1, 0.13).normalize(), dist * 0.98);
       camera.position.copy(reduceMotion ? to.current : from.current);
       if (controls.current) {
         controls.current.target.copy(mid);
@@ -187,10 +194,8 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       }
       started.current = true;
     }
-    if (reduceMotion || t.current >= 1) return;
-    t.current = Math.min(1, t.current + dt / 3.2);
-    const k = t.current * t.current * (3 - 2 * t.current); // smoothstep
-    camera.position.lerpVectors(from.current, to.current, k);
+    if (settled.current) return;
+    camera.position.lerpVectors(from.current, to.current, opening.tilt);
     controls.current?.update();
   });
 
@@ -215,6 +220,29 @@ export function City({ store, onHover, onSelect, selected, labels = true, onCabl
   const ripples = useMemo(() => new Ripples(), []);
   const renderer = useMemo(() => new CityRenderer(store, { reduceMotion, ripples }), [store, ripples]);
   const climate = useMemo(() => new Climate(), [store]);
+  // Played once per city. A click or a key goes straight to the finished drawing.
+  useMemo(() => opening.begin(!!reduceMotion), [store]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const look = () => {
+      root.dataset.opening = String(opening.t < WORDS_S);
+      if (opening.t >= WORDS_S) stop();
+    };
+    const skip = () => {
+      opening.skip();
+      look();
+    };
+    const id = window.setInterval(look, 50);
+    const stop = () => {
+      clearInterval(id);
+      window.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", skip);
+    };
+    window.addEventListener("pointerdown", skip);
+    window.addEventListener("keydown", skip);
+    look();
+    return stop;
+  }, [store]);
   useEffect(() => renderer.setSelected(selected?.kind === "building" ? selected.pid : null), [renderer, selected]);
   // Clicking empty ground closes the panel, unless the pointer was dragging the camera.
   const down = useRef({ x: 0, y: 0 });

@@ -9,7 +9,7 @@ import { DISTRICTS } from "../../app/data/contracts";
 import type { CityStore } from "../../app/data/cityStore";
 import type { CityRenderer } from "./cityRenderer";
 import type { Climate } from "../weather/climate";
-import { BOARD, DOTS, HEAT, INK, INK_GLSL, PAPER, ink, inkMaterial, tone } from "../draw/ink";
+import { BOARD, DOTS, HEAT, INK, INK_GLSL, PAPER, REAL, ink, inkMaterial, tone } from "../draw/ink";
 import { PARTS, PART_LIST } from "../plan/partPlan";
 import { RIPPLES, RIPPLE_LIFE_S, RIPPLE_SPEED, type Ripples } from "../events/ripples";
 import { BOARD_H, DISTRICT_HUE, PART_HUE } from "../draw/theme";
@@ -62,6 +62,10 @@ const boardFragment = /* glsl */ `
   uniform vec4 uRip[${RIPPLES}];
   uniform float uRipKind[${RIPPLES}];
   uniform float uCrack;
+  uniform vec3 uGreen;
+  uniform vec3 uTrace;
+  uniform vec3 uPrint;
+  uniform vec3 uGold;
   varying vec3 vWorld;
   ${INK_GLSL}
   vec2 ihash2(vec2 p) { return vec2(ihash(p), ihash(p + 19.19)); }
@@ -87,6 +91,30 @@ const boardFragment = /* glsl */ `
     return (1.0 - smoothstep(w - aa, w + aa, e)) * step(0.45, ihash(id1 + 3.0));
   }
 
+
+  // The ordinary board of the opening: green, with fine traces under the lacquer, solder points,
+  // and white print round every place the drawing will have.
+  vec3 realBoard(vec2 p, float px) {
+    vec2 g = floor(p / 5.0);
+    float way = ihash(g + 0.5);
+    vec2 f = p - g * 5.0;
+    float s = way < 0.4 ? p.x : way < 0.8 ? p.y : (p.x + p.y) * 0.7071;
+    float some = step(0.35, ihash(vec2(floor(s / 0.625), g.x * 3.0 + g.y)));
+    vec3 c = uGreen * (0.94 + 0.12 * inoise(p * 0.12));
+    c = mix(c, uTrace, strokes(s, 0.625, px, 1.3) * some * 0.85);
+    vec2 v = (fract(p / 1.25) - 0.5) * 1.25;
+    float via = 1.0 - smoothstep(0.1, 0.1 + px * 1.5, length(v));
+    c = mix(c, uGold, via * step(0.9, ihash(floor(p / 1.25) + 9.0)));
+    for (int i = 0; i < ${N}; i++) {
+      vec4 q = uPatch[i];
+      if (q.z <= q.x) continue;
+      vec2 a = min(p - q.xy, q.zw - p) - 0.35;
+      c = mix(c, uPrint, (1.0 - smoothstep(0.7 * uDpr * px, 1.4 * uDpr * px, abs(min(a.x, a.y)))) * 0.8);
+    }
+    vec2 m = min(p - uBoardAt.xy, uBoardAt.zw - p);
+    c = mix(c, uGold, 1.0 - smoothstep(0.5, 0.5 + px, abs(length(m - 1.0) - 0.0)));
+    return mix(c, uGreen * 0.35, 1.0 - smoothstep(0.28, 0.28 + px, length(m - 1.0)));
+  }
 
   void main() {
     vec2 p = vWorld.xz;
@@ -139,6 +167,8 @@ const boardFragment = /* glsl */ `
       float ring = 1.0 - smoothstep(0.8 * pen, 1.7 * pen, abs(d - rad));
       col = mix(col, kind == 1 ? uHeat : uInk, ring * fade * rp.w * 0.8);
     }
+    float d = drawn();
+    if (d < 1.0) col = mix(realBoard(p, px), col, d);
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -153,7 +183,7 @@ export function Ground({ store, renderer, ripples, climate }: { store: CityStore
     const basic = { vertexShader: vertex, toneMapped: false };
     return {
       at,
-      desk: new THREE.ShaderMaterial({ ...basic, fragmentShader: deskFragment, uniforms: { uPaper: PAPER, uDots: DOTS, uInk: INK, uDpr: ink.uDpr, uBoardAt: at } }),
+      desk: new THREE.ShaderMaterial({ ...basic, fragmentShader: deskFragment, uniforms: { uPaper: PAPER, uDots: DOTS, uInk: INK, ...ink, uBoardAt: at } }),
       board: new THREE.ShaderMaterial({
         ...basic,
         fragmentShader: boardFragment,
@@ -168,9 +198,13 @@ export function Ground({ store, renderer, ripples, climate }: { store: CityStore
           uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4()) },
           uRipKind: { value: new Array(RIPPLES).fill(0) },
           uCrack: { value: 0 },
+          uGreen: { value: new THREE.Color(REAL.board) },
+          uTrace: { value: new THREE.Color(REAL.trace) },
+          uPrint: { value: new THREE.Color(REAL.print) },
+          uGold: { value: new THREE.Color(REAL.gold) },
         },
       }),
-      side: inkMaterial(INK, { wash: 0.5 }),
+      side: inkMaterial(INK, { wash: 0.5, real: REAL.board }),
     };
   }, []);
 

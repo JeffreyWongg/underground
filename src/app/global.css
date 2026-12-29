@@ -561,17 +561,6 @@ button:focus-visible {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  animation: labels-in 0.8s ease-out 1.6s backwards;
-}
-@keyframes labels-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .labels {
-    animation: none;
-  }
 }
 .labels svg {
   position: absolute;
@@ -867,4 +856,18 @@ button:focus-visible {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* The words wait until the opening has turned the motherboard into the drawing. */
+.sheet > :is(.heading, .switches, .note, .timeline, .labels, .fixtures) {
+  transition: opacity 0.7s ease-out;
+}
+[data-opening="true"] .sheet > :is(.heading, .switches, .note, .timeline, .labels, .fixtures, .notice) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet > * {
+    transition: none !important;
+  }
 }

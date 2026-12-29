@@ -9,6 +9,7 @@ import { BOARD_MARGIN, CORE, CityLayout, LOT, countsOf, placementOrder, type Lot
 import { STYLES, glowFor, heightFor } from "../draw/styles";
 import { inkMaterial, tone } from "../draw/ink";
 import type { DestSummary } from "../plan/netPlan";
+import { opening } from "../draw/opening";
 import { DISTRICT_HUE } from "../draw/theme";
 import { RippleKind, type Ripples } from "../events/ripples";
 
@@ -53,7 +54,6 @@ interface Slot {
   targetGlow: number;
   appear: number; // 0..1 eased: births rise, deaths sink
   targetAppear: number;
-  delay: number; // seconds before rising (staggered first load)
   crown: number; // which crown variant
   podiumH: number; // podium height when the building is tall enough
   /** 1 when just born (after the first load), fading: its lights come on bright, then settle. */
@@ -66,6 +66,9 @@ const PODIUM_FULL = 2.3;
 /** Crowns fade in on buildings between these heights; stubs stay plain. */
 const CROWN_FROM = 0.55;
 const CROWN_FULL = 1.1;
+
+/** A building lying flat on the plain motherboard. */
+const CHIP_H = 0.22;
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -392,8 +395,6 @@ export class CityRenderer {
       targetGlow: 0,
       appear: 0,
       targetAppear: 1,
-      // First load: districts rise one after another, from downtown outwards.
-      delay: this.firstLoad && !this.reduceMotion ? DISTRICTS.indexOf(p.district) * 0.22 + seed * 0.6 : 0,
       crown: Math.floor(hash01(p.pid * 7 + 3) * style.crowns.length),
       podiumH: 0.4 + 0.25 * hash01(p.pid * 13 + 1),
       flash: 0,
@@ -449,10 +450,6 @@ export class CityRenderer {
       for (let i = 0; i < dm.count; i++) {
         const s = dm.slots[i];
         if (!s) continue;
-        if (s.delay > 0) {
-          s.delay -= dt;
-          continue;
-        }
         s.height += (s.targetHeight - s.height) * a;
         s.glow += (s.targetGlow - s.glow) * a;
         s.appear += (s.targetAppear - s.appear) * appearA;
@@ -477,10 +474,13 @@ export class CityRenderer {
         const jz = quake * 0.07 * Math.cos(time * 53 + s.z * 3);
         const lift = quake * 0.18;
         const grow = 1 + 0.035 * beat;
-        const h = Math.max(0.001, s.height * s.appear * grow);
+        // The opening: a flat chip until the pen has passed.
+        const up = opening.risen(s.x, s.z);
+        const full = s.height * s.appear * grow;
+        const h = Math.max(0.001, up < 1 ? Math.min(full, CHIP_H + (full - CHIP_H) * up) : full);
         // Podium: a wider, low base that grows in as the building gets tall; the shaft slims.
         const tall = podium ? smooth(PODIUM_FROM, PODIUM_FULL, s.height) : 0;
-        const pH = s.podiumH * tall * s.appear;
+        const pH = s.podiumH * tall * s.appear * up;
         const slim = 1 - 0.24 * tall;
         if (podium) {
           const wide = Math.min(1 + 0.18 * tall, (s.spanW * 0.95) / s.fw, (s.spanD * 0.95) / s.fd);
@@ -489,7 +489,7 @@ export class CityRenderer {
         put(shaft, i, s.fw * slim * grow, Math.max(0.001, h - pH), s.fd * slim * grow, s.x + jx, pH + lift, s.z + jz);
         // Crown: real size, sitting on the roof; only its own variant is visible.
         // Square on the shorter side, so a spire on a long hall keeps its proportions.
-        const c = smooth(CROWN_FROM, CROWN_FULL, s.height) * s.appear;
+        const c = smooth(CROWN_FROM, CROWN_FULL, s.height) * s.appear * up;
         const cw = Math.min(s.fw, s.fd) * slim;
         for (let k = 0; k < crowns.length; k++) {
           const on = k === s.crown && c > 0.001;

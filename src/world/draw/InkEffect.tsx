@@ -1,21 +1,23 @@
 // The outlines. One pass over the finished picture finds every edge from the depth buffer and
 // draws it in ink, a little wobbly and twice over, like a pen going round a shape. In a
 // perspective view the depth buffer is perfectly straight across any flat face, so whatever bends
-// it is a real edge: the outline of a thing, or a corner where two faces meet. Also the opening:
-// the drawing is inked in from corner to corner, then coloured.
+// it is a real edge: the outline of a thing, or a corner where two faces meet. Also the
+// opening's pen: it leaves ink on bare paper, and the colour follows close behind.
 
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import { INK, PAPER, ink } from "./ink";
+import { opening } from "./opening";
 
 const fragment = /* glsl */ `
   uniform vec3 uInk;
   uniform vec3 uPaper;
   uniform float uDpr;
   uniform float uFov; // tan(half the vertical field of view)
-  uniform float uDrawn; // 0..1 the opening
+  uniform float uPen; // the opening (opening.ts)
+  uniform float uShown; // 0..1 the first picture coming up out of blank paper
 
   float ehash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float enoise(vec2 p) {
@@ -55,12 +57,18 @@ const fragment = /* glsl */ `
     // Ink isn't even.
     line *= 0.82 + 0.18 * enoise(css / 9.0);
 
-    // The opening sweeps from the top left; ink first, colour close behind.
-    float at = (uv.x + (1.0 - uv.y)) * 0.5 + (enoise(css / 60.0) - 0.5) * 0.18;
-    float inked = smoothstep(at - 0.04, at + 0.04, uDrawn * 1.7);
-    float painted = smoothstep(at - 0.12, at + 0.12, uDrawn * 1.7 - 0.45);
-    vec3 col = mix(uPaper, inputColor.rgb, painted);
-    outputColor = vec4(mix(col, uInk, line * inked), 1.0);
+    vec3 col = inputColor.rgb;
+    if (uPen < 2.0) {
+      // The same edge as drawn() in ink.ts.
+      float at = (uv.x + 1.0 - uv.y) * 0.5 + (enoise(uv * vec2(26.0, 16.0)) - 0.5) * 0.012;
+      float inked = smoothstep(at - 0.0015, at + 0.0015, uPen);
+      float painted = smoothstep(at + 0.05, at + 0.15, uPen);
+      col = mix(col, uPaper, inked * (1.0 - painted));
+      line *= mix(0.3, 1.0, inked); // a real board has shadows, not outlines
+      // The pen itself: one line across the page.
+      line = max(line, 0.8 * (1.0 - smoothstep(0.0005, 0.0013, abs(uPen - at))));
+    }
+    outputColor = vec4(mix(uPaper, mix(col, uInk, line), uShown), 1.0);
   }
 `;
 
@@ -74,7 +82,8 @@ class InkLines extends Effect {
         ["uPaper", new THREE.Uniform(PAPER.value)],
         ["uDpr", new THREE.Uniform(1)],
         ["uFov", new THREE.Uniform(0.3)],
-        ["uDrawn", new THREE.Uniform(0)],
+        ["uPen", new THREE.Uniform(9)],
+        ["uShown", new THREE.Uniform(0)],
       ]),
     });
   }
@@ -89,9 +98,11 @@ export function InkEffect({ ready, reduceMotion }: { ready: () => boolean; reduc
     const u = effect.uniforms;
     u.get("uDpr")!.value = ink.uDpr.value = gl.getPixelRatio();
     u.get("uFov")!.value = Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov) / 2);
-    const d = u.get("uDrawn")!;
-    if (reduceMotion) d.value = 1;
-    else if (ready()) d.value = Math.min(1, d.value + Math.min(dt, 0.05) / 2.6);
+    gl.getDrawingBufferSize(ink.uView.value);
+    if (ready()) opening.advance(Math.min(dt, 0.05), camera);
+    u.get("uPen")!.value = ink.uPen.value;
+    const shown = u.get("uShown")!;
+    if (ready()) shown.value = reduceMotion ? 1 : Math.min(1, shown.value + Math.min(dt, 0.05) / 0.6);
   });
   return <primitive object={effect} dispose={null} />;
 }
