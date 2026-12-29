@@ -128,7 +128,7 @@ Tauri commands; each returns JSON or an error string.
 | `create_watch` | `{ "label": "...", "rule": {...}, "cooldown_s": 900 }` | the stored watch, or an error saying why the rule isn't supported |
 | `list_watches` | none | `[ watch ]` |
 | `remove_watch` | `{ "watch_id": "w2" }` | `{ "ok": true }` |
-| `history_range` | none | `{ "from_unix_ms": ..., "to_unix_ms": ..., "events": [ city_event ] }` |
+| `history_range` | none | `{ "from_unix_ms": ..., "to_unix_ms": ..., "saved": [ [from, to] ], "events": [ city_event ] }`: `saved` is the stretches there is something for, between them the Mac slept or the app was closed; `null` and empty when nothing is saved yet |
 | `history_frame` | `{ "at_unix_ms": ... }` | `{ "at_unix_ms": ..., "processes": [...], "vitals": {...}, "connections": {...} }` (nearest stored frame) |
 | `history_frames` | `{ "from_unix_ms": ..., "to_unix_ms": ..., "max_frames": 600 }` | `[ frame ]`, evenly spaced (for the timelapse) |
 | `save_screenshot` | `{ "png_base64": "...", "labels": false }` | `{ "path": "..." }` |

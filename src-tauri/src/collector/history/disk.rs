@@ -64,6 +64,15 @@ pub fn starts(dir: &Path) -> Vec<u64> {
     v
 }
 
+/// From when to when each file has something. A file's end is when it was last written to.
+pub fn spans(dir: &Path) -> Vec<(u64, u64)> {
+    let end = |s: u64| {
+        let t = frames_path(dir, s).metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+        Some((t.as_millis() as u64).clamp(s, s + CHUNK_MS))
+    };
+    starts(dir).into_iter().map(|s| (s, end(s).unwrap_or(s))).collect()
+}
+
 /// The lines of one file, up to the first that can't be read (a crash while writing).
 pub fn lines(dir: &Path, start: u64) -> Vec<Line> {
     let text = fs::read(frames_path(dir, start)).unwrap_or_default();

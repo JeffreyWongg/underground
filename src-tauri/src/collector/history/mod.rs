@@ -28,11 +28,14 @@ const GAP_MS: u64 = 30_000;
 pub struct Range {
     pub from_unix_ms: Option<u64>,
     pub to_unix_ms: Option<u64>,
+    /// The stretches that were saved; between them the Mac slept or the app was closed.
+    pub saved: Vec<(u64, u64)>,
     pub events: Vec<CityEvent>,
 }
 
 struct Stretch {
     start: u64,
+    last: u64,
     /// JSON text: a tenth of the memory the parsed lines would take.
     lines: Vec<String>,
 }
@@ -66,10 +69,11 @@ impl History {
         let key = r.stretches.back().is_none_or(|s| at < r.state.at || at - s.start >= STRETCH_MS || at - r.state.at > GAP_MS);
         let line = r.state.advance(at, key, &l.records, l.vitals.as_ref(), l.connections.as_ref());
         if key {
-            r.stretches.push_back(Stretch { start: at, lines: Vec::new() });
+            r.stretches.push_back(Stretch { start: at, last: at, lines: Vec::new() });
         }
         if let (Ok(text), Some(s)) = (serde_json::to_string(&line), r.stretches.back_mut()) {
             s.lines.push(text);
+            s.last = at;
         }
         while r.stretches.get(1).is_some_and(|s| s.start + MEMORY_MS < at) {
             r.stretches.pop_front();
@@ -82,9 +86,19 @@ impl History {
 
     pub fn range(&self) -> Range {
         let r = self.recent();
-        let on_disk = self.dir.as_deref().and_then(|d| disk::starts(d).first().copied());
-        let from = on_disk.into_iter().chain(r.stretches.front().map(|s| s.start)).min();
-        Range { from_unix_ms: from, to_unix_ms: from.map(|f| r.state.at.max(f)), events: r.events.iter().cloned().collect() }
+        let mut all = self.dir.as_deref().map(disk::spans).unwrap_or_default();
+        let ends = r.stretches.iter().skip(1).map(|s| s.start).chain([r.state.at]);
+        // A stretch in memory runs until the next one, unless that came much later.
+        all.extend(r.stretches.iter().zip(ends).map(|(s, end)| (s.start, if end - s.start > STRETCH_MS + GAP_MS { s.last } else { end })));
+        all.sort_unstable();
+        let mut saved: Vec<(u64, u64)> = Vec::new();
+        for (from, to) in all {
+            match saved.last_mut() {
+                Some(l) if from <= l.1 + GAP_MS => l.1 = l.1.max(to),
+                _ => saved.push((from, to)),
+            }
+        }
+        Range { from_unix_ms: saved.first().map(|s| s.0), to_unix_ms: saved.last().map(|s| s.1), saved, events: r.events.iter().cloned().collect() }
     }
 
     /// The saved moment nearest to `at`.
@@ -301,12 +315,21 @@ mod tests {
     fn a_new_launch_still_has_the_old_one() {
         let dir = temp("relaunch");
         let r = half_hour(&dir).range();
-        assert_eq!((r.from_unix_ms, r.to_unix_ms), (Some(T0), Some(T0 + 1_800_000)));
+        assert_eq!(r.from_unix_ms, Some(T0));
         assert_eq!(r.events.iter().map(|e| e.event_id.as_str()).collect::<Vec<_>>(), ["e0", "e1200", "e1800"]);
         let h = History::new(Some(dir.clone()));
         assert_eq!(h.range().events.len(), 3);
         assert_eq!(seen(&h.frame(T0 + 1_795_000).unwrap()), (1795, 1 << 29));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_sleep_splits_what_was_saved() {
+        let h = History::new(None);
+        for s in (0..=300u64).filter(|s| !(100..200).contains(s)) {
+            h.note(T0 + s * 1000, &latest(1), &[]);
+        }
+        assert_eq!(h.range().saved, vec![(T0, T0 + 99_000), (T0 + 200_000, T0 + 300_000)]);
     }
 
     #[test]
