@@ -10,7 +10,7 @@ An engineer's notebook that came alive. Your Mac's parts drawn as places, apps a
 
 ## Colors
 
-Everything has two values: day (ink on paper) and night (chalk on blueprint). They blend as the battery drains.
+Everything has two values: day (ink on paper) and night (chalk on blueprint). It's always one or the other: night falls at 20% battery off the charger, and the change passes in about two seconds, because halfway between the two is a muddy grey.
 
 | Role | Day | Night | Use |
 |---|---|---|---|
