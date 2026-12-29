@@ -11,6 +11,7 @@ import type { Selection } from "../app/data/selection";
 import { setNoticesOn, useNoticesOn } from "../app/data/settings";
 import { cameraBus } from "../world/camera/camera";
 import { formatBytes } from "./format";
+import { clockLabel } from "./timelinePlan";
 import { useEvery } from "./useEvery";
 
 const LINES = 5;
@@ -24,11 +25,13 @@ export function Heading({ store }: { store: CityStore }) {
   const busy = (cpu / 100).toFixed(1);
   const memory = v?.memory_used_bytes != null && v.memory_total_bytes ? ` and ${formatBytes(v.memory_used_bytes)} of ${Math.round(v.memory_total_bytes / 1024 ** 3)} GB of memory` : "";
   const pressure = store.memoryPressure;
+  const past = store.pastAt;
   return (
     <header className="heading">
       <h1>underground</h1>
+      {past != null && <p className="then">{clockLabel(past, Date.now())}</p>}
       <p>
-        {store.processes.size.toLocaleString()} processes are using {busy}
+        {store.processes.size.toLocaleString()} processes {past == null ? "are" : "were"} using {busy}
         {cores ? ` of ${cores}` : ""} cores{memory}.
         {pressure !== "normal" && <strong className={pressure}> {pressure === "warn" ? "Memory is getting tight." : "Memory is nearly full."}</strong>}
       </p>

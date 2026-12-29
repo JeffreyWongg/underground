@@ -8,11 +8,14 @@ import type { CableHit } from "../world/board/Cables";
 import { cameraBus } from "../world/camera/camera";
 import { InspectPanel } from "../ui/InspectPanel";
 import { NoticeCard } from "../ui/NoticeCard";
+import { Timeline } from "../ui/Timeline";
 import { WatchesPanel } from "../ui/WatchesPanel";
 import type { Selection } from "./data/selection";
 import { CityStore } from "./data/cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./dev/fixturePlayer";
 import { canGoLive, connectLive } from "./data/liveSource";
+import { macHistory, Rewind } from "./data/rewind";
+import { fakeDay } from "./dev/fakeDay";
 import { perfMode, runPerf } from "./dev/perfRun";
 
 /** Where the city's data comes from: the real Mac, or a fixture (dev). */
@@ -23,15 +26,30 @@ type Source = "live" | FixtureName;
 const envFixture = import.meta.env.VITE_FIXTURE as string | undefined;
 const START: Source = envFixture && envFixture in FIXTURES ? (envFixture as FixtureName) : canGoLive() ? "live" : "calm";
 
+/** A past moment is taken as it is, not averaged with where the city was before. */
+const JUMP_S = 60;
+
 export function App() {
   const [source, setSource] = useState<Source>(START);
   // A fresh store per source: switching is a full resync, like a new snapshot.
   const store = useMemo(() => new CityStore(), [source]);
   useEffect(() => (source === "live" ? connectLive(store) : playFixture(store, source)), [store, source]);
 
+  // The past: this Mac's own, or a made-up day in a plain browser.
+  const rewind = useMemo(() => {
+    const mac = source === "live" ? macHistory() : null;
+    const made = mac ? null : fakeDay();
+    return new Rewind(store, mac ?? { range: async () => (await made!).range(), frame: async (t) => (await made!).frame(t), frames: async (a, b, n) => (await made!).frames(a, b, n) });
+  }, [store, source]);
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    setPast(false);
+    return rewind.subscribe(() => setPast(rewind.at != null));
+  }, [rewind]);
+
   const busiest = useMemo(() => new Busiest(), [store]);
   useEffect(() => {
-    const id = window.setInterval(() => busiest.update(store.processes, 0.5), 500);
+    const id = window.setInterval(() => busiest.update(store.processes, store.pastAt == null ? 0.5 : JUMP_S), 500);
     return () => clearInterval(id);
   }, [store, busiest]);
 
@@ -105,7 +123,9 @@ export function App() {
         <BusiestNote store={store} busiest={busiest} selected={selected} onSelect={setSelected} />
         {/* An open panel needs its corner. */}
         {!selected && !watching && <JustNow store={store} onSelect={setSelected} />}
-        <NoticeCard key={`notice-${source}`} store={store} />
+        <Timeline key={`timeline-${source}`} store={store} rewind={rewind} />
+        {/* Notices are about now; they wait until you're back. */}
+        {!past && <NoticeCard key={`notice-${source}`} store={store} />}
         <InspectPanel store={store} selected={selected} onClose={close} />
         {watching && !selected && <WatchesPanel key={`watches-${source}`} store={store} onClose={closeWatches} />}
         {import.meta.env.DEV && (

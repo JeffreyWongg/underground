@@ -720,3 +720,131 @@ button:focus-visible {
   height: 13px;
   background: var(--ink);
 }
+
+/* The timeline: a ruler between the two corner notes. */
+.timeline {
+  position: absolute;
+  left: 296px;
+  right: 296px;
+  bottom: 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 860px;
+  margin: 0 auto;
+}
+.timeline button {
+  flex: none;
+  height: 28px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.timeline-play {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+  border: 1.5px solid var(--ink) !important;
+  border-radius: 50%;
+  background: var(--surface) !important;
+}
+.timeline-play path {
+  fill: var(--ink);
+}
+.timeline-now {
+  width: 84px;
+  padding: 0;
+  text-align: left;
+}
+.timeline-now:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.timeline.past .timeline-now {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.timeline-bar {
+  position: relative;
+  flex: 1;
+  height: 44px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.timeline-bar > * {
+  position: absolute;
+  pointer-events: none;
+}
+/* Pencilled all along, inked where something was saved. */
+.timeline-bar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14px;
+  border-top: 1.5px dashed var(--line);
+}
+.timeline-saved {
+  top: 13px;
+  height: 3px;
+  min-width: 3px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+.timeline-hour {
+  top: 24px;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.timeline-mark {
+  top: 8px;
+  width: 3px;
+  height: 13px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--hue-dev);
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.timeline-mark.crash,
+.timeline-mark.disk_low {
+  background: var(--alarm);
+}
+.timeline-mark.memory_pressure_changed,
+.timeline-mark.spike {
+  background: var(--heat);
+}
+.timeline-handle {
+  top: 5px;
+  width: 15px;
+  height: 19px;
+  box-sizing: border-box;
+  margin-left: -7.5px;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 4px 6px 5px 6px;
+}
+.timeline.past .timeline-handle {
+  background: var(--ink);
+}
+.timeline-tip {
+  bottom: 44px;
+  padding: 3px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  transform: translateX(-50%);
+}
+.heading .then {
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
