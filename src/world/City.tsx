@@ -19,6 +19,7 @@ import { PerfProbe } from "../app/dev/PerfProbe";
 import { ConstructionSites } from "./events/ConstructionSites";
 import { Crashes, crashSites } from "./events/Crashes";
 import { Compounds } from "./events/Compounds";
+import { PictureTaker } from "./camera/picture";
 import { Ripples } from "./events/ripples";
 import { SpikeBeacons } from "./events/SpikeBeacons";
 import { Climate } from "./weather/climate";
@@ -257,6 +258,7 @@ export function City({ store, onHover, onSelect, selected, labels = true, onCabl
         <InkEffect ready={() => renderer.ready} reduceMotion={!!reduceMotion} />
         <SMAA />
       </EffectComposer>
+      <PictureTaker />
     </Canvas>
     {labels && <Labels store={store} renderer={renderer} els={els} busiest={busiest} onOpen={open} picked={selected?.kind === "building" ? selected.pid : null} />}
     </>

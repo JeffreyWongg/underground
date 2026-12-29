@@ -15,6 +15,7 @@ import { CityStore } from "./data/cityStore";
 import { FIXTURES, playFixture, type FixtureName } from "./dev/fixturePlayer";
 import { canGoLive, connectLive } from "./data/liveSource";
 import { macHistory, Rewind } from "./data/rewind";
+import { drawPicture } from "./data/picture";
 import { fakeDay } from "./dev/fakeDay";
 import { perfMode, runPerf } from "./dev/perfRun";
 
@@ -90,6 +91,10 @@ export function App() {
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as { __source: typeof setSource }).__source = setSource;
     if (import.meta.env.DEV) (window as unknown as { __select: typeof setSelected }).__select = setSelected;
+  }, []);
+  // Dev: window.__picture(labels) gives the picture as a data URL.
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __picture: (l: boolean) => Promise<string> }).__picture = async (l) => (await drawPicture(l)).toDataURL();
   }, []);
   // Dev: window.__notice({...}) shows a notice as if Rust had sent it.
   useEffect(() => {

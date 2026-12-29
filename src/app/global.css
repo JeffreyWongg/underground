@@ -848,3 +848,23 @@ button:focus-visible {
   font-weight: 600;
   margin-bottom: 2px;
 }
+
+.picture-said {
+  position: absolute;
+  right: 0;
+  top: 40px;
+  width: 250px;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 5px 9px 6px 10px / 9px 5px 10px 6px;
+}
+.picture-said button {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

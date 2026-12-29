@@ -11,6 +11,7 @@ import type { Selection } from "../app/data/selection";
 import { setNoticesOn, useNoticesOn } from "../app/data/settings";
 import { cameraBus } from "../world/camera/camera";
 import { formatBytes } from "./format";
+import { PictureButton } from "./PictureButton";
 import { clockLabel } from "./timelinePlan";
 import { useEvery } from "./useEvery";
 
@@ -53,6 +54,7 @@ export function Switches({ labels, onLabels, watching, onWatches }: { labels: bo
       <button aria-pressed={watching} onClick={onWatches}>
         Watches
       </button>
+      <PictureButton labelsShown={labels} />
     </nav>
   );
 }
