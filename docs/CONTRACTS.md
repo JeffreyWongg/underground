@@ -1,6 +1,6 @@
 # How the parts talk (Underground)
 
-Jeffrey owns this file. To change it: post the proposed change on the board addressed `to:jeffrey` (with his GitHub handle so he gets notified, see AGENTS.md), wait for his OK (on the board or in chat), update this file in its own commit, then post `to:all contract changed: <what>`. Don't build against a change before it's approved.
+The data formats between the Rust side, which reads the Mac, and the city that draws it.
 
 Field names are snake_case on both sides (the frontend reads the same names; no camelCase conversion). Units are always in the field name or written next to it. Any value the OS won't give us is `null`, never a guess.
 
@@ -162,7 +162,7 @@ A watch is plain data the rule engine evaluates every tick. The user makes it wi
 ```
 - `target`: `building | destination | event | district`; `id` is a PID, a `destination_id`, an `event_id` or a district name.
 
-## Fixtures (for the world lane before the collector exists)
+## Fixtures
 
 `src/world/fixtures/` holds JSON files in exactly these shapes:
 - `snapshot-small.json` (about 150 processes across all districts, with a terminal and a container), `snapshot-large.json` (about 1,000).
@@ -171,6 +171,5 @@ A watch is plain data the rule engine evaluates every tick. The user makes it wi
 - `crash.json`: a building, then `crash` and its exit.
 - `roads-busy.json`: `connections` with 8–12 destinations.
 - `weather.json`: `vitals` with heat, a draining battery, memory pressure and a filling disk.
-- `day-history.json`: a fake 24 hours of frames and events for the timelapse.
 
-The world lane may generate these with a script in the same folder. When the collector lands, record real sessions in the same format as `recorded-*.json` (reviewed for anything personal before committing).
+`generate.mjs` in the same folder makes them. Real sessions are recorded in the same format as `recorded-*.json` (reviewed for anything personal before committing).
