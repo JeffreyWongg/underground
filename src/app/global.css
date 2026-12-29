@@ -902,3 +902,14 @@ button:focus-visible {
   font-weight: 600;
   color: var(--alarm);
 }
+/* Over the drawing, the timeline becomes a card like the corner notes. */
+[data-close="true"] .timeline {
+  bottom: 18px;
+  padding: 9px 14px 4px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  border-radius: 5px 9px 6px 10px / 9px 5px 10px 6px;
+}
+[data-close="true"] .timeline-card {
+  bottom: 70px;
+}
