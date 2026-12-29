@@ -1,4 +1,4 @@
-// One architecture per district (PLAN.md Part 2, "The city grammar").
+// One architecture per district.
 //
 // A building is put together from parts so its details keep their real proportions:
 // - body: sits on y = 0, 1 unit tall, 1x1 footprint; the only part that stretches with memory.

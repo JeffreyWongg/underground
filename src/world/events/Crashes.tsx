@@ -1,4 +1,4 @@
-// Crashes (PLAN.md Part 2, "Crash"): when an app crashes, its building collapses into dust. The
+// Crashes: when an app crashes, its building collapses into dust. The
 // tower drops into itself with a shudder, chunks break off as the collapse passes them and land
 // in a pile, and a cloud of dust rolls out and settles. The rubble stays on the lot (still warm:
 // a few chunks glow and cool) and an Alarm ring marks the spot while it's fresh. After a few

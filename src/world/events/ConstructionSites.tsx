@@ -1,4 +1,4 @@
-// Construction sites (PLAN.md Part 2, "Build running"): while a build runs, its building wears
+// Construction sites: while a build runs, its building wears
 // scaffolding and a tower crane works beside it. When the build finishes the scaffolding comes
 // down and the crane lowers away; a build that failed (when macOS tells us, which is rare) leaves
 // a small Alarm flag for a while. Short builds stay up long enough to be seen.

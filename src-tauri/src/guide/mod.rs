@@ -1,5 +1,4 @@
-//! The guide (PLAN.md Part 3): why chains and notices from rules and templates, no LLM.
-//! Lane: guide.
+//! The guide: why chains and notices from rules and templates, no LLM.
 
 pub mod notices;
 pub mod scenes;

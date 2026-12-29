@@ -1,4 +1,4 @@
-//! The `connections` stream (CONTRACTS.md): every remote socket, its
+//! The `connections` stream (docs/CONTRACTS.md): every remote socket, its
 //! destination (DB-IP Lite, offline) and its traffic (nettop, every 2 s).
 //!
 //! Sockets come from `proc_pidfdinfo` for our own user's processes. For the
@@ -45,7 +45,7 @@ pub struct Connections {
 
 type Key = (u32, &'static str, IpAddr, u16);
 
-/// The home city until settings can change it (CONTRACTS.md: default Toronto).
+/// The home city until settings can change it (docs/CONTRACTS.md: default Toronto).
 pub const HOME: (f32, f32) = (43.65, -79.38);
 
 /// Initial great-circle bearing from `from` to `to` (degrees latitude, longitude), 0-360.

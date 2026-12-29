@@ -1,4 +1,4 @@
-// TypeScript shapes of CONTRACTS.md. Field names match the Rust side exactly (snake_case).
+// TypeScript shapes of docs/CONTRACTS.md. Field names match the Rust side exactly (snake_case).
 
 export type District = "browser" | "dev" | "creative" | "communication" | "media" | "system" | "other";
 export const DISTRICTS: District[] = ["system", "browser", "dev", "creative", "communication", "media", "other"];
@@ -105,7 +105,7 @@ export interface Connections {
   connections: Connection[];
 }
 
-/** `process_details` command result (CONTRACTS.md, "Commands"). */
+/** `process_details` command result (docs/CONTRACTS.md, "Commands"). */
 export interface ProcessDetails extends ProcessRecord {
   children: number[];
   /** Open file descriptors; null when macOS won't say. */
@@ -115,7 +115,7 @@ export interface ProcessDetails extends ProcessRecord {
   recent_events: CityEvent[];
 }
 
-/** One stop of a why chain (CONTRACTS.md "Why chains"). */
+/** One stop of a why chain (docs/CONTRACTS.md "Why chains"). */
 export interface WhyStop {
   target: "building" | "destination" | "event" | "district";
   /** A PID for buildings; a destination_id, event_id or district name otherwise. */
@@ -127,7 +127,7 @@ export interface WhyChain {
   stops: WhyStop[];
 }
 
-/** CONTRACTS.md `notice`: the city speaking up on its own. */
+/** docs/CONTRACTS.md `notice`: the city speaking up on its own. */
 export interface Notice {
   notice_id: string;
   at_unix_ms: number;
@@ -138,7 +138,7 @@ export interface Notice {
   severity: "info" | "warn" | "serious";
 }
 
-/** CONTRACTS.md "Watches": a rule the engine checks every tick. */
+/** docs/CONTRACTS.md "Watches": a rule the engine checks every tick. */
 export interface WatchRule {
   metric:
     | "upload_bytes_total"

@@ -15,7 +15,7 @@ use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Destination {
-    /// `AS<number>`, else `CC:<country>`, else `local` or `unknown` (CONTRACTS.md).
+    /// `AS<number>`, else `CC:<country>`, else `local` or `unknown` (docs/CONTRACTS.md).
     pub destination_id: String,
     pub org: Option<String>,
     pub country_code: Option<String>,

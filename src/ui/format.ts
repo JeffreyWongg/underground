@@ -1,4 +1,4 @@
-// Numbers with units people know (DESIGN-RULES "Words").
+// Numbers with units people know.
 
 export function formatBytes(b: number | null): string {
   if (b == null) return "unknown";

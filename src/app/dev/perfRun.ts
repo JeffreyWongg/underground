@@ -1,4 +1,4 @@
-// Dev-only performance run (M1 step 6, the perf-check skill). Started by running the app with
+// Dev-only performance run. Started by running the app with
 // UNDERGROUND_PERF=1. It plays each source in turn, lets the city settle, then records every
 // frame time and the tick-to-frame delay for a fixed window, and prints the results through the
 // `perf_report` command (they appear on the app's stderr). Nothing here runs in a normal launch.

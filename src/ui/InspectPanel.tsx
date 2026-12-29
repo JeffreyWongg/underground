@@ -1,4 +1,4 @@
-// Inspect panel (PLAN.md Part 4): slides in from the right when a building, a crash's rubble or a
+// Inspect panel: slides in from the right when a building, a crash's rubble or a
 // Docker compound is clicked, and explains it with live numbers. A building's panel also says if
 // it's building something or working unusually hard. Esc, the close button or a click on empty
 // ground closes it.

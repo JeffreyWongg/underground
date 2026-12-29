@@ -1,9 +1,8 @@
-//! Reads the system (PLAN.md Part 1). Lane: collector.
+//! Reads the system.
 //!
 //! v1 reads processes from libproc (`procs.rs`) 5 times a second and turns them into the
-//! CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds, crashes, spikes, Docker
-//! containers). It never reads
-//! environment variables, and reads command-line arguments only where `builds.rs` says (a few, for
+//! docs/CONTRACTS.md `snapshot` and `delta`, plus `city_event`s (builds, crashes, spikes, Docker
+//! containers). It never reads environment variables, and reads command-line arguments only where `builds.rs` says (a few, for
 //! JavaScript tools, to tell `npm install` from `npm run dev`; never kept or sent).
 
 /// What's running: reading processes, sorting them into districts, and finding what changed.
@@ -59,7 +58,7 @@ use processes::terminals;
 use sensors::vitals;
 use record::{CityEvent, Delta, District, EventKind, FeatureOff, Kind, ProcessRecord, Snapshot, Vitals};
 
-/// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.
+/// One tick every 200 ms (5 Hz).
 pub const TICK: Duration = Duration::from_millis(200);
 
 pub fn now_ms() -> u64 {
@@ -502,7 +501,7 @@ fn build_records(raws: &[Raw]) -> HashMap<u32, ProcessRecord> {
                 district,
                 group_id: group,
                 terminal_id: terminal.get(&r.pid).copied(),
-                container_id: None, // M2 (Docker step)
+                container_id: None,
                 cpu_percent: r.cpu_percent.map(|c| (c * 10.0).round() / 10.0),
                 memory_bytes: r.memory_bytes,
                 threads: r.threads,

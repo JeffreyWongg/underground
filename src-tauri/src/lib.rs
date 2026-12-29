@@ -21,7 +21,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .setup(|app| {
-            // The collector runs on its own thread and pushes CONTRACTS.md events to the webview.
+            // The collector runs on its own thread and pushes docs/CONTRACTS.md events to the webview.
             let handle = app.handle().clone();
             let (to_guide, events) = mpsc::channel::<ForGuide>();
             let collector = collector::spawn(move |out| {

@@ -1,4 +1,4 @@
-//! Tauri commands from CONTRACTS.md ("Commands"). Lane: shell.
+//! Tauri commands from docs/CONTRACTS.md ("Commands").
 
 use std::sync::{Arc, Mutex};
 
@@ -16,7 +16,7 @@ pub fn resync(collector: State<'_, collector::Handle>) {
     collector.resync();
 }
 
-/// Dev-only: true when the app was started with UNDERGROUND_PERF=1 (the perf-check skill).
+/// Dev-only: true when the app was started with UNDERGROUND_PERF=1.
 #[tauri::command]
 pub fn perf_mode() -> bool {
     std::env::var("UNDERGROUND_PERF").is_ok_and(|v| v == "1")
@@ -29,7 +29,7 @@ pub fn perf_report(text: String) {
 }
 
 /// `process_details`: the newest record for `pid` plus its children, open file count and recent
-/// city events (CONTRACTS.md, "Commands"). An error if the process isn't running.
+/// city events (docs/CONTRACTS.md, "Commands"). An error if the process isn't running.
 #[tauri::command]
 pub fn process_details(
     collector: State<'_, collector::Handle>,
@@ -39,7 +39,7 @@ pub fn process_details(
 }
 
 /// `why_chain`: the stops that explain a building or a city event, nearest cause first
-/// (CONTRACTS.md, "Why chains"). An empty list when nothing is known about it.
+/// (docs/CONTRACTS.md, "Why chains"). An empty list when nothing is known about it.
 #[tauri::command]
 pub fn why_chain(collector: State<'_, collector::Handle>, target: String, id: serde_json::Value) -> Result<why::WhyChain, String> {
     let t = match (target.as_str(), &id) {

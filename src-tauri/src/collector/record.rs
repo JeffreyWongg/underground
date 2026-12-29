@@ -1,4 +1,4 @@
-//! CONTRACTS.md shapes the collector emits. Field names are the contract's (snake_case).
+//! docs/CONTRACTS.md shapes the collector emits. Field names are the contract's (snake_case).
 //! Never in here: command-line arguments, environment variables.
 
 use serde::Serialize;
@@ -93,7 +93,7 @@ impl Delta {
     }
 }
 
-/// CONTRACTS.md `city_event`: the common envelope, then the type's own fields.
+/// docs/CONTRACTS.md `city_event`: the common envelope, then the type's own fields.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CityEvent {
     pub event_id: String,
@@ -119,7 +119,7 @@ pub enum EventKind {
     BatteryChanged { battery_percent: f32, on_charger: bool },
 }
 
-/// CONTRACTS.md `feature_off`: something can't run.
+/// docs/CONTRACTS.md `feature_off`: something can't run.
 #[derive(Debug, Clone, Serialize)]
 pub struct FeatureOff {
     pub feature: &'static str,
@@ -190,8 +190,8 @@ impl CityEvent {
     }
 }
 
-/// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, fans, power:
-/// SMC and IOReport, later in M3) are `null`; the world already falls back when they are.
+/// docs/CONTRACTS.md `vitals`, about once a second. Whatever this Mac won't say is `null`, and the
+/// city falls back.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Vitals {
     pub at_unix_ms: u64,

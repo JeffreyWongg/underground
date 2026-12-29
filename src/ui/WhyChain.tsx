@@ -1,4 +1,4 @@
-// "Why?" in the inspect panel (PLAN.md Part 3): asks the guide for the chain of cause, flies the
+// "Why?" in the inspect panel: asks the guide for the chain of cause, flies the
 // camera through its stops one by one and lists them here, the current one lit.
 
 import { useEffect, useRef, useState } from "react";

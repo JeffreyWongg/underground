@@ -1,4 +1,4 @@
-// The city's climate from the machine's vitals (PLAN.md Part 2): battery is daylight, temperature
+// The city's climate from the machine's vitals: battery is daylight, temperature
 // is heat haze, memory pressure is water in the streets, a nearly full disk cracks the ground.
 // `climateFrom` gives where each should head; `Climate` eases toward it every frame, slowly, so
 // the sun sets and water creeps rather than jumps.

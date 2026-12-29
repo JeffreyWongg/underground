@@ -5,8 +5,8 @@
 //! the core's load. Call pattern and buffer release (`vm_deallocate`) as in sysinfo 0.40.5
 //! (`unix/apple/cpu.rs`). Kinds: `hw.perflevel0.logicalcpu` (performance) and
 //! `hw.perflevel1.logicalcpu` (efficiency) sysctls. Which core numbers are which was checked on
-//! Jeffrey's M2 by running busy loops at background priority (which macOS keeps on efficiency
-//! cores): see `kinds_for` and the log in BUILD.md.
+//! an M2 by running busy loops at background priority (which macOS keeps on efficiency
+//! cores): see `kinds_for`.
 
 use std::ffi::{CString, c_int, c_void};
 use std::mem;
@@ -37,7 +37,7 @@ fn sysctl_u32(name: &str) -> Option<u32> {
 }
 
 /// Kinds in macOS's core order. On Apple Silicon the efficiency cores come first (verified on
-/// Jeffrey's M2: background-priority busy loops loaded cores 0-3 only). Without perflevel sysctls
+/// an M2: background-priority busy loops loaded cores 0-3 only). Without perflevel sysctls
 /// (Intel Macs) every core is a performance core.
 pub fn kinds_for(n: usize, performance: Option<u32>, efficiency: Option<u32>) -> Vec<CoreKind> {
     match (performance, efficiency) {

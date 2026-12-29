@@ -1,4 +1,4 @@
-//! Machine-wide vitals (PLAN.md Part 1, "Vitals") that need no special rights: memory used and
+//! Machine-wide vitals that need no special rights: memory used and
 //! pressure, free disk space, battery. Temperatures, fans and power (SMC, IOReport) come later.
 //!
 //! Checked against Stats by exelban (Modules/RAM/readers.swift, Modules/Battery/readers.swift):
@@ -167,7 +167,7 @@ fn battery() -> Option<(f32, bool)> {
 }
 
 /// Temperatures, fans and power, read on their own thread every `SENSOR_POLL`: one SMC read of
-/// every sensor took 8-12 ms and one IOReport sample 2-5 ms on Jeffrey's Mac, too slow for the
+/// every sensor took 8-12 ms and one IOReport sample 2-5 ms on a MacBook Air M2, too slow for the
 /// 5 Hz tick.
 pub const SENSOR_POLL: std::time::Duration = std::time::Duration::from_secs(2);
 

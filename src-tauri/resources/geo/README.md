@@ -1,6 +1,6 @@
 # resources/geo: offline IP databases
 
-Lane: collector (read by `src-tauri/src/collector/net/geo.rs`).
+Read by `src-tauri/src/collector/net/geo.rs`.
 
 Holds DB-IP's free **IP to Country Lite** and **IP to ASN Lite** databases in MMDB format, used to turn a remote address into a destination (organisation and country) without any online lookup. The `.mmdb` files are not in git (about 18 MB, a new release every month): run `./fetch.sh` once after cloning, and again to update.
 

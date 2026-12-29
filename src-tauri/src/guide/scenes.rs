@@ -1,4 +1,4 @@
-//! Recorded scenes (PLAN.md Part 3, "Proof"): real moments on a real Mac, saved so the why chains
+//! Recorded scenes: real moments on a real Mac, saved so the why chains
 //! can be checked against what is known to have happened. `examples/record_scenes` stages and
 //! records them; the files are in `src-tauri/scenes/`.
 //!

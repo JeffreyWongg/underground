@@ -1,5 +1,5 @@
 //! One moment of history as one line of JSON holding only what changed since the line before
-//! (docs/specs/2026-12-28-history.md). A key line starts from nothing, so reading can begin there.
+//!. A key line starts from nothing, so reading can begin there.
 //!
 //! The writer keeps its picture of the past by applying its own lines, exactly as a reader will,
 //! so the two can't drift apart. Values are the measured ones; a change too small for the drawing
@@ -53,7 +53,7 @@ pub struct Line {
     closed: Vec<u32>,
 }
 
-/// CONTRACTS.md `history_frame`.
+/// docs/CONTRACTS.md `history_frame`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Frame {
     pub at_unix_ms: u64,

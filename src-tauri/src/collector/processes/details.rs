@@ -1,5 +1,5 @@
-//! The `process_details` command's answer (CONTRACTS.md, "Commands"): the process record plus
-//! what isn't worth sending every tick. Read when the user clicks a building (or the agent asks).
+//! The `process_details` command's answer (docs/CONTRACTS.md, "Commands"): the process record plus
+//! what isn't worth sending every tick. Read when the user clicks a building.
 
 use std::ffi::{c_int, c_void};
 

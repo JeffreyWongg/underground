@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Generates the world fixtures in the CONTRACTS.md shapes. Deterministic: same output every run.
+// Generates the world fixtures in the docs/CONTRACTS.md shapes. Deterministic: same output every run.
 // Run: node src/world/fixtures/generate.mjs
 //
 // Single snapshots (snapshot-*.json) are a bare `snapshot` event payload.
 // Sequences (calm.json, tab-storm.json) are:
 //   { description, snapshot, timeline: [ { at_offset_ms, event: "delta" | "city_event", payload } ] }
-// where `payload` is exactly the CONTRACTS.md event payload.
+// where `payload` is exactly the docs/CONTRACTS.md event payload.
 
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -120,7 +120,7 @@ const CONTAINERS = [
 // ---------------------------------------------------------------------------
 
 
-// Thread counts shaped like a real Mac's (measured 2026-12-18 with the collector on Jeffrey's M2,
+// Thread counts shaped like a real Mac's (measured 2026-12-18 with the collector on an M2,
 // 337 readable processes): most daemons have under 5 threads, a few dozen have 12-35, a handful more.
 function daemonThreads(r) {
   const x = r();
@@ -483,7 +483,7 @@ function buildSequence(city) {
   return timeline;
 }
 
-// Crashes (M2): two apps hang at full CPU for a moment, exit, and a crash report follows
+// Crashes: two apps hang at full CPU for a moment, exit, and a crash report follows
 // ~0.3 s later (measured on a real crash: 0.16-0.37 s), matched to the building.
 function crashSequence(city, lengthS) {
   const timeline = [];
@@ -514,7 +514,7 @@ function crashSequence(city, lengthS) {
   return timeline;
 }
 
-// Docker (M2): containers come up as compounds, one more joins, one stops. On a Mac the
+// Docker: containers come up as compounds, one more joins, one stops. On a Mac the
 // containers' processes live in Docker Desktop's Linux VM, so (unlike the other fixtures) none
 // of them are buildings here.
 function containersSequence(lengthS) {
@@ -535,7 +535,7 @@ function containersSequence(lengthS) {
   return timeline;
 }
 
-// Weather (M3): one vitals a second. The battery drains from 100% to 8% off the charger (the sun
+// Weather: one vitals a second. The battery drains from 100% to 8% off the charger (the sun
 // sets), the charger goes back in at 34 s (dawn); the CPU heats from 55 to 97 °C and cools; memory
 // pressure goes warn at 12 s, critical at 20 s, normal at 34 s; the disk fills from 9% free to 1%.
 function weatherSequence(lengthS) {
@@ -569,7 +569,7 @@ function weatherSequence(lengthS) {
   return timeline;
 }
 
-// Busy roads (M3): connections once a second to 11 destinations plus the local network, with
+// Busy roads: connections once a second to 11 destinations plus the local network, with
 // traffic that comes and goes: a big download in the browser district (8-20 s), an upload from
 // the dev district (25-35 s), a destination that appears (15 s) and one that goes away (40 s).
 // Bearings are computed from Toronto to the same country positions the collector uses
@@ -636,7 +636,7 @@ function roadsSequence(city, lengthS) {
   return timeline;
 }
 
-// Spikes, births and deaths, disk (M2): one app pins the CPU (spike after 10 s, as the collector
+// Spikes, births and deaths, disk: one app pins the CPU (spike after 10 s, as the collector
 // does), another grows past 2 GB (memory spike), one writes hard in bursts (heavy writes shake the
 // ground), one reads steadily, and short-lived workers come and go downtown.
 function activitySequence(city, lengthS) {
@@ -696,7 +696,7 @@ function activitySequence(city, lengthS) {
   return timeline;
 }
 
-// Performance runs (M1 step 6): busy cities at the two sizes PLAN.md asks about.
+// Performance runs: busy cities at two sizes.
 const busy500 = buildCity({ seed: 13, size: 2 });
 padTo(busy500, 500);
 write("busy-500.json", {

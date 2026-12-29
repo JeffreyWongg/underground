@@ -1,4 +1,4 @@
-// Docker compounds (PLAN.md Part 2, "Docker container"): each running container is a walled
+// Docker compounds: each running container is a walled
 // compound in the dev district, next to Docker's own buildings. A
 // low fence with a gate; inside sit
 // stacked shipping containers and a gate light that blinks while the container runs.

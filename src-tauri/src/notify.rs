@@ -1,5 +1,5 @@
 //! macOS notifications for fired watches while the app is in the background, through Apple's
-//! UserNotifications framework. Lane: shell.
+//! UserNotifications framework.
 //!
 //! macOS asks the user once, when they make their first watch. It only works from the built app:
 //! `UNUserNotificationCenter` throws when the program isn't inside an app bundle (`tauri dev`,

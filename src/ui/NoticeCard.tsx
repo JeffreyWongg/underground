@@ -1,4 +1,4 @@
-// A notice (PLAN.md Part 3): the city speaking up on its own, top centre. It leaves after a
+// A notice: the city speaking up on its own, top centre. It leaves after a
 // while unless it's serious or being used; a newer one waits while this one is being used. Watches
 // the user set show even when the city's own notices are muted, one after another.
 

@@ -1,4 +1,4 @@
-//! Settings and environment. Lane: shell.
+//! Settings and environment.
 
 /// Loads `.env` from the repo root in development. Release builds use the Keychain (later).
 pub fn load_dotenv() {

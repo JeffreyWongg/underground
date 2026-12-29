@@ -1,4 +1,4 @@
-//! Why chains (PLAN.md Part 3, CONTRACTS.md "Why chains"): the stops the camera flies through to
+//! Why chains (docs/CONTRACTS.md, "Why chains"): the stops the camera flies through to
 //! show what caused something, nearest cause first, one plain sentence each. Rules and templates
 //! over what the collector measured; every number comes from a field it sent, and when nothing
 //! lines up the chain says so instead of guessing.

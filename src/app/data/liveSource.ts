@@ -1,4 +1,4 @@
-// Feeds the store from the real collector (CONTRACTS.md events from Rust). Lane: shell.
+// Feeds the store from the real collector (docs/CONTRACTS.md events from Rust).
 // Starts with a `resync`, so it never depends on having caught the startup snapshot, and asks
 // for another whenever a delta shows a tick gap.
 

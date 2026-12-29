@@ -1,4 +1,4 @@
-// Watches (PLAN.md Part 3): a small form ("tell me when...") and the list of what's being watched.
+// Watches: a small form ("tell me when...") and the list of what's being watched.
 // Opens on the right, where the inspect panel goes; only one of the two is open at a time.
 
 import { useEffect, useState } from "react";

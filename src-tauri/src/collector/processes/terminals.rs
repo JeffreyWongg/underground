@@ -1,12 +1,12 @@
-//! Which terminal session each process runs in: CONTRACTS.md's `terminal_id`, so each terminal
-//! window or tab can become its own small house in the city (PLAN.md Part 1, "Terminals").
+//! Which terminal session each process runs in: docs/CONTRACTS.md's `terminal_id`, so each terminal
+//! window or tab can become its own small house in the city.
 //!
 //! A terminal app is one process for all its windows (Terminal, iTerm2, Ghostty...), so the app's
 //! pid can't tell windows apart. What can: each window or tab starts its own child, usually
 //! `login` or the shell. That child is the session's root, and its pid is the `terminal_id` of
 //! everything under it (itself included). Editors' built-in terminals (VS Code, Cursor, Zed,
 //! JetBrains IDEs) work the same way, except the editor starts plenty of other things too, so
-//! there only a shell counts as a session root. Measured on Jeffrey's Mac: VS Code's terminals are
+//! there only a shell counts as a session root. Measured on a MacBook Air M2: VS Code's terminals are
 //! `Code Helper` → `/bin/zsh`.
 //!
 //! Something started from a terminal with `open` or as a daemon is reparented to launchd by macOS,

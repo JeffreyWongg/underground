@@ -97,7 +97,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   const to = useRef(new THREE.Vector3());
   const started = useRef(false);
   const userTookOver = useRef(false);
-  // Fly-to and tours (M4): anything in the app can send the camera somewhere through cameraBus.
+  // Fly-to and tours: anything in the app can send the camera somewhere through cameraBus.
   const director = useMemo(() => new CameraDirector(makeLocate(renderer, store), !!reduceMotion), [renderer, store]);
   useEffect(
     () =>

@@ -1,10 +1,10 @@
-//! Crashes (PLAN.md Part 1, "City events"): macOS's ReportCrash writes a report to
+//! Crashes: macOS's ReportCrash writes a report to
 //! `~/Library/Logs/DiagnosticReports` when an app crashes. We watch that folder with FSEvents
 //! (through the `notify` crate) and turn each new crash report into a `crash` city event.
 //!
 //! A report is an `.ips` file: one line of JSON (the header: `bug_type`, `name`, `app_name`...),
 //! then a JSON body (`pid`, `procName`, `procPath`, then threads and stack traces). Checked against
-//! the real report on Jeffrey's Mac (MTLCompilerService, macOS 26.5): `bug_type` "309" is a crash.
+//! the real report on a MacBook Air M2 (MTLCompilerService, macOS 26.5): `bug_type` "309" is a crash.
 //! "109" is the older crash type. Hangs, spins and analytics use other types and are skipped.
 //!
 //! We read only the process name and pid. The report's stack traces, paths and the rest are

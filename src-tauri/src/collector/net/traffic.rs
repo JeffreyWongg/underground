@@ -1,12 +1,12 @@
-//! Network traffic (PLAN.md Part 1, "Traffic"): v1 runs macOS's `nettop` and parses its output.
+//! Network traffic: v1 runs macOS's `nettop` and parses its output.
 //!
 //! `nettop -n -x -L 1 -J bytes_in,bytes_out` prints one CSV block and exits: a header line
 //! `,bytes_in,bytes_out,`, then each process as `name.pid,in,out,` followed by its sockets as
 //! `tcp4 10.0.0.2:64132<->17.57.147.5:5223,in,out,`, all running totals. IPv6 endpoints are
 //! `addr.port` (with `%iface` on link-local addresses); `*` means no address or port. Checked on
-//! Jeffrey's Mac (macOS 26.5). Only names, pids, addresses and byte counts are read.
+//! a MacBook Air M2 (macOS 26.5). Only names, pids, addresses and byte counts are read.
 //!
-//! We run it once every `POLL` and take the difference between runs. Measured on Jeffrey's Mac:
+//! We run it once every `POLL` and take the difference between runs. Measured on a MacBook Air M2:
 //! one run costs about 17 ms of CPU (30 runs: 0.43 s user + 0.08 s system), so every 2 s is under
 //! 1% of a core. Left running with `-L 0` (any `-s` interval) nettop itself used 1.4 cores, so we
 //! never run it that way.
@@ -182,7 +182,7 @@ impl TrafficReader {
 mod tests {
     use super::*;
 
-    // A recorded block from Jeffrey's Mac, with addresses swapped for documentation ranges
+    // A recorded block from a MacBook Air M2, with addresses swapped for documentation ranges
     // (192.0.2.x, 198.51.100.x, 2001:db8::) and app names made generic.
     const BLOCK: &str = "launchd.1,0,0,
 tcp4 127.0.0.1:8021<->*:*,,,

@@ -1,6 +1,6 @@
 import type { District } from "../../app/data/contracts";
 
-// Values from DESIGN-RULES.md ("Colors"). Change them there first.
+// The city's colours. The page's (src/app/global.css) must match.
 // Everything has a day value (ink on paper) and a night value (chalk on blueprint); ink.ts blends
 // them as the battery drains, and global.css carries the same values for the panels.
 

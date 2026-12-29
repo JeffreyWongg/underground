@@ -35,7 +35,7 @@ export function App() {
     return () => clearInterval(id);
   }, [store, busiest]);
 
-  // Dev: UNDERGROUND_PERF=1 runs the performance measurements (M1 step 6) and prints them.
+  // Dev: UNDERGROUND_PERF=1 runs the performance measurements and prints them.
   const storeRef = useRef(store);
   storeRef.current = store;
   useEffect(() => {

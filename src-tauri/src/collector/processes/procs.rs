@@ -5,7 +5,7 @@
 //! - `proc_pidinfo(PROC_PIDTBSDINFO)`: parent, owner, start time, short name. Refused
 //!   ("Operation not permitted") for root-owned and sandboxed processes; for those we fall back to
 //!   `PROC_PIDT_SHORTBSDINFO` (parent, owner, name; no start time), which is allowed. Measured on
-//!   Jeffrey's Mac: 212 of 616 refused the full call, 211 of them answered the short one.
+//!   a MacBook Air M2: 212 of 616 refused the full call, 211 of them answered the short one.
 //! - `proc_pidinfo(PROC_PIDTASKINFO)`: CPU time, resident memory, threads (fails for processes
 //!   we may not inspect: those become `restricted`)
 //! - `proc_pid_rusage(RUSAGE_INFO_V2)`: disk bytes read and written, and the physical footprint

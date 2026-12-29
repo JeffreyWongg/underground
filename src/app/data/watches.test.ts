@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newDraft, toLabel, toRule } from "./watches";
 
 describe("watch form", () => {
-  it("makes the CONTRACTS.md example", () => {
+  it("makes the docs/CONTRACTS.md example", () => {
     const d = newDraft("upload");
     expect(toLabel(d)).toBe("Anything uploads more than 100 MB in 10 minutes");
     expect(toRule(d)).toEqual({

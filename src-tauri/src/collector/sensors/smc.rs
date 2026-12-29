@@ -1,7 +1,7 @@
 //! Temperatures and fans from the SMC (System Management Controller), Apple Silicon.
 //!
-//! A private interface: written to match macmon by vladkens (src/sources.rs), which PLAN.md lists
-//! as the reference. Open the `AppleSMCKeysEndpoint` service under `AppleSMC`, then
+//! A private interface: written to match macmon by vladkens (src/sources.rs).
+//! Open the `AppleSMCKeysEndpoint` service under `AppleSMC`, then
 //! `IOConnectCallStructMethod` selector 2 with a `KeyData` struct whose `data8` is the command:
 //! 9 = key info, 8 = key by index, 5 = read bytes. Keys are four characters packed big-endian.
 //! Temperatures: every key starting `Tp` / `Te` (CPU, also `Ts*` not ending in `P`) or `Tg` (GPU)

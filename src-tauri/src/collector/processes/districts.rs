@@ -1,5 +1,5 @@
 //! Which district and kind a process belongs to, from its app bundle name and executable path.
-//! Rules live in tables here (PLAN.md Part 1, "Districts"). Children inherit their top-level
+//! Rules live in tables here. Children inherit their top-level
 //! app's district; that happens in `mod.rs`, which knows the parent chain.
 
 use crate::collector::record::{District, Kind};

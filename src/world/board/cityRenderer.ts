@@ -29,7 +29,7 @@ export interface CrashSite {
 const GONE_KEEP_MS = 30_000;
 
 /** A crash's Alarm ring lasts this long (Crashes.tsx RING_S); spikes stay Heat meanwhile, so
- * there's only one Alarm-coloured thing at a time (DESIGN-RULES.md). */
+ * there's only one Alarm-coloured thing at a time. */
 const CRASH_ALARM_S = 40;
 /** At most this many birth rings per second, so a burst of new processes doesn't flood the board. */
 const BIRTH_RINGS_PER_S = 6;
@@ -435,7 +435,7 @@ export class CityRenderer {
     this.birthBudget = Math.min(BIRTH_RINGS_PER_S, this.birthBudget + dt * BIRTH_RINGS_PER_S);
     const spikes = this.spikeLevels();
     const shaking = !this.reduceMotion && !!this.ripples?.shaking;
-    // ~0.5 s to settle (DESIGN-RULES "Motion"); shorter with Reduce Motion.
+    // ~0.5 s to settle; shorter with Reduce Motion.
     const tau = this.reduceMotion ? 0.06 : 0.14;
     const a = 1 - Math.exp(-dt / tau);
     const appearA = 1 - Math.exp(-dt / (this.reduceMotion ? 0.05 : 0.22));

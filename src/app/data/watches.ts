@@ -1,6 +1,6 @@
-// Watches (CONTRACTS.md "Watches"): the form's choices, turned into a rule and a plain sentence,
+// Watches (docs/CONTRACTS.md "Watches"): the form's choices, turned into a rule and a plain sentence,
 // and the commands that keep them. In a plain browser (fixtures) they're only kept in memory and
-// never fire. Lane: shell.
+// never fire.
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Watch, WatchRule } from "./contracts";

@@ -1,4 +1,4 @@
-// Weather (PLAN.md Part 2): drives the climate from the store every frame (daylight turns the paper
+// Weather: drives the climate from the store every frame (daylight turns the paper
 // to blueprint), and draws water in the streets for memory pressure.
 
 import { useEffect, useMemo } from "react";

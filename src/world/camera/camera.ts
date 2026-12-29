@@ -1,10 +1,10 @@
-// Camera fly-to (M4): one smooth curve to a target, ending slightly above and to the side of it
-// (DESIGN-RULES.md "Motion": about 1.5 seconds), and tours that stop at several targets in turn.
+// Camera fly-to: one smooth curve to a target, ending slightly above and to the side of it
+//, and tours that stop at several targets in turn.
 // The user can always grab the camera back: any drag cancels the tour.
 
 import * as THREE from "three";
 
-/** What the camera can go to (CONTRACTS.md: the same targets as a why-chain stop,
+/** What the camera can go to (docs/CONTRACTS.md: the same targets as a why-chain stop,
  * plus the board's parts). */
 export interface FocusTarget {
   target: "building" | "destination" | "event" | "district" | "part";

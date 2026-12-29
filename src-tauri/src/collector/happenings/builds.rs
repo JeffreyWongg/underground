@@ -1,4 +1,4 @@
-//! Build detector (PLAN.md Part 1, "City events"): a known build tool starts -> `build_started`;
+//! Build detector: a known build tool starts -> `build_started`;
 //! it exits, or (for cargo) starts running what it built -> `build_finished`.
 //!
 //! Most tools are recognised by name (cargo, xcodebuild, swift-build, a standalone rustc).
@@ -6,10 +6,10 @@
 //! by name. For processes named node, npm, pnpm, yarn or bun only, and only once when first seen,
 //! we read the first few command-line arguments to find the tool and its command, keep the tool
 //! name ("npm"), and drop the arguments. They are never stored, logged or sent anywhere
-//! (PLAN.md "Privacy and safety"). Environment variables are never read.
+//!. Environment variables are never read.
 //!
 //! `exit_status` is always `null`: macOS only tells a process's parent how it exited, and we're
-//! not the parent (CONTRACTS.md allows `null` when unreadable).
+//! not the parent (docs/CONTRACTS.md allows `null` when unreadable).
 
 use std::collections::HashMap;
 

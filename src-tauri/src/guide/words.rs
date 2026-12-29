@@ -1,4 +1,4 @@
-//! Numbers in the words the panels use (src/ui/format.ts, DESIGN-RULES "Words"), so a why chain
+//! Numbers in the words the panels use (src/ui/format.ts), so a why chain
 //! and the inspect panel never disagree on how a number reads.
 
 pub fn bytes(b: u64) -> String {

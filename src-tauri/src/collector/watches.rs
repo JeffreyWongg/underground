@@ -1,4 +1,4 @@
-//! Watches (CONTRACTS.md "Watches"): rules the user set, checked every tick. When one matches,
+//! Watches (docs/CONTRACTS.md "Watches"): rules the user set, checked every tick. When one matches,
 //! `watch_fired` goes out; the guide words the notice.
 //!
 //! CPU, memory and traffic are added up per app (a block: the app and its helpers), since that's

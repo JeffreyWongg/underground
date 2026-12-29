@@ -1,4 +1,4 @@
-// Deterministic, stable city layout (PLAN.md Part 2, "Layout").
+// Deterministic, stable city layout.
 //
 // One rectangular board on one street grid, like a motherboard. The computer's parts stand in the
 // core, the middle of the board (partPlan.ts). Apps live around it: macOS's own processes north of

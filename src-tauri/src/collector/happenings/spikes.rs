@@ -1,9 +1,9 @@
-//! Spikes (PLAN.md Part 1): a process that stays over a CPU or memory threshold for a while
+//! Spikes: a process that stays over a CPU or memory threshold for a while
 //! becomes a `spike` city event. One event per spike: it fires once the process has been over the
 //! high mark for `SUSTAIN_MS`, and can fire again only after it drops under the low mark.
 //!
-//! Thresholds checked on a 3-minute recording of Jeffrey's Mac in ordinary use (BUILD.md log,
-//! 2026-12-19, examples/rates_probe): processes peaked at up to 370% CPU but none stayed over 50%
+//! Thresholds checked on a 3-minute recording of a MacBook Air M2 in ordinary use (2026-12-19,
+//! examples/rates_probe): processes peaked at up to 370% CPU but none stayed over 50%
 //! for even 5 s, and the biggest used 643 MB, so neither mark fires on an ordinary day; they fire
 //! on a real hog (a busy loop, a long compile) or a leak. The frontend mirrors the low marks to know when a spike is over
 //! (src/app/data/cityStore.ts), so change both together.

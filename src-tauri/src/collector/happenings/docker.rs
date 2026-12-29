@@ -1,9 +1,9 @@
-//! Docker containers (PLAN.md Part 1, "City events"): if Docker is running, list its running
+//! Docker containers: if Docker is running, list its running
 //! containers and send `container_up` / `container_down` as they come and go.
 //!
 //! We ask Docker's local Engine API, `GET /containers/json` (running containers only), over its
 //! unix socket: `$DOCKER_HOST` when it is a `unix://` path, else Docker Desktop's
-//! `~/.docker/run/docker.sock`, else `/var/run/docker.sock`. Checked on Jeffrey's Mac: Docker
+//! `~/.docker/run/docker.sock`, else `/var/run/docker.sock`. Checked on a MacBook Air M2: Docker
 //! Desktop 4.51 (Engine 28.5.2, API 1.51), `/var/run/docker.sock` links to the Desktop socket.
 //! Plain HTTP/1.0, so the answer is never chunked and the connection closes when it's sent.
 //!

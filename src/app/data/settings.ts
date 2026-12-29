@@ -1,5 +1,5 @@
 // The user's settings, kept in the webview's own storage and sent to Rust with `set_settings`.
-// Lane: shell. Only notices on/off so far.
+// Only notices on/off so far.
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";

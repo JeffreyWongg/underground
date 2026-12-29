@@ -1,4 +1,4 @@
-//! Notices (PLAN.md Part 3, CONTRACTS.md `notice`): the city speaking up on its own when something
+//! Notices (docs/CONTRACTS.md, `notice`): the city speaking up on its own when something
 //! notable happens, one short sentence or two from a template, with somewhere for the camera to go.
 //!
 //! Quiet on purpose: at most one every `GAP_MS` unless something more serious than the last one
