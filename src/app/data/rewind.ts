@@ -77,12 +77,13 @@ export class Rewind {
     }
   }
 
-  /** Plays from the handle, or the whole stretch when it's at now or at the end. */
-  async play() {
+  /** Plays from the handle, or the whole stretch when it's at now or at the end. True when it got
+   * to the end without being stopped. */
+  async play(fromStart = false): Promise<boolean> {
     const { from_unix_ms: from, to_unix_ms: to } = this.range;
-    if (from == null || to == null || to <= from) return;
+    if (from == null || to == null || to <= from) return false;
     const turn = ++this.turn;
-    const start = this.at != null && this.at < to - (to - from) * 0.01 ? this.at : from;
+    const start = !fromStart && this.at != null && this.at < to - (to - from) * 0.01 ? this.at : from;
     const step = (to - from) / (PLAY_S * PER_SECOND);
     this.playing = true;
     this.at = start;
@@ -93,6 +94,7 @@ export class Rewind {
       return this.source.frames(a, a + step * (n - 1), n);
     };
     let after: number | null = null;
+    let whole = true;
     try {
       let next = fetch(start);
       for (let a = start; a <= to; a += step * BATCH) {
@@ -100,7 +102,7 @@ export class Rewind {
         next = fetch(a + step * BATCH);
         next.catch(() => {}); // heard when it's awaited
         for (const f of frames) {
-          if (turn !== this.turn) return;
+          if (turn !== this.turn) return false;
           this.store.showMoment(f, this.range.events, after);
           after = this.at = f.at_unix_ms;
           this.changed();
@@ -109,10 +111,12 @@ export class Rewind {
       }
     } catch (e) {
       console.error("history_frames failed", e);
+      whole = false;
     }
-    if (turn !== this.turn) return;
+    if (turn !== this.turn) return false;
     this.playing = false;
     this.changed();
+    return whole;
   }
 
   pause() {

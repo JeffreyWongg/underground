@@ -7,7 +7,7 @@ const frame = (at: number): HistoryFrame => ({ at_unix_ms: at, processes: [], vi
 const tick = () => new Promise((r) => setTimeout(r));
 
 /** Saved from 0 to 20,000,000 with a hole in the middle. */
-function setup() {
+function setup(sleep: () => Promise<void> = () => Promise.resolve()) {
   const asked: number[] = [];
   const waiting: Array<() => void> = [];
   const source: HistorySource = {
@@ -19,7 +19,7 @@ function setup() {
   const shown: number[] = [];
   const show = store.showMoment.bind(store);
   store.showMoment = (f, e, a) => (shown.push(f.at_unix_ms), show(f, e, a));
-  return { asked, waiting, store, shown, r: new Rewind(store, source, () => Promise.resolve()) };
+  return { asked, waiting, store, shown, r: new Rewind(store, source, sleep) };
 }
 
 describe("Rewind", () => {
@@ -49,7 +49,7 @@ describe("Rewind", () => {
   it("plays the whole day in order, skipping the hole, and stops at the end", async () => {
     const { r, shown } = setup();
     await r.refresh();
-    await r.play();
+    expect(await r.play()).toBe(true);
     expect(shown.length).toBeGreaterThan(155);
     expect(shown.length).toBeLessThan(165);
     expect(shown).toEqual([...shown].sort((a, b) => a - b));
@@ -57,15 +57,30 @@ describe("Rewind", () => {
     expect(r.playing).toBe(false);
   });
 
-  it("dragging stops the playing", async () => {
+  it("a clip plays from the start, wherever the handle is", async () => {
     const { r, shown, waiting } = setup();
+    await r.refresh();
+    r.seek(15e6);
+    waiting.shift()!();
+    await tick();
+    shown.length = 0;
+    expect(await r.play(true)).toBe(true);
+    expect(shown[0]).toBe(0);
+  });
+
+  it("dragging stops the playing", async () => {
+    // A real pause between moments, so the drag lands in the middle.
+    const { r, shown, waiting } = setup(() => new Promise((done) => setTimeout(done)));
     await r.refresh();
     const playing = r.play();
     await tick();
     await tick();
+    await tick();
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.length).toBeLessThan(100);
     r.seek(7);
     const n = shown.length;
-    await playing;
+    expect(await playing).toBe(false);
     waiting.shift()?.();
     await tick();
     expect(r.playing).toBe(false);
