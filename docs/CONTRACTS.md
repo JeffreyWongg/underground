@@ -131,6 +131,7 @@ Tauri commands; each returns JSON or an error string.
 | `history_range` | none | `{ "from_unix_ms": ..., "to_unix_ms": ..., "saved": [ [from, to] ], "events": [ city_event ] }`: `saved` is the stretches there is something for, between them the Mac slept or the app was closed; `null` and empty when nothing is saved yet |
 | `history_frame` | `{ "at_unix_ms": ... }` | `{ "at_unix_ms": ..., "processes": [...], "vitals": {...}, "connections": {...} }` (nearest stored frame) |
 | `history_frames` | `{ "from_unix_ms": ..., "to_unix_ms": ..., "max_frames": 600 }` | `[ frame ]`, evenly spaced (for the timelapse) |
+| `wipe_history` | none | `{ "ok": true }`; deletes everything saved, for good. Recording goes on from empty. The app asks first |
 | `save_screenshot` | `{ "png_base64": "...", "labels": false }` | `{ "path": "..." }`, a new file in Pictures/Underground |
 | `save_clip` | `{ "mp4_base64": "...", "labels": false }` | the same, for a clip |
 | `show_in_finder` | `{ "path": "..." }` | nothing; only files from the two above |
