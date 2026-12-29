@@ -4,7 +4,7 @@
 // stacked shipping containers and a gate light that blinks while the container runs.
 //
 // On a Mac, Docker Desktop runs containers in a Linux virtual machine, so their processes aren't
-// Mac processes and can't stand inside as buildings (src-tauri/src/collector/docker.rs). The
+// Mac processes and can't stand inside as buildings (src-tauri/src/collector/happenings/docker.rs). The
 // compound stands for the container itself. Up: the fence rises and the containers are lowered
 // in, with a ring through the board. Down: the gate light goes out and the compound sinks and
 // fades, pulling a dim ring in.

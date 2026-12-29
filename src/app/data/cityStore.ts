@@ -51,7 +51,7 @@ export interface Container {
 /** Stopped containers are forgotten after this long (their compound is long gone by then). */
 export const CONTAINER_KEEP_S = 10;
 
-/** When a spike is over. Mirrors CPU_LOW / MEM_LOW in src-tauri/src/collector/spikes.rs. */
+/** When a spike is over. Mirrors CPU_LOW / MEM_LOW in src-tauri/src/collector/happenings/spikes.rs. */
 export const SPIKE_CPU_LOW = 50;
 export const SPIKE_MEM_LOW = Math.floor((2 * 1024 * 1024 * 1024) / 10) * 8;
 

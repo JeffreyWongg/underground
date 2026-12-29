@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use super::record::{CityEvent, EventKind, ProcessRecord};
+use crate::collector::record::{CityEvent, EventKind, ProcessRecord};
 
 /// Names recognised without reading arguments. A standalone `rustc` counts; one started by cargo
 /// is part of cargo's build (see `ancestor_is_building`).

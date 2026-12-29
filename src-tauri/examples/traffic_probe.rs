@@ -1,6 +1,6 @@
 // Prints, once a second for N seconds (default 15), the bytes/s in and out that nettop reports
 // for one pid (argument 2; 0 = the busiest process), to check the traffic reader against a known rate.
-use underground_lib::collector::traffic::TrafficReader;
+use underground_lib::collector::net::traffic::TrafficReader;
 fn main() {
     let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(15);
     let pid: u32 = std::env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(0);

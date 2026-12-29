@@ -19,7 +19,7 @@ use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
 use core_foundation::number::CFNumber;
 use core_foundation::string::CFString;
 
-use super::record::EventKind;
+use crate::collector::record::EventKind;
 
 #[link(name = "IOKit", kind = "framework")]
 unsafe extern "C" {

@@ -1,6 +1,6 @@
 // Prints one vitals reading and how long 50 readings take, to compare with pmset, df and
 // Activity Monitor, then the collector's third `vitals` event as the frontend gets it.
-use underground_lib::collector::vitals;
+use underground_lib::collector::sensors::vitals;
 fn main() {
     let r = vitals::read();
     let gb = |b: Option<u64>| b.map(|b| format!("{:.2} GB", b as f64 / 1073741824.0)).unwrap_or("null".into());

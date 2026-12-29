@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::why::{StopId, Target};
 use crate::collector::Latest;
-use crate::collector::network::{ConnectionOut, Connections, DestinationOut};
+use crate::collector::net::network::{ConnectionOut, Connections, DestinationOut};
 use crate::collector::record::{CityEvent, EventKind, ProcessRecord};
 
 /// Processes kept besides the staged ones: this many of the busiest and of the biggest.

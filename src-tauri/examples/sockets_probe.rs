@@ -1,6 +1,6 @@
 //! Lists every readable process's remote sockets, as `pid proto ip:port` lines
 //! on stdout (for comparing with lsof), and timing on stderr.
-use underground_lib::collector::sockets;
+use underground_lib::collector::net::sockets;
 
 fn main() {
     let n = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };

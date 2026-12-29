@@ -421,7 +421,7 @@ fn event_chain(l: &Latest, id: &str, now_ms: u64) -> Vec<Stop> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::collector::network::{ConnectionOut, Connections, DestinationOut};
+    use crate::collector::net::network::{ConnectionOut, Connections, DestinationOut};
     use crate::collector::record::{District, Kind};
 
     const NOW: u64 = 1_766_035_300_000;

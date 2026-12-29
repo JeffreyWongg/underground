@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::collector::network::{ConnectionOut, Connections, DestinationOut};
+use crate::collector::net::network::{ConnectionOut, Connections, DestinationOut};
 use crate::collector::record::{District, Kind, ProcessRecord, Vitals};
 
 /// Memory and rates are written again once they're this far from the last written value.

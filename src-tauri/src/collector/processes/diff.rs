@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use super::record::{Delta, ProcessRecord, ProcessUpdate};
+use crate::collector::record::{Delta, ProcessRecord, ProcessUpdate};
 
 /// CPU must move this many percentage points (of one core) to be sent.
 pub const CPU_STEP: f32 = 0.5;

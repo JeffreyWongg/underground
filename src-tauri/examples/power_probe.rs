@@ -1,6 +1,6 @@
 // Lists the IOReport "Energy Model" channels, then prints CPU and GPU watts every second for N
 // seconds (default 20).
-use underground_lib::collector::power::Power;
+use underground_lib::collector::sensors::power::Power;
 fn main() {
     let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(20);
     let mut p = Power::open().expect("ioreport");

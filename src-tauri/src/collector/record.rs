@@ -195,7 +195,7 @@ impl CityEvent {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Vitals {
     pub at_unix_ms: u64,
-    pub cpu_cores: Option<Vec<super::cores::CoreLoad>>,
+    pub cpu_cores: Option<Vec<super::sensors::cores::CoreLoad>>,
     pub cpu_temp_c: Option<f32>,
     pub gpu_temp_c: Option<f32>,
     pub fan_rpm: Option<Vec<u32>>,

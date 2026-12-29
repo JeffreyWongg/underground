@@ -2,7 +2,7 @@
 //! Rules live in tables here (PLAN.md Part 1, "Districts"). Children inherit their top-level
 //! app's district; that happens in `mod.rs`, which knows the parent chain.
 
-use super::record::{District, Kind};
+use crate::collector::record::{District, Kind};
 
 /// App bundle names (the `X` in `X.app`), matched case-insensitively. First match wins.
 /// Prefix matches (`"adobe "`) catch families.

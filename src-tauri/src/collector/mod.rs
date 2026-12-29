@@ -6,38 +6,57 @@
 //! environment variables, and reads command-line arguments only where `builds.rs` says (a few, for
 //! JavaScript tools, to tell `npm install` from `npm run dev`; never kept or sent).
 
-pub mod builds;
-pub mod countries;
-pub mod cores;
-pub mod crashes;
-pub mod details;
-pub mod docker;
-pub mod diff;
-pub mod districts;
-pub mod geo;
+/// What's running: reading processes, sorting them into districts, and finding what changed.
+pub mod processes {
+    pub mod details;
+    pub mod diff;
+    pub mod districts;
+    pub mod procs;
+    pub mod terminals;
+}
+/// Things that happen: the detectors behind the city events.
+pub mod happenings {
+    pub mod builds;
+    pub mod crashes;
+    pub mod docker;
+    pub mod spikes;
+}
+/// The machine itself: temperatures, power, battery, memory, disk, cores.
+pub mod sensors {
+    pub mod cores;
+    pub mod power;
+    pub mod smc;
+    pub mod vitals;
+}
+/// Who the Mac talks to, and how much.
+pub mod net {
+    pub mod countries;
+    pub mod geo;
+    pub mod network;
+    pub mod sockets;
+    pub mod traffic;
+}
 pub mod history;
-pub mod network;
-pub mod power;
-pub mod procs;
 pub mod record;
-pub mod smc;
-pub mod sockets;
-pub mod spikes;
-pub mod terminals;
-pub mod traffic;
-pub mod vitals;
 pub mod watches;
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use procs::{ProcReader, Raw};
-use cores::CoreReader;
-use builds::BuildDetector;
-use crashes::{CrashReport, CrashWatcher};
-use docker::{Containers, DockerWatcher};
-use spikes::SpikeDetector;
+use processes::procs::{ProcReader, Raw};
+use sensors::cores::CoreReader;
+use happenings::builds::BuildDetector;
+use happenings::crashes::{CrashReport, CrashWatcher};
+use happenings::docker::{self, Containers, DockerWatcher};
+use happenings::spikes::SpikeDetector;
+use happenings::builds;
+use net::network;
+use processes::details;
+use processes::diff;
+use processes::districts;
+use processes::terminals;
+use sensors::vitals;
 use record::{CityEvent, Delta, District, EventKind, FeatureOff, Kind, ProcessRecord, Snapshot, Vitals};
 
 /// One tick every 200 ms (5 Hz), the low end of PLAN.md's 5–10 Hz.

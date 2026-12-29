@@ -5,8 +5,8 @@ use std::ffi::{c_int, c_void};
 
 use serde::Serialize;
 
-use super::Latest;
-use super::record::{CityEvent, ProcessRecord};
+use crate::collector::Latest;
+use crate::collector::record::{CityEvent, ProcessRecord};
 
 /// How many of a process's own city events come back, newest last.
 const EVENTS_PER_PROCESS: usize = 20;
@@ -22,7 +22,7 @@ pub struct ProcessDetails {
     pub open_files_count: Option<u32>,
     /// This process's entries from the newest `connections` (same shape). `null` before the
     /// first one is read.
-    pub connections: Option<Vec<super::network::ConnectionOut>>,
+    pub connections: Option<Vec<crate::collector::net::network::ConnectionOut>>,
     pub recent_events: Vec<CityEvent>,
 }
 

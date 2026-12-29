@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::record::EventKind;
+use crate::collector::record::EventKind;
 
 /// How often the background thread asks Docker.
 pub const POLL: Duration = Duration::from_secs(2);

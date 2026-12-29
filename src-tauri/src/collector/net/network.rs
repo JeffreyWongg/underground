@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::geo::Geo;
 use super::sockets;
 use super::traffic::{Sample, TrafficReader};
-use super::watches::Moved;
+use crate::collector::watches::Moved;
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize, PartialEq)]
 pub struct DestinationOut {

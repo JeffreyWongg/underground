@@ -34,7 +34,7 @@ pub fn perf_report(text: String) {
 pub fn process_details(
     collector: State<'_, collector::Handle>,
     pid: u32,
-) -> Result<collector::details::ProcessDetails, String> {
+) -> Result<collector::processes::details::ProcessDetails, String> {
     collector.process_details(pid).ok_or_else(|| format!("process {pid} isn't running"))
 }
 

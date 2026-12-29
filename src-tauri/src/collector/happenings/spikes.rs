@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use super::record::{EventKind, ProcessRecord};
+use crate::collector::record::{EventKind, ProcessRecord};
 
 /// CPU spike: at least this share of one core...
 pub const CPU_HIGH: f32 = 90.0;

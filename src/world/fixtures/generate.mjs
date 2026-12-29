@@ -573,7 +573,7 @@ function weatherSequence(lengthS) {
 // traffic that comes and goes: a big download in the browser district (8-20 s), an upload from
 // the dev district (25-35 s), a destination that appears (15 s) and one that goes away (40 s).
 // Bearings are computed from Toronto to the same country positions the collector uses
-// (Natural Earth label points, src-tauri/src/collector/countries.rs). Addresses are documentation ranges.
+// (Natural Earth label points, src-tauri/src/collector/net/countries.rs). Addresses are documentation ranges.
 const COUNTRY_POS = { US: [39.5385, -97.4826], CA: [60.3243, -101.9107], IE: [53.0787, -7.7986], DE: [50.9617, 9.6783], JP: [36.1425, 138.4422] };
 function bearingFromToronto(cc) {
   const rad = Math.PI / 180;

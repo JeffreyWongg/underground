@@ -1,6 +1,6 @@
 // Opens the SMC, prints the sensors found and a reading every 2 s for N seconds (default 20),
 // and how long opening and one read take.
-use underground_lib::collector::smc::Smc;
+use underground_lib::collector::sensors::smc::Smc;
 fn main() {
     let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(20);
     let t = std::time::Instant::now();
