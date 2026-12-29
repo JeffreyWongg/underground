@@ -1,5 +1,6 @@
 //! Tauri commands from docs/CONTRACTS.md ("Commands").
 
+use crate::collector::history::{self, History, line::Frame};
 use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, State};
@@ -84,4 +85,22 @@ pub fn list_watches(collector: State<'_, collector::Handle>) -> Vec<Watch> {
 pub fn remove_watch(collector: State<'_, collector::Handle>, watch_id: String) -> Result<serde_json::Value, String> {
     collector.watches().remove(&watch_id)?;
     Ok(serde_json::json!({ "ok": true }))
+}
+
+/// `history_range`: how far back the city can be rewound, and what happened in that time.
+#[tauri::command]
+pub fn history_range(history: State<'_, Arc<History>>) -> history::Range {
+    history.range()
+}
+
+/// `history_frame`: the saved moment nearest to a time. Reads files, so not on the main thread.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn history_frame(history: State<'_, Arc<History>>, at_unix_ms: u64) -> Result<Frame, String> {
+    history.frame(at_unix_ms).ok_or_else(|| "nothing is saved yet".to_string())
+}
+
+/// `history_frames`: moments evenly spread over a stretch, for playing it back.
+#[tauri::command(async, rename_all = "snake_case")]
+pub fn history_frames(history: State<'_, Arc<History>>, from_unix_ms: u64, to_unix_ms: u64, max_frames: usize) -> Vec<Frame> {
+    history.frames(from_unix_ms, to_unix_ms, max_frames)
 }

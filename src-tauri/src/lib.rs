@@ -51,6 +51,12 @@ pub fn run() {
                 eprintln!("[underground] watches: {e}");
             }
 
+            let handle = app.handle().clone();
+            let dir = app.path().app_data_dir().map(|d| d.join("history")).map_err(|e| e.to_string());
+            app.manage(collector::history::start(collector.clone(), dir, move |f| {
+                let _ = handle.emit("feature_off", f);
+            }));
+
             // Notices are worded on their own thread, so the collector never waits for them.
             let notices = Arc::new(Mutex::new(Notices::default()));
             app.manage(notices.clone());
@@ -89,7 +95,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::set_settings, commands::create_watch, commands::list_watches, commands::remove_watch, commands::perf_mode, commands::perf_report])
+        .invoke_handler(tauri::generate_handler![commands::resync, commands::process_details, commands::why_chain, commands::set_settings, commands::create_watch, commands::list_watches, commands::remove_watch, commands::history_range, commands::history_frame, commands::history_frames, commands::perf_mode, commands::perf_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
