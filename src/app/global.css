@@ -913,3 +913,21 @@ button:focus-visible {
 [data-close="true"] .timeline-card {
   bottom: 70px;
 }
+/* A small window: the timeline gets a row of its own, under the corner notes. */
+@media (max-width: 1100px) {
+  .timeline {
+    left: 24px;
+    right: 24px;
+    bottom: 10px;
+    max-width: none;
+  }
+  [data-close="true"] .timeline {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .note,
+  [data-close="true"] .note {
+    bottom: 78px;
+  }
+}
