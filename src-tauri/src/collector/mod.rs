@@ -15,6 +15,7 @@ pub mod docker;
 pub mod diff;
 pub mod districts;
 pub mod geo;
+pub mod history;
 pub mod network;
 pub mod power;
 pub mod procs;
