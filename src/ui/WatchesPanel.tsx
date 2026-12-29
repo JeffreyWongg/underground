@@ -2,9 +2,9 @@
 // Opens on the right, where the inspect panel goes; only one of the two is open at a time.
 
 import { useEffect, useState } from "react";
-import type { CityStore } from "../app/cityStore";
-import type { Watch } from "../app/contracts";
-import { createWatch, EVENTS, KINDS, listWatches, newDraft, removeWatch, takesApp, toLabel, windowWords, type Draft, type Kind } from "../app/watches";
+import type { CityStore } from "../app/data/cityStore";
+import type { Watch } from "../app/data/contracts";
+import { createWatch, EVENTS, KINDS, listWatches, newDraft, removeWatch, takesApp, toLabel, windowWords, type Draft, type Kind } from "../app/data/watches";
 import { formatDuration } from "./format";
 
 const say = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : "That didn't work.");

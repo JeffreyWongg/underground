@@ -1,8 +1,8 @@
 // Small card next to the cursor for the building under it: name, district, memory, CPU.
 
 import { useEffect, useState } from "react";
-import type { CityStore } from "../app/cityStore";
-import { DISTRICT_LABEL } from "../world/theme";
+import type { CityStore } from "../app/data/cityStore";
+import { DISTRICT_LABEL } from "../world/draw/theme";
 import { formatBytes, formatCpu } from "./format";
 
 export interface Hover {

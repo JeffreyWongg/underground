@@ -3,10 +3,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { CityStore } from "../app/cityStore";
-import type { WhyChain as Chain, WhyStop } from "../app/contracts";
-import { fixtureWhy } from "../app/whyFixture";
-import { cameraBus } from "../world/camera";
+import type { CityStore } from "../app/data/cityStore";
+import type { WhyChain as Chain, WhyStop } from "../app/data/contracts";
+import { fixtureWhy } from "../app/dev/whyFixture";
+import { cameraBus } from "../world/camera/camera";
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; stops: WhyStop[] };
 

@@ -3,10 +3,10 @@
 // the user set show even when the city's own notices are muted, one after another.
 
 import { useEffect, useState } from "react";
-import type { CityStore } from "../app/cityStore";
-import type { Notice } from "../app/contracts";
-import { setNoticesOn, useNoticesOn } from "../app/settings";
-import { cameraBus } from "../world/camera";
+import type { CityStore } from "../app/data/cityStore";
+import type { Notice } from "../app/data/contracts";
+import { setNoticesOn, useNoticesOn } from "../app/data/settings";
+import { cameraBus } from "../world/camera/camera";
 import { WhyChain } from "./WhyChain";
 
 const SHOW_MS = 14_000;

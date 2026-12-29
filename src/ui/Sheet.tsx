@@ -4,12 +4,12 @@
 // about one neighbourhood or part are on its own label instead (world/Labels.tsx).
 
 import { useEffect, useReducer } from "react";
-import type { CityStore } from "../app/cityStore";
-import type { Busiest } from "../app/busiest";
-import type { District, ProcessRecord } from "../app/contracts";
-import type { Selection } from "../app/selection";
-import { setNoticesOn, useNoticesOn } from "../app/settings";
-import { cameraBus } from "../world/camera";
+import type { CityStore } from "../app/data/cityStore";
+import type { Busiest } from "../app/data/busiest";
+import type { District, ProcessRecord } from "../app/data/contracts";
+import type { Selection } from "../app/data/selection";
+import { setNoticesOn, useNoticesOn } from "../app/data/settings";
+import { cameraBus } from "../world/camera/camera";
 import { formatBytes } from "./format";
 import { useEvery } from "./useEvery";
 

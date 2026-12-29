@@ -6,7 +6,7 @@
 //! 2026-12-19, examples/rates_probe): processes peaked at up to 370% CPU but none stayed over 50%
 //! for even 5 s, and the biggest used 643 MB, so neither mark fires on an ordinary day; they fire
 //! on a real hog (a busy loop, a long compile) or a leak. The frontend mirrors the low marks to know when a spike is over
-//! (src/app/cityStore.ts), so change both together.
+//! (src/app/data/cityStore.ts), so change both together.
 
 use std::collections::HashMap;
 

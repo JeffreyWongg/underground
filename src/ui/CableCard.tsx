@@ -1,9 +1,9 @@
 // The card by the pointer for a cable or a company's cloud: what's moving, in one sentence.
 
-import type { CityStore } from "../app/cityStore";
-import type { CableHit } from "../world/Cables";
-import type { Flow } from "../world/partPlan";
-import { DISTRICT_LABEL } from "../world/theme";
+import type { CityStore } from "../app/data/cityStore";
+import type { CableHit } from "../world/board/Cables";
+import type { Flow } from "../world/plan/partPlan";
+import { DISTRICT_LABEL } from "../world/draw/theme";
 import { formatRate } from "./format";
 
 export function flowText(f: Flow, nameOf: (pid: number) => string | undefined): { title: string; sub: string } {

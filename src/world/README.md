@@ -1,8 +1,17 @@
 # world/: the 3D city
 
-Lane: world. Spec: PLAN.md Part 2. Contracts: reads `snapshot`, `delta`, `connections`, `vitals`, `focus_camera` (CONTRACTS.md). Look: DESIGN-RULES.md, values in `theme.ts`.
+Lane: world. Spec: PLAN.md Part 2. Contracts: reads `snapshot`, `delta`, `connections`, `vitals`, `focus_camera` (CONTRACTS.md). Look: DESIGN-RULES.md, values in `draw/theme.ts`.
 
-Lives here: the deterministic layout, the Mac's parts, cables, instanced buildings, ink style, labels, weather, camera (orbit and fly-to), and `fixtures/`.
+| Folder | What |
+|---|---|
+| `City.tsx` | Puts the scene together |
+| `plan/` | Where everything goes: neighbourhoods and lots, the Mac's parts, cables, labels. Plain maths, no drawing |
+| `draw/` | The ink look: colours, outlines, building shapes |
+| `board/` | What always stands there: ground, parts, buildings, cables, labels |
+| `events/` | What happens: builds, crashes, containers, spikes, disk rings |
+| `weather/` | Day and night, water, cracks |
+| `camera/` | Orbit and fly-to |
+| `fixtures/` | Made-up data for tests and a plain browser |
 
 Rules:
 - Deltas write straight into instance attributes; no React re-render per tick.

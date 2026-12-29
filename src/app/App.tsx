@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { City } from "../world/City";
 import { BusiestNote, Heading, JustNow, Switches } from "../ui/Sheet";
-import { Busiest } from "./busiest";
+import { Busiest } from "./data/busiest";
 import { HoverCard, type Hover } from "../ui/HoverCard";
 import { CableCard } from "../ui/CableCard";
-import type { CableHit } from "../world/Cables";
-import { cameraBus } from "../world/camera";
+import type { CableHit } from "../world/board/Cables";
+import { cameraBus } from "../world/camera/camera";
 import { InspectPanel } from "../ui/InspectPanel";
 import { NoticeCard } from "../ui/NoticeCard";
 import { WatchesPanel } from "../ui/WatchesPanel";
-import type { Selection } from "./selection";
-import { CityStore } from "./cityStore";
-import { FIXTURES, playFixture, type FixtureName } from "./fixturePlayer";
-import { canGoLive, connectLive } from "./liveSource";
-import { perfMode, runPerf } from "./perfRun";
+import type { Selection } from "./data/selection";
+import { CityStore } from "./data/cityStore";
+import { FIXTURES, playFixture, type FixtureName } from "./dev/fixturePlayer";
+import { canGoLive, connectLive } from "./data/liveSource";
+import { perfMode, runPerf } from "./dev/perfRun";
 
 /** Where the city's data comes from: the real Mac, or a fixture (dev). */
 type Source = "live" | FixtureName;

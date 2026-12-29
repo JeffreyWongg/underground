@@ -5,10 +5,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { CRASH_KEEP_S, type CityStore } from "../app/cityStore";
-import type { ProcessDetails, ProcessRecord } from "../app/contracts";
-import type { Selection } from "../app/selection";
-import { DISTRICT_LABEL } from "../world/theme";
+import { CRASH_KEEP_S, type CityStore } from "../app/data/cityStore";
+import type { ProcessDetails, ProcessRecord } from "../app/data/contracts";
+import type { Selection } from "../app/data/selection";
+import { DISTRICT_LABEL } from "../world/draw/theme";
 import { formatBytes, formatCpu, formatDuration, formatRate } from "./format";
 import { WhyChain } from "./WhyChain";
 

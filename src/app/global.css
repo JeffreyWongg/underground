@@ -1,4 +1,4 @@
-/* Values from DESIGN-RULES.md; the same as src/world/theme.ts. Paper by day, blueprint by night. */
+/* Values from DESIGN-RULES.md; the same as src/world/draw/theme.ts. Paper by day, blueprint by night. */
 :root {
   --paper: #f6f1e4;
   --surface: #fdfaf1;
