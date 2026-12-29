@@ -17,6 +17,8 @@ export interface LogLine {
 
 export const LOG_KEEP = 40;
 
+const howLong = (s: number) => (s < 10 ? `${s.toFixed(1)} s` : s < 120 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+
 /** One line for a city event, or null for ones not worth a line. */
 export function eventText(e: CityEvent, nameOf: (pid: number) => string | undefined): { text: string; serious: boolean } | null {
   const who = typeof e.pid === "number" ? nameOf(e.pid) : undefined;
@@ -26,7 +28,7 @@ export function eventText(e: CityEvent, nameOf: (pid: number) => string | undefi
     case "build_started":
       return ok(`${e.tool ?? "Build"} started`);
     case "build_finished": {
-      const took = typeof e.duration_s === "number" ? ` in ${e.duration_s < 10 ? e.duration_s.toFixed(1) : Math.round(e.duration_s)} s` : "";
+      const took = typeof e.duration_s === "number" ? ` in ${howLong(e.duration_s)}` : "";
       return typeof e.exit_status === "number" && e.exit_status !== 0 ? bad(`${e.tool ?? "Build"} failed${took}`) : ok(`${e.tool ?? "Build"} finished${took}`);
     }
     case "crash":

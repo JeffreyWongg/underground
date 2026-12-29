@@ -18,7 +18,8 @@ export function ClimateDriver({ store, climate, quick, onNight }: { store: CityS
     let busy = 0;
     for (const p of store.processes.values()) busy += (p.cpu_percent ?? 0) / 100;
     const cores = store.vitals?.cpu_cores?.length ?? 8;
-    climate.update(climateFrom(store.vitals, store.memoryPressure, busy, cores), Math.min(dt, 0.1), quick);
+    // Looking back, hours go by in a moment, so the weather keeps up.
+    climate.update(climateFrom(store.vitals, store.memoryPressure, busy, cores), Math.min(dt, 0.1), quick || store.pastAt != null);
     ink.uTime.value = clock.elapsedTime;
     // Holds each side a little longer, so the muddy half-way passes quickly.
     const n = THREE.MathUtils.smoothstep(1 - climate.daylight, 0.35, 0.75);

@@ -35,4 +35,9 @@ describe("the recent list", () => {
     // A helper's district is still known, for a crash report that comes after it.
     expect(log.districtOf("p2")).toBe("browser");
   });
+
+  it("gives long builds in minutes", () => {
+    const done = (duration_s: number) => eventText({ event_id: "e", at_unix_ms: 0, type: "build_finished", tool: "cargo", duration_s }, () => undefined)!.text;
+    expect([done(4.21), done(75), done(3642)]).toEqual(["cargo finished in 4.2 s", "cargo finished in 75 s", "cargo finished in 61 min"]);
+  });
 });
