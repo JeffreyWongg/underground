@@ -6,7 +6,7 @@ Your Mac as a living 3D city that reacts to what you do. Apps are neighbourhoods
 
 Everything is worked out on the Mac itself: no account, no AI model, and the app makes no network requests of its own.
 
-Work in progress. Working now: the live city, builds, crashes, containers, network, day and night, "Why?", notices and watches. Next: rewinding the last 24 hours.
+Work in progress. Working now: the live city, builds, crashes, containers, network, day and night, "Why?", notices, watches, rewinding the last 24 hours, and saving a picture or a clip of the day.
 
 | Who your Mac talks to | Low battery and memory running out |
 |---|---|
