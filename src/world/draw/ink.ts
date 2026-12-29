@@ -27,6 +27,9 @@ export const ink = {
   uTime: { value: 0 },
   /** Device pixels per CSS pixel, so strokes are as wide on Retina as elsewhere. */
   uDpr: { value: 1 },
+  /** The opening (opening.ts): past the pen things are drawn, before it they're a real board. */
+  uPen: { value: 9 },
+  uView: { value: new THREE.Vector2(1, 1) },
 };
 
 /** 0 = day (paper), 1 = night (blueprint). */
@@ -34,6 +37,9 @@ export function setNight(night: number) {
   ink.uNight.value = night;
   for (const c of live) c.value.lerpColors(c.day, c.night, night);
 }
+
+/** The ordinary motherboard's own colours, seen only in the opening. */
+export const REAL = { chip: "#24272C", copper: "#B9814A", board: "#1E6245", trace: "#2F7C59", print: "#DDE7DC", gold: "#D2A850" };
 
 export const PAPER = tone(theme.paper);
 export const BOARD = tone(theme.board);
@@ -47,11 +53,20 @@ export const WATER = tone(theme.water);
 /** Noise and strokes, for any shader drawn in ink. Needs `uDpr`. */
 export const INK_GLSL = /* glsl */ `
   uniform float uDpr;
+  uniform float uPen;
+  uniform vec2 uView;
   float ihash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float inoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(ihash(i), ihash(i + vec2(1, 0)), u.x), mix(ihash(i + vec2(0, 1)), ihash(i + 1.0), u.x), u.y);
+  }
+  // The opening: 1 where the pen has been, 0 where it's still an ordinary motherboard.
+  float drawn() {
+    if (uPen > 2.0) return 1.0;
+    vec2 v = gl_FragCoord.xy / uView;
+    float at = (v.x + 1.0 - v.y) * 0.5 + (inoise(v * vec2(26.0, 16.0)) - 0.5) * 0.012;
+    return smoothstep(at - 0.0015, at + 0.0015, uPen);
   }
   // Lines every sp units along s; px is how many units one device pixel covers.
   float strokes(float s, float sp, float px, float css) {
@@ -145,6 +160,7 @@ const fragment = /* glsl */ `
   uniform float uTime;
   uniform float uNight;
   uniform float uWash;
+  uniform vec3 uReal;
   uniform int uPattern;
   #ifdef BUILDING
   varying float vSeed;
@@ -225,6 +241,12 @@ const fragment = /* glsl */ `
       col = mix(col, mix(dark, mix(uLamp, vec3(1.0), 0.12 * uNight), lit), win);
     }
     #endif
+    // Before the pen gets here: plain plastic or metal, lit from above.
+    vec3 real = uReal;
+    #ifdef PIECE
+    real = mix(real, vec3(0.42, 0.45, 0.47), vWindows); // the processor's lid and the port are metal
+    #endif
+    col = mix(real * (0.62 + 0.55 * top + 0.12 * inoise(vWorld.xz * 0.9)), col, drawn());
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -239,6 +261,8 @@ export interface InkOptions {
   load?: number;
   /** How strong the resting wash is (1 = a building's). */
   wash?: number;
+  /** What it's made of on the plain motherboard of the opening. */
+  real?: string;
 }
 
 export function inkMaterial(hue: { value: THREE.Color }, o: InkOptions = {}): THREE.ShaderMaterial {
@@ -264,6 +288,7 @@ export function inkMaterial(hue: { value: THREE.Color }, o: InkOptions = {}): TH
       uHover: { value: -1 },
       uLoad: { value: o.load ?? 0 },
       uWash: { value: o.wash ?? 1 },
+      uReal: { value: new THREE.Color(o.real ?? REAL.chip) },
       uPattern: { value: o.pattern ?? 0 },
     },
   });
