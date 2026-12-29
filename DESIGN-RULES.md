@@ -2,7 +2,7 @@
 
 Every agent follows this for anything visual: the city, panels, HUD, the share screenshot, the launch clip.
 
-Status: direction picked by Jeffrey, 2026-12-28: a hand-drawn motherboard that's also a city (docs/specs/2026-12-28-drawn-board.md, drawings in docs/concepts/). It must look like nothing else. Values live in `src/world/theme.ts` and `src/app/global.css` and match this file.
+Status: direction picked by Jeffrey, 2026-12-28: a hand-drawn motherboard that's also a city (docs/specs/2026-12-28-drawn-board.md, drawings in docs/mockups/). It must look like nothing else. Values live in `src/world/theme.ts` and `src/app/global.css` and match this file.
 
 ## The feeling
 

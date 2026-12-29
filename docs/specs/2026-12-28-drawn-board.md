@@ -2,7 +2,7 @@
 
 Jeffrey, 2026-12-28: don't copy vcpu's style, make it unique; maybe hand-drawn like Excalidraw; show the real parts of the computer; combine a city with a detailed diagram so you can see how everything flows and works together.
 
-**Idea:** your Mac's motherboard as a city, drawn by hand in ink, and it's alive. Pictures: docs/concepts/drawn-board-day.png and -night.png (made-up numbers).
+**Idea:** your Mac's motherboard as a city, drawn by hand in ink, and it's alive. Pictures: docs/mockups/drawn-board-day.png and -night.png (made-up numbers).
 
 ## The parts, and the data behind each
 
