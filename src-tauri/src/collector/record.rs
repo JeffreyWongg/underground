@@ -142,6 +142,54 @@ impl CityEvent {
     }
 }
 
+impl CityEvent {
+    /// Reads back an event saved as JSON (recorded scenes, history).
+    pub fn from_json(v: &serde_json::Value) -> Result<Self, String> {
+        let pid = v["pid"].as_u64().map(|p| p as u32);
+        let need = || pid.ok_or("event has no pid");
+        let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
+        let kind = match v["type"].as_str().unwrap_or("") {
+            "build_started" => EventKind::BuildStarted {
+                pid: need()?,
+                tool: s("tool"),
+                group_id: v["group_id"].as_u64().unwrap_or(0) as u32,
+                terminal_id: v["terminal_id"].as_u64().map(|t| t as u32),
+            },
+            "build_finished" => EventKind::BuildFinished {
+                pid: need()?,
+                tool: s("tool"),
+                duration_s: v["duration_s"].as_f64().unwrap_or(0.0),
+                exit_status: v["exit_status"].as_i64().map(|x| x as i32),
+            },
+            "crash" => EventKind::Crash { process_name: s("process_name"), pid, report_path: s("report_path") },
+            "spike" => EventKind::Spike {
+                pid: need()?,
+                metric: if v["metric"] == "memory" { "memory" } else { "cpu" },
+                value: v["value"].as_f64().unwrap_or(0.0),
+                sustained_s: v["sustained_s"].as_f64().unwrap_or(0.0),
+            },
+            "memory_pressure_changed" => EventKind::MemoryPressureChanged {
+                level: match v["level"].as_str() {
+                    Some("critical") => "critical",
+                    Some("warn") => "warn",
+                    _ => "normal",
+                },
+            },
+            "disk_low" => EventKind::DiskLow { disk_free_bytes: v["disk_free_bytes"].as_u64().unwrap_or(0) },
+            "battery_changed" => EventKind::BatteryChanged {
+                battery_percent: v["battery_percent"].as_f64().unwrap_or(0.0) as f32,
+                on_charger: v["on_charger"].as_bool().unwrap_or(false),
+            },
+            t @ ("container_up" | "container_down") => {
+                let (container_id, container_name, image) = (s("container_id"), s("container_name"), s("image"));
+                if t == "container_up" { EventKind::ContainerUp { container_id, container_name, image } } else { EventKind::ContainerDown { container_id, container_name, image } }
+            }
+            other => return Err(format!("unknown event {other}")),
+        };
+        Ok(CityEvent { event_id: s("event_id"), at_unix_ms: v["at_unix_ms"].as_u64().unwrap_or(0), kind })
+    }
+}
+
 /// CONTRACTS.md `vitals`, about once a second. Fields not read yet (temperatures, fans, power:
 /// SMC and IOReport, later in M3) are `null`; the world already falls back when they are.
 #[derive(Debug, Clone, Default, Serialize)]
@@ -164,6 +212,25 @@ pub struct Vitals {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_kind_of_event_reads_back_the_same() {
+        let kinds = vec![
+            EventKind::BuildStarted { pid: 1, tool: "npm".into(), group_id: 2, terminal_id: Some(3) },
+            EventKind::BuildFinished { pid: 1, tool: "npm".into(), duration_s: 1.5, exit_status: Some(1) },
+            EventKind::Crash { process_name: "x".into(), pid: None, report_path: "/r".into() },
+            EventKind::Spike { pid: 1, metric: "memory", value: 5.0, sustained_s: 10.0 },
+            EventKind::ContainerUp { container_id: "a".into(), container_name: "b".into(), image: "c".into() },
+            EventKind::ContainerDown { container_id: "a".into(), container_name: "b".into(), image: "c".into() },
+            EventKind::MemoryPressureChanged { level: "warn" },
+            EventKind::DiskLow { disk_free_bytes: 7 },
+            EventKind::BatteryChanged { battery_percent: 35.0, on_charger: true },
+        ];
+        for kind in kinds {
+            let e = CityEvent { event_id: "e".into(), at_unix_ms: 9, kind };
+            assert_eq!(CityEvent::from_json(&serde_json::to_value(&e).unwrap()), Ok(e));
+        }
+    }
+
     #[test]
     fn city_events_match_the_contract_shape() {
         let e = CityEvent { event_id: "b1".into(), at_unix_ms: 5, kind: EventKind::BuildFinished { pid: 9, tool: "cargo".into(), duration_s: 12.5, exit_status: None } };

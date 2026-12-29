@@ -160,7 +160,7 @@ pub fn load(text: &str) -> Result<Scene, String> {
         _ => return Err(missing("target")),
     };
     let records: Vec<ProcessRecord> = serde_json::from_value(v["records"].clone()).map_err(|e| e.to_string())?;
-    let events = v["events"].as_array().ok_or_else(|| missing("events"))?.iter().map(event).collect::<Result<_, _>>()?;
+    let events = v["events"].as_array().ok_or_else(|| missing("events"))?.iter().map(CityEvent::from_json).collect::<Result<_, _>>()?;
     Ok(Scene {
         name: text_of("name")?,
         what: text_of("what")?,
@@ -189,47 +189,6 @@ fn connections(v: &Value) -> Result<Option<Connections>, String> {
         })
         .collect();
     Ok(Some(Connections { at_unix_ms: v["at_unix_ms"].as_u64().unwrap_or(0), destinations, connections }))
-}
-
-fn event(v: &Value) -> Result<CityEvent, String> {
-    let pid = v["pid"].as_u64().map(|p| p as u32);
-    let need = || pid.ok_or("event has no pid");
-    let s = |k: &str| v[k].as_str().unwrap_or("").to_string();
-    let kind = match v["type"].as_str().unwrap_or("") {
-        "build_started" => EventKind::BuildStarted {
-            pid: need()?,
-            tool: s("tool"),
-            group_id: v["group_id"].as_u64().unwrap_or(0) as u32,
-            terminal_id: v["terminal_id"].as_u64().map(|t| t as u32),
-        },
-        "build_finished" => EventKind::BuildFinished {
-            pid: need()?,
-            tool: s("tool"),
-            duration_s: v["duration_s"].as_f64().unwrap_or(0.0),
-            exit_status: v["exit_status"].as_i64().map(|x| x as i32),
-        },
-        "crash" => EventKind::Crash { process_name: s("process_name"), pid, report_path: s("report_path") },
-        "spike" => EventKind::Spike {
-            pid: need()?,
-            metric: if v["metric"] == "memory" { "memory" } else { "cpu" },
-            value: v["value"].as_f64().unwrap_or(0.0),
-            sustained_s: v["sustained_s"].as_f64().unwrap_or(0.0),
-        },
-        "memory_pressure_changed" => EventKind::MemoryPressureChanged {
-            level: match v["level"].as_str() {
-                Some("critical") => "critical",
-                Some("warn") => "warn",
-                _ => "normal",
-            },
-        },
-        "disk_low" => EventKind::DiskLow { disk_free_bytes: v["disk_free_bytes"].as_u64().unwrap_or(0) },
-        "battery_changed" => EventKind::BatteryChanged {
-            battery_percent: v["battery_percent"].as_f64().unwrap_or(0.0) as f32,
-            on_charger: v["on_charger"].as_bool().unwrap_or(false),
-        },
-        other => return Err(format!("unknown event {other}")),
-    };
-    Ok(CityEvent { event_id: s("event_id"), at_unix_ms: v["at_unix_ms"].as_u64().unwrap_or(0), kind })
 }
 
 /// True if a stop is about this process.
