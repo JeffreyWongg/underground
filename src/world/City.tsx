@@ -97,6 +97,9 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
   const settled = useRef(false);
   const from = useRef(new THREE.Vector3());
   const to = useRef(new THREE.Vector3());
+  /** What it looks at: the middle of the board, then a little in front of it, to fit the clouds. */
+  const lookFrom = useRef(new THREE.Vector3());
+  const lookTo = useRef(new THREE.Vector3());
   const started = useRef(false);
   const userTookOver = useRef(false);
   // Fly-to and tours: anything in the app can send the camera somewhere through cameraBus.
@@ -166,6 +169,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       // The end of the opening, or a click that skipped to it.
       settled.current = true;
       camera.position.copy(to.current);
+      controls.current?.target.copy(lookTo.current);
       controls.current?.update();
     }
     if (!renderer.ready || userTookOver.current) return;
@@ -173,22 +177,32 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
       // From the south-east, close enough that the whole board and the clouds in front just fit.
       const b = renderer.board;
       const mid = new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2 + 4);
+      const middle = new THREE.Vector3(mid.x, 0, (b.z0 + b.z1) / 2);
+      const probe = (camera as THREE.PerspectiveCamera).clone();
+      /** How far back along `dir` all the points are inside this share of the window. */
+      const fit = (look: THREE.Vector3, dir: THREE.Vector3, pts: THREE.Vector3[], w: number, h: number) => {
+        let dist = 40;
+        for (; dist < 900; dist *= 1.03) {
+          probe.position.copy(look).addScaledVector(dir, dist);
+          probe.lookAt(look);
+          probe.updateMatrixWorld();
+          if (pts.every((p) => ((p) => Math.abs(p.x) < w && Math.abs(p.y) < h)(p.clone().project(probe)))) break;
+        }
+        return dist;
+      };
       const dir = new THREE.Vector3(0.3, 0.86, 1).normalize();
-      const cam = camera as THREE.PerspectiveCamera;
-      const probe = cam.clone();
       const pts = [b.x0, b.x1].flatMap((x) => [b.z0, b.z1 + 11].flatMap((z) => [0, z === b.z0 ? 7 : 0].map((y) => new THREE.Vector3(x, y, z))));
-      let dist = 40;
-      for (; dist < 900; dist *= 1.03) {
-        probe.position.copy(mid).addScaledVector(dir, dist);
-        probe.lookAt(mid);
-        probe.updateMatrixWorld();
-        if (pts.every((p) => ((p) => Math.abs(p.x) < 0.7 && Math.abs(p.y) < 0.93)(p.clone().project(probe)))) break;
-      }
+      const dist = fit(mid, dir, pts, 0.7, 0.93);
       to.current.copy(mid).addScaledVector(dir, dist);
-      from.current.copy(mid).addScaledVector(new THREE.Vector3(0.03, 1, 0.13).normalize(), dist * 0.98);
+      // The plain motherboard from above, in the middle of the window with room on every side.
+      const above = new THREE.Vector3(0.03, 1, 0.13).normalize();
+      const corners = [b.x0, b.x1].flatMap((x) => [b.z0, b.z1].map((z) => new THREE.Vector3(x, 0, z)));
+      from.current.copy(middle).addScaledVector(above, fit(middle, above, corners, 0.8, 0.82));
+      lookFrom.current.copy(middle);
+      lookTo.current.copy(mid);
       camera.position.copy(reduceMotion ? to.current : from.current);
       if (controls.current) {
-        controls.current.target.copy(mid);
+        controls.current.target.copy(reduceMotion ? mid : middle);
         controls.current.maxDistance = dist * 2.2;
         controls.current.update();
       }
@@ -196,6 +210,7 @@ function CameraRig({ renderer, store }: { renderer: CityRenderer; store: CitySto
     }
     if (settled.current) return;
     camera.position.lerpVectors(from.current, to.current, opening.tilt);
+    controls.current?.target.lerpVectors(lookFrom.current, lookTo.current, opening.tilt);
     controls.current?.update();
   });
 
