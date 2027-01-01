@@ -1,6 +1,10 @@
 # Underground
 
-Your Mac as a living 3D city that reacts to what you do. Apps are neighbourhoods, builds are construction sites, crashes are collapses, running out of memory floods the streets, and cables carry traffic out to the companies your Mac talks to. Click anything to see why it's happening.
+Why is your Mac so slow? Underground turns it into a little city, so you can see what it's doing and why.
+
+![A green motherboard is redrawn in ink and becomes a city, where every building is something running on the Mac](docs/screenshots/intro.gif)
+
+Every building is something running: taller means more memory, more colour means busier. Builds put up a crane, crashes fall down, running out of memory floods the streets, and cables carry traffic out to the companies your Mac talks to. Click anything and ask why.
 
 ![The city: a hand-drawn motherboard with every running app as a building](docs/screenshots/board-day.png)
 
