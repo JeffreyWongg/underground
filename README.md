@@ -53,10 +53,10 @@ Drag to look around, scroll to zoom, and click anything.
 - **Rewind.** Drag back through the last 24 hours, or play the day in about 20 seconds.
 - **Share.** Save a picture, or a clip of your day. App names are always left out.
 
-(The pictures use sample data.)
+All the pictures on this page use sample data.
 
 ## Try it
-The quickest way is a sample city in your browser. You need [Node](https://nodejs.org) and nothing else:
+The quickest way is a sample city in your browser. All it needs is [Node](https://nodejs.org) and git:
 
 ```sh
 git clone https://github.com/JeffreyWongg/underground.git
