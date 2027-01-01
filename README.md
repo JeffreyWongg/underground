@@ -15,8 +15,6 @@ Here Chrome has filled the memory. The streets flood, a notice says who did it, 
 
 ![The whole city with its labels: neighbourhoods of apps around the processor, memory, storage and battery](docs/screenshots/board-day.png)
 
-Everything is worked out on the Mac itself: no account, no AI model, and the app makes no network requests of its own.
-
 ## How to read the city
 
 | You see | It means |
@@ -78,11 +76,27 @@ npm run tauri build -- --bundles app
 open src-tauri/target/release/bundle/macos/Underground.app
 ```
 
-To work on the code, use `npm run tauri dev`.
+## Questions
+
+**Does anything leave my Mac?** No. There's no account, no tracking and no AI, and the app makes no network requests of its own. Company names come from a database file on your Mac.
+
+**What does it save?** The last 24 hours of the city, so you can rewind. It stays on your Mac, never takes more than about 200 MB, and "Wipe" on the timeline deletes it. What you type into commands and what's in your files is never saved or shown.
+
+**Can it break anything?** It only looks. It never quits or changes an app.
+
+**Will it slow my Mac down?** Reading the Mac took 2.4% of one core with 617 things running, on an M2 MacBook Air. Drawing the city is extra. It ran at 57 frames a second there.
+
+**Does it need my password?** No. macOS hides some details of its own processes, so those show up with a few numbers missing.
+
+**Intel Mac, Windows or Linux?** Not the app. The sample city runs in a browser.
+
+**Something broken, or an idea?** [Open an issue](https://github.com/JeffreyWongg/underground/issues).
+
+## For developers
+The app is Rust and [Tauri](https://tauri.app). The city is React and three.js. To work on it, use `npm run tauri dev`.
 
 Tests: `npx vitest run`, and `cargo test` in `src-tauri/`.
 
-## Layout
 | Path | What |
 |---|---|
 | `src/world/` | The 3D city |
