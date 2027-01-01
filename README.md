@@ -56,7 +56,7 @@ Drag to look around, scroll to zoom, and click anything.
 All the pictures on this page use sample data.
 
 ## Try it
-The quickest way is a sample city in your browser. All it needs is [Node](https://nodejs.org) and git:
+The quickest way is a sample city in your browser. All it needs is git and [Node](https://nodejs.org) (22.12 or newer):
 
 ```sh
 git clone https://github.com/JeffreyWongg/underground.git
