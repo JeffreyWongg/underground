@@ -57,11 +57,28 @@ Drag to look around, scroll to zoom, and click anything.
 
 (The pictures use sample data.)
 
-## Run it
-Needs an Apple Silicon Mac, the Xcode Command Line Tools, Rust (rustup) and Node LTS.
-1. `npm install`
-2. `src-tauri/resources/geo/fetch.sh` once, for the offline IP databases (optional: without them, the companies your Mac talks to show as unknown).
-3. `npm run tauri dev`, or `npm run tauri build -- --bundles app` for the real app.
+## Try it
+The quickest way is a sample city in your browser. You need [Node](https://nodejs.org) and nothing else:
+
+```sh
+git clone https://github.com/JeffreyWongg/underground.git
+cd underground
+npm install
+npm run dev
+```
+
+Open http://localhost:1420. The menu at the top switches between scenes: a crash, a build, too many tabs, a busy network and more. This is made-up data with shorter "Why?" answers, and watches don't go off. For your own Mac you need the app.
+
+## Get it on your Mac
+There's no download yet, so you build it yourself. You need an Apple Silicon Mac (M1 or newer), [Node](https://nodejs.org), [Rust](https://rustup.rs) and Apple's command line tools (`xcode-select --install`). In the `underground` folder from above:
+
+```sh
+src-tauri/resources/geo/fetch.sh          # optional: lets it name the companies your Mac talks to
+npm run tauri build -- --bundles app
+open src-tauri/target/release/bundle/macos/Underground.app
+```
+
+To work on the code, use `npm run tauri dev`.
 
 Tests: `npx vitest run`, and `cargo test` in `src-tauri/`.
 
