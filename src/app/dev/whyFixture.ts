@@ -4,7 +4,7 @@
 
 import type { CityStore } from "../data/cityStore";
 import type { WhyStop } from "../data/contracts";
-import { formatBytes, formatCpu } from "../../ui/format";
+import { formatBytes, formatCpu, formatDuration } from "../../ui/format";
 
 export function fixtureWhy(store: CityStore, target: "building" | "event", id: number | string): WhyStop[] {
   if (target === "event") {
@@ -37,6 +37,8 @@ export function fixtureWhy(store: CityStore, target: "building" | "event", id: n
   if (parent) stops.push({ target: "building", id: parent.pid, text: `Started by ${parent.name}` });
   const app = store.processes.get(p.group_id);
   if (app && app.pid !== pid && app.pid !== parent?.pid) stops.push({ target: "building", id: app.pid, text: `Part of ${app.name}` });
-  if (!parent) stops.push({ target: "district", id: p.district, text: `Started by launchd; it lives in the ${p.district} district` });
+  // As the real one says it: every app is started by launchd, so that explains nothing.
+  if (!parent && p.kind === "app") stops.push({ target: "building", id: pid, text: p.started_at_unix_s ? `Opened ${formatDuration(Date.now() / 1000 - p.started_at_unix_s)} ago` : "Opened as an app of its own" });
+  else if (!parent) stops.push({ target: "district", id: p.district, text: `Started by launchd; it lives in the ${p.district} district` });
   return stops;
 }
