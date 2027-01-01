@@ -17,11 +17,22 @@ Here Chrome has filled the memory. The streets flood, a notice says who did it, 
 
 Everything is worked out on the Mac itself: no account, no AI model, and the app makes no network requests of its own.
 
-Work in progress. Working now: the live city, builds, crashes, containers, network, day and night, "Why?", notices, watches, rewinding the last 24 hours, and saving a picture or a clip of the day.
+## What it does
 
-| Who your Mac talks to | Low battery and memory running out |
+| Builds put up a crane | Crashes fall down |
 |---|---|
-| ![Cables from the board to a cloud per company](docs/screenshots/board-network.png) | ![The board as a night blueprint, with water in the streets](docs/screenshots/board-night-flood.png) |
+| ![A crane over a cargo build, and a panel with its numbers](docs/screenshots/build.gif) | ![Blender's building turns red and collapses into rubble](docs/screenshots/crash.gif) |
+| **See who your Mac talks to** | **Low battery turns day into night** |
+| ![A cloud for each company, joined to the board by cables](docs/screenshots/network.png) | ![The city as a night blueprint](docs/screenshots/night.png) |
+| **Get told when something happens** | **Play your whole day back** |
+| ![The watch form, and a notice that Chrome went over the limit](docs/screenshots/watches.png) | ![A day of the city playing along the timeline](docs/screenshots/rewind.gif) |
+
+- **Ask why.** Click a building, a crash or a container and press "Why?". The camera walks you through what it's doing, what started it and what happened just before. If there's no clear cause, it says so.
+- **Find what's slowing you down.** The 5 busiest things are always listed. Click one to fly to it.
+- **Notices.** It speaks up when memory runs out, something crashes, the disk is nearly full or a build takes far longer than usual. You can mute them.
+- **Watches.** "Tell me if anything uploads more than 100 MB in 10 minutes." Also for downloads, CPU, memory, temperature, battery, builds and crashes. You get a Mac notification if you're in another app.
+- **Rewind.** Drag back through the last 24 hours, or play the day in about 20 seconds.
+- **Share.** Save a picture, or a clip of your day. App names are always left out.
 
 (The pictures use sample data.)
 
