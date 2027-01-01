@@ -4,9 +4,16 @@ Why is your Mac so slow? Underground turns it into a little city, so you can see
 
 ![A green motherboard is redrawn in ink and becomes a city, where every building is something running on the Mac](docs/screenshots/intro.gif)
 
-Every building is something running: taller means more memory, more colour means busier. Builds put up a crane, crashes fall down, running out of memory floods the streets, and cables carry traffic out to the companies your Mac talks to. Click anything and ask why.
+**[Try it in your browser](#try-it)** · **[Get it on your Mac](#get-it-on-your-mac)** · **[Questions](#questions)**
 
-![The city: a hand-drawn motherboard with every running app as a building](docs/screenshots/board-day.png)
+## Why
+Your Mac gets slow, the battery drains, something is uploading, and Activity Monitor gives you a list of 600 names. Underground shows you the same Mac as a place. You can see what's big, what's busy and what just went wrong, then click it and ask why.
+
+![Memory runs out and the streets flood. A notice names Chrome, the camera flies to it, and "Why?" lists the reasons](docs/screenshots/why.gif)
+
+Here Chrome has filled the memory. The streets flood, a notice says who did it, and "Why?" explains it in plain sentences.
+
+![The whole city with its labels: neighbourhoods of apps around the processor, memory, storage and battery](docs/screenshots/board-day.png)
 
 Everything is worked out on the Mac itself: no account, no AI model, and the app makes no network requests of its own.
 
