@@ -17,6 +17,27 @@ Here Chrome has filled the memory. The streets flood, a notice says who did it, 
 
 Everything is worked out on the Mac itself: no account, no AI model, and the app makes no network requests of its own.
 
+## How to read the city
+
+| You see | It means |
+|---|---|
+| A building | Something running on your Mac |
+| Taller | It's using more memory |
+| Wider | It has more threads |
+| More colour and lit windows | It's using more CPU |
+| A neighbourhood | One kind of app: browsers, chat, developer tools, media... |
+| The big blocks in the middle | Your Mac's own parts, with one tower per processor core |
+| Parcels on the cables | Work, files, internet traffic and power on the move |
+| A cloud | A company your Mac is talking to |
+| A crane | Something is being built, like `cargo build` or `npm install` |
+| Rubble | Something crashed in the last 3 minutes |
+| A fenced yard | A Docker container |
+| Water in the streets | Memory is running out |
+| Cracks in the ground | The disk is nearly full |
+| Night | The battery is at 20% or less and not charging |
+
+Drag to look around, scroll to zoom, and click anything.
+
 ## What it does
 
 | Builds put up a crane | Crashes fall down |
